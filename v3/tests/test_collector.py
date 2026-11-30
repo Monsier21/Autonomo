@@ -736,3 +736,12 @@ def test_auto_mode_enters_enabled_menu_section():
     assert c.gate("vampir", 1, 0, 0, "раздел рынок", "vampir|меню|рынок", "nav") is True
     c.on = lambda g, sk: False
     assert c.gate("vampir", 1, 0, 0, "раздел рынок", "vampir|меню|рынок", "nav") is False
+
+
+def test_market_screen_is_not_menu():
+    """30.11: экран рынка Vampir (заголовок «Рынок» + вкладки) принимался за открытое меню -> второй клик по рынку."""
+    c = _c([[]])
+    c.rect = lambda h: (0, 0, 2560, 1408)
+    mk = [W("Рынок", 2230, 70), W("Клан", 1230, 180), W("Налоговая ставка:", 1790, 160), W("Поиск предметов", 2100, 180)]
+    c.words = lambda g, h, region=None, scale=None: mk
+    assert c.menu_open("vampir", 1) is None
