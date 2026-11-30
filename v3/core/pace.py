@@ -120,6 +120,9 @@ class Pace:
                 return secs
         if not quick:
             self.note(h, timeout)             # реакции нет - окно, видимо, тормозит
+        # для разбора ложных «не отреагировала»: насколько кадр изменился на самом деле и какой был порог
+        self.last_miss = {"diff": round(local_diff(before, self.frame(rect)), 1), "thr": round(thr, 1),
+                          "base": round(base, 1), "wait": round(time.time() - t0, 1)}
         return None
 
     def click(self, h, rect, do_click, still_there=None, retries=2, why="", quick=False):

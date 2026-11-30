@@ -448,7 +448,9 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         if ok and btn_case:
             self._btn_case_save(btn_case)
         if not ok and not quick:
-            self.log(f"сборщик: «{why}» - игра не отреагировала", level="warn")
+            miss = getattr(getattr(self.ctx, "pace", None), "last_miss", None)
+            self.log(f"сборщик: «{why}» - игра не отреагировала" + (f" (кадр изменился на {miss['diff']} при пороге "
+                     f"{miss['thr']}, фон {miss['base']}, ждали {miss['wait']} с)" if miss else ""), level="warn")
             self.stats.setdefault("noreact", 0)
             self.stats["noreact"] += 1
         return True
