@@ -5,9 +5,7 @@ import os
 import threading
 import time
 
-
-class Stopped(Exception):
-    """Остановка по F12 / из меню."""
+from .errors import Stopped  # noqa: F401  (реэкспорт: agent.py импортирует отсюда)
 
 
 class Log:

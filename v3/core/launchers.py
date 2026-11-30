@@ -5,6 +5,7 @@ import subprocess
 import time
 
 import psutil
+from .errors import Stopped
 
 NETMARBLE_EXE = "netmarble launcher.exe"
 NETMARBLE_PATH = r"C:\Program Files\Netmarble\Netmarble Launcher\Netmarble Launcher.exe"
@@ -54,7 +55,7 @@ class Launchers:
             if same():
                 return True
         except Exception as e:
-            if e.__class__.__name__ == "Stopped":
+            if isinstance(e, Stopped):
                 raise
             return True
         self.log("лаунчер не на переднем плане - действие пропущено", level="warn")
@@ -1056,7 +1057,7 @@ class Launchers:
             try:
                 cb(h)
             except Exception as e:
-                if e.__class__.__name__ == "Stopped":
+                if isinstance(e, Stopped):
                     raise
                 self.log(f"запуск L2M: новое окно {h} довести не удалось ({e!r})", level="warn")
 
@@ -1129,7 +1130,7 @@ class Launchers:
                         if self.win.exists(h):
                             on_new(h)
                     except Exception as e:
-                        if e.__class__.__name__ == "Stopped":
+                        if isinstance(e, Stopped):
                             raise
                         self.log(f"запуск L2M: новое окно {h} довести не удалось ({e!r})", level="warn")
                 verify(*rec)
@@ -1231,7 +1232,7 @@ class Launchers:
                 if switching:
                     self.pu_switch_profile(ph, 1)                         # следующий запуск начинается с профиля 1
             except Exception as e:
-                if e.__class__.__name__ == "Stopped":
+                if isinstance(e, Stopped):
                     raise
                 self.log(f"запуск L2M: не вернул Purple на профиль 1 ({e!r})", level="warn")
 

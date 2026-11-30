@@ -22,6 +22,7 @@ import numpy as np
 
 from . import reddots
 from .shared import nick_key, NickMap, is_sleep_text, TUNING
+from .errors import SectionStop, Stopped
 
 GAMES_ORDER = ("rf", "vampir", "l2m")
 TITLE = {"rf": "RF", "vampir": "Vampir", "l2m": "L2M"}
@@ -202,10 +203,6 @@ def _n(s):
 
 NOT_GEAR_RX = re.compile(r"свит|карт|душ|сундук|ящик|мешок|кристалл|камень|эссенц|осколок|фрагмент|"
                          r"зель|эликсир|руда|пыль|печать|сертификат")
-
-
-class SectionStop(Exception):
-    """Вы ответили «Закончить раздел» - выходим из текущего раздела."""
 
 
 def _num(s):
@@ -1119,7 +1116,7 @@ class Collector:
                 try:                                  # ≡ под ним не нажимался; сначала закрываем окно по правилам
                     self.handle_popup(g, h, self.words(g, h))
                 except Exception as e:
-                    if e.__class__.__name__ == "Stopped":
+                    if isinstance(e, Stopped):
                         raise
             fx, fy = MENU_BTN[g]
             mx, my = x + w * fx, y + hh * fy
@@ -1668,7 +1665,7 @@ class Collector:
             if pm and nm:
                 return float(pm.group(1).replace(",", ".")), int(nm.group(1)), int(nm.group(2))
         except Exception as e:
-            if e.__class__.__name__ == "Stopped":
+            if isinstance(e, Stopped):
                 raise
         return None
 
@@ -1680,7 +1677,7 @@ class Collector:
             if m:
                 return int(m.group(1)), int(m.group(2))
         except Exception as e:
-            if e.__class__.__name__ == "Stopped":
+            if isinstance(e, Stopped):
                 raise
         return None
 
@@ -1740,7 +1737,7 @@ class Collector:
                 self.nap(1.0)
                 self.back(g, h, 2)
             except Exception as e:
-                if e.__class__.__name__ == "Stopped":
+                if isinstance(e, Stopped):
                     raise
         return got
 
@@ -1810,7 +1807,7 @@ class Collector:
                 return True, (int(m.group(1)), int(m.group(2)))
             return opened, None
         except Exception as e:
-            if e.__class__.__name__ == "Stopped":
+            if isinstance(e, Stopped):
                 raise
         return False, None
 
@@ -1871,7 +1868,7 @@ class Collector:
                 self.nap(1.0)
                 self.back(g, h, 2)
             except Exception as e:
-                if e.__class__.__name__ == "Stopped":
+                if isinstance(e, Stopped):
                     raise
         return got
 
@@ -3569,7 +3566,7 @@ class Collector:
                 self.log(("сборщик: " + line.replace(" | ", " ").split(' {"')[0]),
                          level="info" if "отправлено:" in line else "warn")
         except Exception as e:
-            if e.__class__.__name__ == "Stopped":
+            if isinstance(e, Stopped):
                 raise
             self.log(f"сборщик: {TITLE[g]} {nick} - алмазы после сбора не прочитаны ({e!r})", level="warn")
 
@@ -3607,7 +3604,7 @@ class Collector:
             if m and int(m.group(2)) >= 50 and int(m.group(1)) <= int(m.group(2)):
                 return int(m.group(1)), int(m.group(2))
         except Exception as e:
-            if e.__class__.__name__ == "Stopped":
+            if isinstance(e, Stopped):
                 raise
         return None
 
@@ -3941,7 +3938,7 @@ class Collector:
                 except SectionStop:
                     self.back(g, h, 3)
                 except Exception as e:
-                    if e.__class__.__name__ == "Stopped":
+                    if isinstance(e, Stopped):
                         raise
                     self.log(f"сборщик: RF {nick} - инвентарь: сбой {e!r}", level="warn")
             if g == "vampir" and not (only and only[1] not in ("morning",)):
@@ -3950,14 +3947,14 @@ class Collector:
                 except SectionStop:
                     self.back(g, h, 3)
                 except Exception as e:
-                    if e.__class__.__name__ == "Stopped":
+                    if isinstance(e, Stopped):
                         raise
                     self.log(f"сборщик: Vampir {nick} - сумка: сбой {e!r}", level="warn")
             try:                                            # панель алмазов видна только в мире - выходим из меню/раздела
                 self.close_menu(g, h)
                 self.back(g, h, 4)
             except Exception as e:
-                if e.__class__.__name__ == "Stopped":
+                if isinstance(e, Stopped):
                     raise
             only_ = getattr(self, "only", None)
             if not (only_ and only_[1] != "morning"):        # проверка одного навыка - алмазы не читаем
@@ -3968,7 +3965,7 @@ class Collector:
                 self.day_mark(g, nick)                      # окно прогнано в эти игровые сутки
             self.log(f"сборщик: {TITLE[g]} {nick} - готово, нажато «получить/забрать»: {got}")
         except Exception as e:
-            if e.__class__.__name__ == "Stopped":
+            if isinstance(e, Stopped):
                 raise
             shot = self.log.shot(self.ctx.grab(), f"collector_fail_{g}")
             self.log(f"сборщик: {TITLE[g]} {nick} - ошибка {e!r}", level="error", shot=shot)
@@ -3984,7 +3981,7 @@ class Collector:
                     else:
                         self.r.settle_window(g, h)       # RF/Vampir: обычным путём агента - расписание/поддержка + сон
                 except Exception as e:
-                    if e.__class__.__name__ == "Stopped":
+                    if isinstance(e, Stopped):
                         raise
                     self.log(f"сборщик: окно {h} не уложено ({e!r})", level="warn")
 
@@ -4161,7 +4158,7 @@ class Collector:
                 try:
                     (done if self.send_offline(g, h, nick, offline_set) else fail).append(f"{TITLE[g]} {nick}")
                 except Exception as e:
-                    if e.__class__.__name__ == "Stopped":
+                    if isinstance(e, Stopped):
                         raise
                     fail.append(f"{TITLE[g]} {nick}")
                     self.log(f"сборщик: {TITLE[g]} {nick} - офлайн: ошибка {e!r}", level="error")

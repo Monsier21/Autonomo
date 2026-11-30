@@ -6,6 +6,7 @@
   * is_sleep_text / sleep_screen - спящий экран игры;
   * TUNING - темп (паузы, наведение, ожидание списка): правится в config.ini [speed], без правок кода."""
 import time
+from .errors import Stopped
 
 # Ники в заголовках окон часто «стилизованы»: казахские и латинские буквы-двойники, цифры вместо букв (Мұха, Өтто, 06aHa).
 # Приводим и ник из приложения, и ник из заголовка к одному «скелету» - так они сравниваются надёжно.
@@ -69,7 +70,7 @@ def wait_until(log, cond, timeout, step=0.3, cat=None):
             if cond():
                 return True
         except Exception as e:
-            if e.__class__.__name__ == "Stopped":
+            if isinstance(e, Stopped):
                 raise
         if time.time() - t0 >= timeout:
             return False
@@ -98,7 +99,7 @@ def sleep_screen(ctx, game, win, h, kind, grab_pil=None):
         if grab_pil is not None and getattr(ctx, "ocr", None):
             return is_sleep_text(grab_pil())
     except Exception as e:
-        if e.__class__.__name__ == "Stopped":
+        if isinstance(e, Stopped):
             raise
     return False
 

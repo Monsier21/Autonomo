@@ -717,7 +717,7 @@ class Agent:
                         self.registry.set_offline("l2m", n, None)
                 r.launch_l2m_missing(miss, "запуск из приложения")
         except Exception as e:
-            if e.__class__.__name__ == "Stopped":
+            if isinstance(e, Stopped):
                 raise
             self.log(f"запуск закрытых окон не удался: {e!r}", level="error")
 

@@ -69,3 +69,32 @@ def test_every_fixture_is_used():
         if name not in tests_text and stem not in tests_text:
             unused.append(name)
     assert not unused, f"фикстуры без теста: {unused}"
+
+
+def _py_files():
+    out = [os.path.join(ROOT, "agent.py")]
+    out += glob.glob(os.path.join(ROOT, "core", "*.py"))
+    return out
+
+
+def test_r13_stop_is_checked_by_type_not_by_name():
+    """R13: остановку пропускаем `isinstance(e, Stopped)`, а не сравнением имени класса (хрупко, не ловится линтером)."""
+    for p in _py_files():
+        with open(p, encoding="utf-8") as f:
+            assert "__class__.__name__ ==" not in f.read(), p
+
+
+def test_r13_broad_except_does_not_grow():
+    """R13 (храповик): широких `except Exception` и «молчаливых» `except Exception: pass` не становится больше.
+    Сужаете/логируете - уменьшите число здесь (оно только вниз)."""
+    broad = silent = 0
+    for p in _py_files():
+        with open(p, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        for i, ln in enumerate(lines):
+            if re.match(r"\s*except Exception\b", ln):
+                broad += 1
+                if ln.rstrip().endswith(":") and i + 1 < len(lines) and lines[i + 1].strip() == "pass":
+                    silent += 1
+    assert broad <= 177, f"широких except стало {broad} (было 177)"
+    assert silent <= 42, f"молчаливых except-pass стало {silent} (было 42)"

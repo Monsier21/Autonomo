@@ -15,6 +15,7 @@ from .launchers import NETMARBLE_EXE, Launchers
 GAMES = ["rf", "vampir", "l2m"]
 
 from .shared import nick_key, _LOOK   # noqa: F401  (одно определение для всех прогонов - core/shared.py)
+from .errors import Stopped
 
 
 class Context:
@@ -295,7 +296,7 @@ class Runner:
             self.launch.launch_l2m_profile2(lambda: self.raw_clients(g), miss, lambda h: self.win_nick(g, h),
                                             on_new=lambda h: self.run_client(g, h, 3))
         except Exception as e:
-            if e.__class__.__name__ == "Stopped" or not catch:
+            if isinstance(e, Stopped) or not catch:
                 raise
             self.log(f"Lineage2M ({why}): запуск из шестерёнки не удался: {e!r}", level="error")
         t0 = time.time()                       # ники в заголовках новых окон появляются не сразу
@@ -401,7 +402,7 @@ class Runner:
                     self.settle_window(kind, h, fresh=True)
                 return
         except Exception as e:
-            if e.__class__.__name__ == "Stopped":
+            if isinstance(e, Stopped):
                 raise
             self.log(f"алмазы во время цикла ({g}): {e!r} - дочитаю в конце", level="warn")
         finally:
@@ -418,7 +419,7 @@ class Runner:
                 return True
             return self.l2m_to_sleep(h)
         except Exception as e:
-            if e.__class__.__name__ == "Stopped":
+            if isinstance(e, Stopped):
                 raise
             self.log(f"Lineage2M окно {h}: не удалось включить экономию энергии ({e!r})", level="warn")
             return False
@@ -508,7 +509,7 @@ class Runner:
             try:
                 st, lf = self.game_full(g) if want else ({}, None)
             except Exception as e:
-                if e.__class__.__name__ == "Stopped":
+                if isinstance(e, Stopped):
                     raise
                 self.log(f"ОШИБКА в игре {g}: {e!r}", level="error")
                 st, lf = {c: False for c in want}, None
@@ -524,7 +525,7 @@ class Runner:
             try:
                 wp = self.watch_pass(g)
             except Exception as e:
-                if e.__class__.__name__ == "Stopped":
+                if isinstance(e, Stopped):
                     raise
                 self.log(f"ОШИБКА в окнах «открываю сам» {g}: {e!r}", level="error")
                 wp = []
@@ -690,7 +691,7 @@ class Runner:
                 return ok
             return True
         except Exception as e:
-            if e.__class__.__name__ == "Stopped":
+            if isinstance(e, Stopped):
                 raise
             self.log(f"алмазы: окно {h} не удалось вернуть в сон ({e!r})", level="warn")
             return False
@@ -1099,7 +1100,7 @@ class Runner:
                     else:
                         line = self.read_rv_diamond(idx, game, nick, kind, h)
                 except Exception as e:
-                    if e.__class__.__name__ == "Stopped":
+                    if isinstance(e, Stopped):
                         raise
                     line = f"алмазы {game} / {nick}: ОШИБКА чтения ({e!r})"[:300]
             res.append(line)
@@ -1302,7 +1303,7 @@ class Runner:
                 self.on_offline_left(g, nick, mins)
             return mins
         except Exception as e:
-            if e.__class__.__name__ == "Stopped":
+            if isinstance(e, Stopped):
                 raise
             return None
 
@@ -1487,7 +1488,7 @@ class Runner:
                 try:
                     self.launch_game(g, want)
                 except Exception as e:
-                    if e.__class__.__name__ == "Stopped":
+                    if isinstance(e, Stopped):
                         raise
                     self.log(f"проверка: запуск {gd.title} не удался: {e!r}", level="error")
                 t0 = time.time()

@@ -9,6 +9,7 @@ import time
 import yaml
 
 from . import vision
+from .errors import Stopped
 
 
 class GameDef:
@@ -329,7 +330,7 @@ class ClientRun:
                     try:
                         fx(g, self.c, h, scr)
                     except Exception as e:
-                        if e.__class__.__name__ == "Stopped":
+                        if isinstance(e, Stopped):
                             raise
                         log(f"Ремонтник якорей: ошибка {e!r}", level="warn")
                 # после экранов входа незнакомая картинка - обычно просто загрузка: ИИ не зовём раньше времени,
@@ -350,7 +351,7 @@ class ClientRun:
                             log.sleep(2.5)
                             continue
                     except Exception as e:
-                        if e.__class__.__name__ == "Stopped":
+                        if isinstance(e, Stopped):
                             raise
                         log(f"ИИ Оператор: ошибка {e!r}", level="warn")
                 if time.time() - last_seen > g.unknown_fail:
