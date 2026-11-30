@@ -42,6 +42,7 @@ class OfflineWatch:
         self.off_before = None              # {(g, ник)} в офлайне в прошлый раз
         self.pending = []                   # вопросы в приложении: [{"id", "g", "nick"}]
         self.busy_end = 0.0
+        self.cleared = {}                   # (g, ник) -> когда сняли отметку «офлайн кончился»
         self.lost = {}                      # (g, ник) -> когда окно пропало, пока агент был занят
 
     # ---------- есть ли окно аккаунта ----------
@@ -247,8 +248,21 @@ class OfflineWatch:
                 for g, n in back:
                     self.seen.pop((g, n), None)
         self.off_before = off_now
+        self.clear_ended(off_now, now)
         if self.pending:
             self.poll_answers()
+
+    def clear_ended(self, off_now, now):
+        """Офлайн закончился, а вы завели окно сами: снимаем красную отметку в приложении (поле offline_ended)."""
+        for g, nick, slot in self.accounts():
+            row = self.reg._row(g, nick)
+            if not row or not row.get("offline_ended") or (g, nick) in off_now:
+                continue
+            if now - self.cleared.get((g, nick), 0) < 600 or self.present(g, nick, slot) is not True:
+                continue
+            self.cleared[(g, nick)] = now
+            self.reg.set_offline(g, nick, None)
+            self.log(f"офлайн-кач: {GAME_TITLES[g]} {nick} - окно заведено, отметку «офлайн кончился» снял")
 
     def dialog_loop(self):
         """Раз в 2 с, только пока вы за ПК, агент ничего не делает и на переднем плане окно игры:

@@ -140,3 +140,18 @@ def test_window_closed_while_agent_busy_is_not_lost(tmp_path):
     w.busy_end = time.time() - 600                          # агент затих
     w.tick()
     assert r.is_off("l2m", "Лушпайка")                      # и офлайн всё-таки поставлен
+
+
+def test_ended_mark_cleared_when_window_started_by_user(tmp_path):
+    titles = {2: ("l2m", "Мұха")}
+    w, r, sent, subs = _watch(tmp_path, titles)
+    r.rows[0]["offline_ended"] = "2026-11-30T20:49:00Z"      # сервер: офлайн кончился, окна нет - отметка остаётся
+    n0 = len(r.api.calls)
+    w.tick()
+    clears = lambda: [c for c in r.api.calls[n0:] if c[1] == "/api/agent/accounts/offline" and c[2] == {"id": 1, "hours": None}]
+    assert not clears()                                      # окна нет - ничего не трогаем
+    titles[5] = ("l2m", "Лушпайка")                          # вы завели окно Лушпайки
+    w.tick()
+    assert len(clears()) == 1
+    w.tick()
+    assert len(clears()) == 1                                # не чаще раза в 10 минут
