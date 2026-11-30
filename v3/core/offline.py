@@ -240,11 +240,12 @@ class OfflineWatch:
             back = [(g, n) for g, n in back if self.present(g, n, slots.get((g, n))) is not True]
             if back:
                 names = ", ".join(f"{GAME_TITLES[g]} {n}" for g, n in back)
-                self.log(f"офлайн-кач: закончился у {names} - запускаю проверку, окна откроются")
-                self.notify(f"⏰ Офлайн закончился, открываю\n{names}")
+                # 30.11: сами окна больше не открываем - запуск только по вашей команде (раньше проверка откладывалась
+                # «вы за ПК», а в Telegram писало «открываю»)
+                self.log(f"офлайн-кач: закончился у {names} - окна сами не открываю, запуск по вашей команде")
+                self.notify(f"⏰ Офлайн закончился\n{names}\nокна сами не открываю - запустите, когда нужно")
                 for g, n in back:
                     self.seen.pop((g, n), None)
-                self.submit("check", "офлайн-кач закончился")
         self.off_before = off_now
         if self.pending:
             self.poll_answers()

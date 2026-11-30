@@ -99,7 +99,7 @@ def test_window_closed_by_agent_run_is_not_offline(tmp_path):
     assert not r.is_off("l2m", "Лушпайка")
 
 
-def test_mark_closed_and_expiry_triggers_check(tmp_path):
+def test_mark_closed_and_expiry_does_not_launch(tmp_path):
     titles = {2: ("l2m", "Мұха")}
     w, r, sent, subs = _watch(tmp_path, titles)
     out = w.mark_closed("тест")
@@ -107,7 +107,8 @@ def test_mark_closed_and_expiry_triggers_check(tmp_path):
     w.tick()
     r.set_offline("l2m", "Лушпайка", None)                  # «вернуть» / срок вышел
     w.tick()
-    assert subs == ["check"]
+    assert subs == []                                       # 30.11: по окончании офлайна окна сами не открываем
+    assert any("Офлайн закончился" in m for m in sent)      # только сообщение в Telegram
 
 
 def test_order_from_app_and_seed_from_config(tmp_path):
