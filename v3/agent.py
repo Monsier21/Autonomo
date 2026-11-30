@@ -4,6 +4,7 @@
   --morning  - сразу после входа в Windows: дождаться сети и прогнать полный цикл.
 Остановка текущего прогона: F12 или пункт меню «Остановить».
 """
+import queue as _queue
 import configparser
 import json
 import ctypes
@@ -232,7 +233,33 @@ class Agent:
     USER_CHECKS = ("вручную", "вы ответили: это вылет")
     AWAY_SEC = 180
 
+    AUTO_SRC = ("сторож", "после техработ", "предсказатель", "после закрытия лаунчера", "(вы отошли)", "после паузы",
+                "умная очередь", "утренний автозапуск")        # запуски без вас: после Pause/F12 30 минут не стартуют
+
+    def stop_all(self):
+        """Pause/Break и F12: останавливает текущий прогон, чистит очередь и не пускает автозапуски 30 минут."""
+        self._hold_until = self._queue_hold = time.time() + 1800
+        n = 0
+        try:
+            while True:
+                self.q.get_nowait()
+                n += 1
+        except _queue.Empty:
+            pass
+        for lst in (getattr(self, "pick_jobs", None), getattr(self, "offline_jobs", None)):
+            if lst is not None:
+                lst.clear()
+        if self.busy:
+            self.log.stop_flag.set()
+        self.log(f"СТОП (Pause/F12): текущий прогон остановлен, очередь очищена ({n}), автозапуски выключены на 30 мин"
+                 " (вручную из меню можно запускать сразу)", level="warn")
+
     def submit(self, kind, source, cid=None):
+        if cid is None and time.time() < getattr(self, "_hold_until", 0) and any(a in source for a in self.AUTO_SRC):
+            if getattr(self, "_hold_logged", 0) < time.time() - 60:
+                self._hold_logged = time.time()
+                self.log(f"«{source}» не запускаю: вы остановили агента (Pause/F12) - автозапуски выключены на 30 мин")
+            return
         if (kind == "check" and cid is None and source not in self.USER_CHECKS
                 and not source.endswith("(вы отошли)") and win.idle_seconds() < self.AWAY_SEC):
             if not getattr(self, "waiting_check", None):
@@ -864,9 +891,7 @@ class Agent:
         msg = wt.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) != 0:
             if msg.message == 0x0312:
-                self._queue_hold = time.time() + 1800          # даже между задачами: автосбор не стартует сам
-                if self.busy:
-                    self.log.stop_flag.set()
+                self.stop_all()
 
     # ---------- утренний старт ----------
     def morning(self):
