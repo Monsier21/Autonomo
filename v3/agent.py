@@ -455,6 +455,7 @@ class Agent:
                     self.deferred.append([kind, source])
                     self._save_pause()
                 summary = "остановлено вручную" + (" (режим «я играю»)" if self.paused() else "")
+                self._queue_hold = time.time() + 1800
                 self.log("=== прогон остановлен (F12 / меню) ===", level="warn")
                 self._finish(rid, t_run, False, summary)
             except Exception as e:
@@ -756,6 +757,8 @@ class Agent:
             return
         if self.busy or not self.q.empty() or self.paused() or self.quiet_now():
             return
+        if time.time() < getattr(self, "_queue_hold", 0):
+            return                              # вы остановили прогон (Pause/F12) - автосбор не лезет снова 30 минут
         if getattr(self, "morning_pending", False) and win.uptime_seconds() < 3600:
             return                              # ПК только включили: сначала утренний цикл заведёт окна, потом сбор
         now = time.time()
@@ -860,8 +863,10 @@ class Agent:
             self.log("стоп-клавиша: Pause/Break (F12 занята другой программой)")
         msg = wt.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) != 0:
-            if msg.message == 0x0312 and self.busy:
-                self.log.stop_flag.set()
+            if msg.message == 0x0312:
+                self._queue_hold = time.time() + 1800          # даже между задачами: автосбор не стартует сам
+                if self.busy:
+                    self.log.stop_flag.set()
 
     # ---------- утренний старт ----------
     def morning(self):
