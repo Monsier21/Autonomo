@@ -32,3 +32,28 @@ def ready_cells(a, words, w):
         if best is not None and best.mean() > 150 and best.max() - best.min() < 30:
             out.append((int(cx), int(ly - 68 * k)))
     return out
+
+
+def list_diamonds(a, w):
+    """Красные ромбы у пунктов списка событий справа (столбец x 0.82-0.875, y 0.17-0.88): [(x, y)] в пикселях кадра.
+    Готовый reddots.find_dots пропускал часть ромбов (запись 19:47: у невыбранного «Розыгрыша» и у WELCOME) -
+    здесь простая красная маска и группировка по вертикали."""
+    H, W = a.shape[:2]
+    k = w / 2000.0
+    x0, x1 = int(W * 0.82), int(W * 0.875)
+    y0, y1 = int(H * 0.17), int(H * 0.88)
+    sub = a[y0:y1, x0:x1, :3].astype(np.int16)
+    r, g, b = sub[..., 0], sub[..., 1], sub[..., 2]
+    m = (r > 150) & (r - g > 70) & (r - b > 50)
+    ys, xs = np.nonzero(m)
+    if len(ys) < 12:
+        return []
+    order = np.argsort(ys)
+    ys, xs = ys[order], xs[order]
+    out, start = [], 0
+    for i in range(1, len(ys) + 1):
+        if i == len(ys) or ys[i] - ys[i - 1] > 22 * k:
+            if i - start >= 25 * k * k / 2:
+                out.append((x0 + int(xs[start:i].mean()), y0 + int(ys[start:i].mean())))
+            start = i
+    return out

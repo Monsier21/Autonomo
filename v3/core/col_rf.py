@@ -75,7 +75,9 @@ class RFMixin:
         return out
     def rf_draw(self, g, h, lines, where):
         txt = self.full_text(lines)
-        if g != "rf" or not self.on("rf", "board") or "благодарности" not in txt or "имеется" not in txt \
+        only = getattr(self, "only", None)
+        board_ok = self.on("rf", "board") or bool(only and tuple(only[:2]) == ("rf", "events"))   # проверка «событий» - доска в их записи
+        if g != "rf" or not board_ok or "благодарности" not in txt or "имеется" not in txt \
                 or getattr(self, "_draw_done", False):
             return False
         cells = self.rf_grey_cells(h)
@@ -95,11 +97,11 @@ class RFMixin:
         return True
     # ---------- события RF (запись 30.11 19:47): список справа с красными ромбами, внутри - календари и доска ----------
     def rf_list_dots(self, h):
-        """Красные ромбы у пунктов списка событий справа (доля ширины 0.78-0.88): [(x, y)] на экране."""
+        """Красные ромбы у пунктов списка событий справа: [(x, y)] на экране (своя маска - find_dots пропускал часть)."""
+        from .rf_calendar import list_diamonds
         x, y, w, hh = self.rect(h)
         a = self.ctx.grab().crop(x, y, w, hh)
-        dots = reddots.find_dots(a, scale=w / 2560, game="rf") if a is not None else []
-        return [(x + dx, y + dy) for dx, dy, _ in dots if 0.78 < dx / w < 0.88 and 0.17 < dy / hh < 0.88]
+        return [(x + dx, y + dy) for dx, dy in list_diamonds(a, w)] if a is not None else []
 
     def rf_ready_cell(self, h, lines, skip):
         """Календарь «День N»: ячейка со светлой рамкой (награда доступна сегодня) - не красная точка, а подсветка."""
@@ -154,6 +156,8 @@ class RFMixin:
         забираем всё доступное. (забрано, пунктов открыто)."""
         x, y, w, hh = self.rect(h)
         k = w / 2000.0
+        if self.in_world(g, h):                 # окно событий не открылось - в мире красные ромбы квестов, их не трогаем
+            return 0, 0
         got = items = scrolls = 0
         tried = set()
         for _ in range(16):
