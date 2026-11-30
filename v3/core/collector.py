@@ -310,7 +310,9 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         if region:
             x, y, w, hh = (x + int(w * region[0]), y + int(hh * region[1]),
                            int(w * (region[2] - region[0])), int(hh * (region[3] - region[1])))
-        pil = self.ctx.grab().pil(x, y, w, hh)
+        shot_ = self.ctx.grab()
+        self._last_grab = shot_                       # тот же кадр нужен для цвета букв подсказки (_tip_rank)
+        pil = shot_.pil(x, y, w, hh)
         out = []
         for ln in self._ocr(ocr, pil, scale or OCR_SCALE[g]):
             ws = [dict(t=_n(wd["text"]), x=x + wd["x"], y=y + wd["y"], w=wd["w"], h=wd["h"])

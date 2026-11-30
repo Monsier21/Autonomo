@@ -490,8 +490,9 @@ class L2MMixin:
             i0 = i1 = min(anchors)[1]
             # 29.11 13:4x: к названию прилипали чат («еарас6;э6-й урб5€нь).») и вкладка «Все» - клеим только
             # строки ТОГО ЖЕ цвета, что и основная
-            rk0 = self._tip_rank(h, [wsd[rows[i0][1]]])
-            same = lambda i: self._tip_rank(h, [wsd[rows[i][1]]]) == rk0
+            fr_ = getattr(self, "_last_grab", None)
+            rk0 = self._tip_rank(h, [wsd[rows[i0][1]]], fr_)
+            same = lambda i: self._tip_rank(h, [wsd[rows[i][1]]], fr_) == rk0
             gap = hh * 0.05                           # 29.11 13:13: строки «+6 двуручный меч» / «хранителя
                                                       # (привяз.)» шли через ~37 px - старый порог 38 их рвал
             while i0 > 0 and rows[i0][0] - rows[i0 - 1][0] < gap and same(i0 - 1):
@@ -503,18 +504,21 @@ class L2MMixin:
             if m_ and m_.start() > 0:
                 name = name[m_.start():]                    # мусор перед «+N название» отрезаем
             self._last_rank = self._tip_rank(h, [ws for t, ws in lines if t.strip() in
-                                                 {tt for _, tt in rows[i0:i1 + 1]}])
+                                                 {tt for _, tt in rows[i0:i1 + 1]}], fr_)
             if name and name != getattr(self, "_last_tip", None):
                 break
         self._last_tip = name
         return name
-    def _tip_rank(self, h, wss):
+    def _tip_rank(self, h, wss, frame=None):
         """Ранг предмета по цвету букв названия: blue/red/purple/green/grey (кадры 29.11: синие ~(55,92,122),
         оттенок ~205°; «Росток Развития (Ивент)» - белый -> grey). Не измерили - None."""
         import colorsys
         try:
             x, y, w, hh = self.rect(h)
-            a = np.asarray(self.ctx.grab().crop(x, y, w, hh)).astype(np.int16)
+            # 30.11: цвет берём с ТОГО кадра, что читал OCR: подсказка гаснет за <1 с, на свежем кадре под буквами
+            # лежали красные штаны +5 - «Символ Фатальности» (синий) читался как красный и отбрасывался
+            src = frame if frame is not None else self.ctx.grab()
+            a = np.asarray(src.crop(x, y, w, hh)).astype(np.int16)
         except Exception:
             return None
         if a.ndim != 3:

@@ -676,3 +676,26 @@ def test_open_packs_keeps_menu_when_nothing_to_open():
     c._alch_short_clear = lambda nick: None
     c._open_packs("l2m", 1, "Ник")
     assert calls[:2] == ["close", "back"]
+
+
+def test_tip_rank_uses_the_ocr_frame_not_a_fresh_one():
+    """30.11: подсказка «Символ Фатальности» (синяя) гаснет, на свежем кадре под буквами красные штаны +5 - ранг был red."""
+    import numpy as np
+
+    class Fr:
+        def __init__(self, arr):
+            self.arr = arr
+
+        def crop(self, x, y, w, hh):
+            return self.arr[y:y + hh, x:x + w]
+
+    tip = np.zeros((200, 400, 3), np.uint8)
+    tip[80:100, 100:260] = (60, 140, 230)                  # синие буквы (оттенок ~210)
+    faded = np.zeros((200, 400, 3), np.uint8)
+    faded[80:100, 100:260] = (190, 40, 50)                 # то же место после исчезновения подсказки: красное
+    c = _c([[]])
+    c.rect = lambda h: (0, 0, 400, 200)
+    c.ctx = type("X", (), {"grab": lambda s: Fr(faded)})()
+    ws = [[dict(t="Символ", x=100, y=80, w=160, h=20)]]
+    assert c._tip_rank(1, ws, Fr(tip)) == "blue"
+    assert c._tip_rank(1, ws) == "red"                      # без кадра - старое поведение (свежий кадр)
