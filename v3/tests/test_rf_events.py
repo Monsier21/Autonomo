@@ -72,6 +72,7 @@ def test_walk_opens_item_with_diamond_then_stops_when_list_ends():
     c.rf_list_dots = lambda h: seq.pop(0) if len(seq) > 1 else seq[0]
     c.handle_popup = lambda g, h, lines: False
     c.rf_event_content = lambda g, h, where: 2
+    c.in_world = lambda g, h: False
     c.log.sleep = lambda *a, **k: None
     c.log.check_stop = lambda: None
     c.k = lambda h: 0
