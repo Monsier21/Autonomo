@@ -1151,7 +1151,10 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         if not b:
             self._paid_why = "no_button"                       # окно есть, «Купить» не читается (серая): покупать нечего
             self.log(f"{what}: в окне нет кнопки «Купить»")
-            self.esc()
+            if cancel:
+                self.click(cancel[0][1], cancel[0][2], f"{what}: «Купить» недоступна - «Отмена»")
+            else:
+                self.esc()
             return False
         b = sorted(b, key=lambda c: -c[2])[0]                  # кнопка внизу окна, а не заголовок
         if not self.click(b[1], b[2], (f"{what}: подтверждаю ({price:,})".replace(",", " ") if price else f"{what}: подтверждаю"),

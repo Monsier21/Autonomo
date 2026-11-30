@@ -803,3 +803,11 @@ def test_detect_finds_rf_world_by_shape():
     g.frame = lambda win, h, calib=(0, 0): ((lambda an: (an.x, an.y)), None)
     assert g.detect(Screen(img, 0, 0), None, 1) == ("rf_world", (2442, 60))
     assert g.detect(Screen(img * 0 + 60, 0, 0), None, 1) == (None, None)
+
+
+def test_paid_dialog_without_buy_button_is_closed_by_cancel_not_esc():
+    """30.11 22:01: L2M «Купить все» с серой «Купить» закрывали Esc; Esc убран -> окно висело, дальше «меню не открылось»."""
+    dlg = [W("Купить все", 600, 300), W("Цена 7,363,200", 600, 700), W("Отмена", 500, 760)]
+    c = _c([dlg])
+    assert c.confirm_paid("l2m", 1, "x", 1_000_000, "купить", ("цена",)) is False
+    assert any("Отмена" in cl[2] for cl in c.clicks)
