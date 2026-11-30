@@ -81,3 +81,34 @@ def test_walk_opens_item_with_diamond_then_stops_when_list_ends():
     got, items = c.rf_events_walk("rf", 1)
     assert (got, items) == (2, 1)
     assert any("пункт списка" in str(x) for x in c.clicks)
+
+
+def _seven_day(claimed_upto=6, gold_ready=True):
+    """«Особая 7-дневная отметка»: 7 ячеек, дни 1..claimed_upto забраны (тёмные), день 7 - золотая рамка и цветная иконка."""
+    a = np.full((1408, 2560, 3), 60, dtype=np.uint8)
+    k = 1.28
+    words = []
+    for i in range(7):
+        cx = int((410 + 145 * i) * k)
+        ly = int(683 * k)
+        top = int(ly - 143 * k)
+        icon = (slice(int(top + 14 * k), int(top + 100 * k)), slice(cx - 40, cx + 40))
+        if i < claimed_upto:
+            a[icon] = 35
+        else:
+            a[icon] = 120
+        if i == 6:
+            a[top:top + 5, cx - 70:cx + 70] = (170, 140, 80)       # золотая рамка (разброс каналов > 30)
+        words.append(dict(t="день", x=int(cx - 38 * k), y=ly - 10, w=50, h=22))
+    return a, words
+
+
+def test_gold_day_ready_when_all_before_claimed():
+    a, words = _seven_day()
+    cells = ready_cells(a, words, 2560)
+    assert len(cells) == 1 and abs(cells[0][0] - int((410 + 145 * 6) * 1.28)) < 6
+
+
+def test_gold_day_not_ready_when_earlier_day_unclaimed():
+    a, words = _seven_day(claimed_upto=3)
+    assert ready_cells(a, words, 2560) == []
