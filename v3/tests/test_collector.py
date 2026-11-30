@@ -761,3 +761,24 @@ def test_back_stuck_screen_logs_and_stops_after_two_exit_clicks():
     c.click = lambda x, y, why, *a, **k: clicks.append(why) or True
     c.back("rf", 1, 6)
     assert len(clicks) == 2
+
+
+def test_world_icon_found_by_shape_not_exact_colors():
+    """30.11 21:19: значок меню RF с красным ромбом/другой яркостью не совпал по цветам -> «не мир», выход жал вслепую."""
+    import numpy as np
+    from core.vision import Anchor, from_file
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    a = Anchor("rf_world", 2442, 40, 65, 43, os.path.join(root, "anchors", "rf", "rf_world.png"))
+    img = np.full((140, 2560, 3), 60, np.int16)
+    rng = np.random.default_rng(3)
+    img += rng.integers(-8, 8, img.shape).astype(np.int16)                     # «живой» фон
+    ic = np.array(__import__("PIL.Image", fromlist=["Image"]).open(a.path).convert("RGB")).astype(np.int16)
+    m = ic.sum(axis=2) > 0
+    patch = img[60:60 + a.h, 2442:2442 + a.w]
+    patch[m] = np.clip(ic[m] + 55, 0, 255)                                      # ярче, чем на якоре
+    from core.vision import Screen
+    s = Screen(img, 0, 0)
+    assert a.find(s, 2442, 40) is None                                          # точное сравнение цветов - мимо
+    assert a.find_ncc(s, 2442, 40) == (2442, 60)
+    assert a.find_ncc(Screen(img * 0 + 60, 0, 0), 2442, 40) is None

@@ -11,7 +11,7 @@ rf:
   icon_dy: 0.032
   dot_box: [-0.004, 0.03, -0.062, -0.028]
   exit_btn: [0.9755, 0.0618]
-  world: ["rf_world", "rf_world2", "rf_sched_on", "rf_sched_on2", "rf_sleep", "rf_done"]
+  world: ["rf_world", "rf_sched_on", "rf_sched_on2", "rf_sleep", "rf_done"]
   inventory:   # инвентарь RF (запись 30.11, окно 2560x1408)
     icon: [0.9204, 0.0597]   # значок инвентаря вверху
     count: [0.74, 0.1, 0.97, 0.15]   # шапка «ИНВЕНТАРЬ   184/160+»

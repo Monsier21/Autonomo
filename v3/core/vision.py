@@ -64,6 +64,7 @@ def from_file(path, left=0, top=0):
 class Anchor:
     def __init__(self, name, x, y, w, h, path):
         self.name, self.x, self.y = name, x, y
+        self.path = path
         img = np.array(Image.open(path).convert("RGB")).astype(np.int16)
         self.h, self.w = img.shape[:2]
         self.tb = name.startswith(TRANSBLACK_PREFIX) or name in TRANSBLACK_NAMES
@@ -99,6 +100,34 @@ class Anchor:
                 if self.dark and dark_around(S, X, Y, self.w, self.h) < 13:
                     continue
                 return int(X + scr.left), int(Y + scr.top)
+        return None
+
+    def find_ncc(self, scr, ex, ey, margin=30, thr=0.72):
+        """Узнавание по форме, а не по точным цветам: нормированная корреляция серой картинки (как TM_CCOEFF_NORMED).
+        Точный поиск find() капризен на значках поверх живого 3D-мира (фон меняется) - тут яркость и фон не важны.
+        Мир RF: 0.80-0.90, меню/разделы: не выше 0.57 (замер по всем снимкам 27-30.11)."""
+        if not hasattr(self, "_gray"):
+            im = np.array(Image.open(self.path).convert("L")).astype(np.float32)
+            self._gray = im - im.mean()
+            self._norm = float(np.sqrt((self._gray ** 2).sum())) or 1.0
+        x0, y0 = max(int(ex - margin - scr.left), 0), max(int(ey - margin - scr.top), 0)
+        x1, y1 = min(int(ex + margin - scr.left), scr.w - self.w), min(int(ey + margin - scr.top), scr.h - self.h)
+        if x1 < x0 or y1 < y0:
+            return None
+        g = scr.a[y0:y1 + self.h, x0:x1 + self.w].astype(np.float32).mean(axis=2)
+        best, pos = -1.0, None
+        for ty in range(y1 - y0 + 1):
+            for tx in range(x1 - x0 + 1):
+                w = g[ty:ty + self.h, tx:tx + self.w]
+                w = w - w.mean()
+                d = float(np.sqrt((w ** 2).sum()))
+                if d < 1e-3:
+                    continue
+                c = float((w * self._gray).sum()) / (d * self._norm)
+                if c > best:
+                    best, pos = c, (tx, ty)
+        if pos and best >= thr:
+            return int(x0 + pos[0] + scr.left), int(y0 + pos[1] + scr.top)
         return None
 
 

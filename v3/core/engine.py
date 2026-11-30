@@ -72,6 +72,15 @@ class GameDef:
                 return n, p
         return None, None
 
+    def detect_ncc(self, scr, win, h, name, margin=30, calib=(0, 0)):
+        """Узнавание значка по форме (яркость/фон не важны) - запасной путь, когда точное сравнение цветов не сработало."""
+        a = self.anchors.get(name)
+        if a is None:
+            return None
+        apos, _ = self.frame(win, h, calib)
+        ex, ey = apos(a)
+        return a.find_ncc(scr, ex, ey, margin)
+
 
 class ClientRun:
     """Прохождение одного клиента до цели (done) или провала."""
