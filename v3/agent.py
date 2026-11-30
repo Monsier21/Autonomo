@@ -98,6 +98,7 @@ class Agent:
         self.runner = Runner(BASE, self.ctx, self.cfg)
         self.q = queue.Queue()
         self.busy = ""
+        self._hold_until = self._queue_hold = self._load_hold()      # Pause/F12 переживает перезапуск агента (деплой, трей)
         self.last_check = time.time()
         self.last_full = 0.0
         self.dseen = ""
@@ -236,9 +237,26 @@ class Agent:
     AUTO_SRC = ("сторож", "после техработ", "предсказатель", "после закрытия лаунчера", "(вы отошли)", "после паузы",
                 "умная очередь", "утренний автозапуск")        # запуски без вас: после Pause/F12 30 минут не стартуют
 
+    HOLD_FILE = os.path.join(BASE, "stop_hold.json")
+
+    def _load_hold(self):
+        try:
+            with open(self.HOLD_FILE, encoding="utf-8") as f:
+                return float(json.load(f).get("until", 0))
+        except (OSError, ValueError, TypeError):
+            return 0.0
+
+    def _set_hold(self, sec=1800):
+        self._hold_until = self._queue_hold = time.time() + sec
+        try:
+            with open(self.HOLD_FILE, "w", encoding="utf-8") as f:
+                json.dump({"until": self._hold_until}, f)
+        except OSError:
+            pass
+
     def stop_all(self):
         """Pause/Break и F12: останавливает текущий прогон, чистит очередь и не пускает автозапуски 30 минут."""
-        self._hold_until = self._queue_hold = time.time() + 1800
+        self._set_hold()
         n = 0
         try:
             while True:
@@ -482,7 +500,7 @@ class Agent:
                     self.deferred.append([kind, source])
                     self._save_pause()
                 summary = "остановлено вручную" + (" (режим «я играю»)" if self.paused() else "")
-                self._queue_hold = time.time() + 1800
+                self._set_hold()
                 self.log("=== прогон остановлен (F12 / меню) ===", level="warn")
                 self._finish(rid, t_run, False, summary)
             except Exception as e:
