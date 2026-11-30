@@ -463,7 +463,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
     def esc(self):
         """Esc не нажимаем нигде: в ваших записях его нет, а в мире он открывает «выйти из игры?».
         Окна закрываются кнопками («Отмена», крестик, стрелка выхода)."""
-        self.log.write("сборщик: Esc не нажимаю (в ваших записях его нет) - закрываю кнопками")
+        self.log("сборщик: Esc не нажимаю (в ваших записях его нет) - закрываю кнопками")
 
     # ---------- окна-вопросы и «коснитесь, чтобы закрыть» ----------
     def handle_popup(self, g, h, lines, paid_ok=False, einhasad_ok=True):
@@ -1092,11 +1092,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 self._exit_clicks = _exit_clicks
                 if _exit_clicks == 1:
                     seen = " | ".join(t for t, _ in lines2[:14])
-                    self.log.write(f"сборщик: {TITLE[g]}: экран не мир и не меню, вижу: {seen[:300]}")
+                    self.log(f"сборщик: {TITLE[g]}: экран не мир и не меню, вижу: {seen[:300]}")
                     self.trace("выход_не_закрыл_раздел", lines2, lossless=True)
                 if _exit_clicks > 2:
                     self._exit_clicks = 0
-                    self.log.write(f"сборщик: {TITLE[g]}: выход не помогает после 2 нажатий - останавливаю закрытие (см. снимок «выход_не_закрыл_раздел»)")
+                    self.log(f"сборщик: {TITLE[g]}: выход не помогает после 2 нажатий - останавливаю закрытие (см. снимок «выход_не_закрыл_раздел»)")
                     return
                 x, y, w, hh = self.rect(h)
                 if g == "l2m":

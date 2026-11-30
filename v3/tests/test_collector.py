@@ -745,3 +745,19 @@ def test_market_screen_is_not_menu():
     mk = [W("Рынок", 2230, 70), W("Клан", 1230, 180), W("Налоговая ставка:", 1790, 160), W("Поиск предметов", 2100, 180)]
     c.words = lambda g, h, region=None, scale=None: mk
     assert c.menu_open("vampir", 1) is None
+
+
+def test_back_stuck_screen_logs_and_stops_after_two_exit_clicks():
+    """30.11 21:17: в back() вызывали несуществующий log.write -> агент падал; выход вслепую - не более 2 раз, Esc не нажимается."""
+    c = _c([[]])
+    c.rect = lambda h: (0, 0, 2560, 1408)
+    c.words = lambda g, h, region=None, scale=None: [W("Какое-то окно", 800, 400)]
+    c.quick_world = lambda g, h: False
+    c.in_world = lambda g, h, lines=None: False
+    c.handle_popup = lambda *a, **k: False
+    c.close_news = lambda *a, **k: False
+    c.trace = lambda *a, **k: None
+    clicks = []
+    c.click = lambda x, y, why, *a, **k: clicks.append(why) or True
+    c.back("rf", 1, 6)
+    assert len(clicks) == 2
