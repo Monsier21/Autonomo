@@ -1,21 +1,17 @@
 """Сравнение прогона Сборщика с прошлыми: сигнал, если после очередной правки стало заметно хуже.
 Запись: {ts, secs, accounts, noreact, warns, mode}. Сравнение - по секундам на окно и «игра не отреагировала» на окно,
 с медианой последних 5 прогонов того же вида. Мало истории (меньше 3) - молчим."""
-import json
-import os
 import statistics
 import time
+
+from .store import atomic_write_json, read_json
 
 KEEP = 40
 
 
 def load(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
-        return d if isinstance(d, list) else []
-    except (OSError, ValueError):
-        return []
+    d = read_json(path, [])
+    return d if isinstance(d, list) else []
 
 
 def compare(history, rec, kind):
@@ -45,8 +41,7 @@ def record(path, rec, kind):
     notes = compare(hist, dict(rec, kind=kind), kind)
     hist.append(dict(rec, kind=kind, ts=time.strftime("%Y-%m-%d %H:%M")))
     try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(hist[-KEEP:], f, ensure_ascii=False, indent=1)
+        atomic_write_json(path, hist[-KEEP:], indent=1)
     except OSError:
         pass
     return notes
