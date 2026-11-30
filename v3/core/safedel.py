@@ -32,6 +32,10 @@ def configure(audit_path=None, protected=(), enabled=True, on_refuse=None):
     _on_refuse = on_refuse
 
 
+def is_enabled():
+    return _enabled
+
+
 def _norm(p):
     return os.path.normcase(os.path.realpath(os.path.abspath(p)))
 

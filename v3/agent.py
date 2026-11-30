@@ -579,6 +579,7 @@ class Agent:
         self.notify("📦 Кладовщик:\n" + "\n".join(lines) + "\n🕐 Сверщик: " + self.crew.time.describe())
 
     def team_status(self):
+        from core import safedel as _safedel
         """Короткое состояние каждого агента команды - для живой схемы в приложении (только чтение файлов)."""
         def jl(name):
             try:
@@ -618,6 +619,19 @@ class Agent:
             t["collector"]["days"] = self.collector.days_today()      # {'игра|ник': 'ЧЧ:ММ'} - прогнано в эти игровые сутки
         except Exception:
             pass
+        try:
+            runs = jl("crew_state.json").get("runs") or [{}]
+            stock = jl("stock.json")
+            t["crew"] = {"stock": len(stock), "stock_at": max((v.get("at") or "" for v in stock.values()), default=""),
+                         "time": self.crew.time.describe()[:60],
+                         "reader_at": runs[-1].get("at"), "reader_keys": len(runs[-1].get("keys") or [])}
+        except Exception:
+            t["crew"] = {}
+        try:
+            lines = open(os.path.join(BASE, "deleted_log.txt"), encoding="utf-8").read().splitlines()
+            t["safedel"] = {"n": len(lines), "last": (lines[-1].split("\t")[0] if lines else ""), "on": _safedel.is_enabled()}
+        except OSError:
+            t["safedel"] = {"n": 0, "last": "", "on": _safedel.is_enabled()}
         t["offline_last"] = getattr(self.collector, "offline_last", None)
         try:
             t["offline"] = {"n": sum(len(self.registry.offline(g) or ()) for g in GAMES)}
