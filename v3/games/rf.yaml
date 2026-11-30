@@ -12,9 +12,17 @@ states:
   rf_sleep:   {done: true}                       # «Проведите, чтобы выйти из режима энергосбережения» - уже работает
   rf_done:    {done: true, stable_ms: 3000, stable_ms_if: {flag: post, ms: 1000}}   # «В режиме ожидания»: должен продержаться (не мелькнуть)
   rf_patch:   {steps: [{click: [1288, 911], sleep: 3000, fail: "клиент показал «патч другого приложения» - закрыт для перезапуска"}]}
-  rf_dialog:  {steps: [{click: [1471, 964], set: [post], wait_gone: 3000}]}
+  # «Запустить режим расписания?»: первый раз - «Проверка». Вернулись на экран расписания и снова диалог - запуск не вышел
+  # (время расписания кончилось: «Недостаточно времени» / «Нельзя установить расписание», остаток 00:00:00) - «Отмена»,
+  # выходим из меню и в сон: персонаж и так на автофарме (30.11 21:29: цикл расписание <-> диалог до остановки вручную)
+  rf_dialog:  {steps: [{if: dlg1, click: [1120, 989], set: [post, nolimit], sleep: 1500},
+                       {click: [1471, 964], set: [post, dlg1], wait_gone: 3000}]}
   # экран расписания: если там кнопка «Пауза» - расписание уже идёт, кнопку НЕ жмём, выходим назад
-  rf_sched:   {text_override: [{re: "пауза", state: rf_sched_running}, {re: "превышен", state: rf_sched_over}], steps: [{click: [2263, 1310], wait_gone: 2000}]}
+  rf_sched:   {text_override: [{re: "пауза", state: rf_sched_running}, {re: "нельзя установить расписание|недостаточно времени", state: rf_sched_nolimit},
+                               {re: "превышен", state: rf_sched_over}],
+               steps: [{if: nolimit, counter: [nl_back, 3], click: [78, 99], set: [post], sleep: 2000},
+                       {click: [2263, 1310], wait_gone: 2000}]}
+  rf_sched_nolimit: {steps: [{counter: [nl_back, 3], click: [78, 99], set: [post, nolimit], sleep: 2000}]}     # стрелка «назад»
   # «Превышено на N ч»: лимит расписания меньше суммы времён (закончилось акционное доп. время) - кнопка «Начать развед.» не работает.
   # Кнопкой «−» уменьшаем время у нижних строк (снизу вверх), пока слово «Превышено» не пропадёт, и только потом стартуем.
   rf_sched_over: {max_same: 40, text_override: [{re: "пауза", state: rf_sched_running}], steps: [
@@ -25,7 +33,8 @@ states:
   rf_sched_running: {steps: [{counter: [back, 3], click: [78, 99], set: [post], sleep: 2000}]}       # стрелка «назад» вверху слева
   rf_pause_dlg:     {steps: [{counter: [cancel, 3], click: [1120, 989], sleep: 1500}]}              # «Приостановить расписание?» - Отмена
   rf_offer_dlg:     {steps: [{counter: [offer, 3], click: [1120, 989], sleep: 1500}]}              # «Привилегии Арки скоро истекут» - Отмена (НЕ «Купить»)
-  rf_menu:    {steps: [{click: [2356, 639], wait_gone: 2000}]}
+  rf_menu:    {steps: [{if: nolimit, counter: [menu_close, 3], click: [2481, 81], sleep: 1500},      # времени расписания нет - закрыть меню
+                       {click: [2356, 639], wait_gone: 2000}]}
   rf_results: {steps: [{click: [1307, 1083], wait_gone: 2500}]}
   rf_hero:
     steps:
