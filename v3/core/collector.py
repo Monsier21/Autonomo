@@ -1074,6 +1074,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             if to_menu and len(self.phrase(lines, MENU_WORDS[g], exact=True)) >= 2:
                 return
             if self.in_world(g, h, lines):
+                self._exit_clicks = 0
                 return
             if g == "l2m":
                 # L2M: как вы показали - стрелка выхода справа сверху (Esc в мире открывает «выйти из игры?»)
@@ -1088,6 +1089,16 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 continue
             if True:
                 # Esc не закрыл (полноэкранный раздел) - жмём кнопку выхода справа вверху
+                _exit_clicks = getattr(self, "_exit_clicks", 0) + 1
+                self._exit_clicks = _exit_clicks
+                if _exit_clicks == 1:
+                    seen = " | ".join(t for t, _ in lines2[:14])
+                    self.log.write(f"сборщик: {TITLE[g]}: экран не мир и не меню, вижу: {seen[:300]}")
+                    self.trace("выход_не_закрыл_раздел", lines2, lossless=True)
+                if _exit_clicks > 2:
+                    self._exit_clicks = 0
+                    self.log.write(f"сборщик: {TITLE[g]}: выход не помогает после 2 нажатий - останавливаю закрытие (см. снимок «выход_не_закрыл_раздел»)")
+                    return
                 x, y, w, hh = self.rect(h)
                 if g == "l2m":
                     _, cpos = self.r.games[g].frame(self.win, h)
