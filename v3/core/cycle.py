@@ -266,10 +266,9 @@ class Runner:
             # основной аккаунт (Муха) есть - по НИКУ в заголовке, а не по числу окон (новые окна без ника не в счёт)
             nick1 = self.slot_name(g, 1)
             if nick1 and self.is_off(g, nick1):
-                # без запущенного основного Purple не даёт запускать строки шестерёнки - а основной в офлайн-каче
-                self.log(f"Lineage2M: {nick1} в офлайн-каче - Purple без него не запускает остальные аккаунты, "
-                         "окна не открываю (открою, когда офлайн закончится)", level="warn")
-                return False
+                # 01.12 (ваша поправка): остальные аккаунты из шестерёнки Purple открываются и без запущенного основного.
+                # Основной в офлайн-каче не трогаем, остальные запускаем как обычно.
+                self.log(f"Lineage2M: {nick1} в офлайн-каче - его не открываю, остальные аккаунты запускаю из шестерёнки")
             if nick1:
                 key1 = nick_key(nick1)
                 cl = lambda: [h for h in self.raw_clients(g) if nick_key(self.win_nick(g, h)) == key1]
@@ -283,7 +282,7 @@ class Runner:
             if miss:
                 self.launch_l2m_missing(miss, "запуск", wait=0, catch=False)
             ok = all(nick_key(n) in {nick_key(self.win_nick(g, h)) for h in self.raw_clients(g)}
-                     for n in [self.slot_name(g, 1), self.slot_name(g, 2)] if n)
+                     for n in [self.slot_name(g, 1), self.slot_name(g, 2)] if n and not self.is_off(g, n))
         return ok
 
     def launch_l2m_missing(self, miss, why, wait=60, catch=True):

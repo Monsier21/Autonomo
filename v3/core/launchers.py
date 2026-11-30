@@ -564,9 +564,9 @@ class Launchers:
                 self.log.sleep(1.5)
             elif st == "play" and not clicked:
                 if getattr(self, "main_off", lambda: False)():
-                    self.log("запуск L2M: основной аккаунт в офлайн-каче - не запускаю его (и строки шестерёнки без него "
-                             "Purple не даст)", level="warn")
-                    return False
+                    # 01.12 (ваша поправка): строки шестерёнки открываются и без основного - его не запускаем, идём дальше
+                    self.log("запуск L2M: основной аккаунт в офлайн-каче - не запускаю его, открываю остальные из шестерёнки")
+                    return True
                 before = len(raw())
                 before_set = set(raw())
                 if not self.vram_ok("L2M основной аккаунт"):

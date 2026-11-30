@@ -79,3 +79,18 @@ def test_alch_targets_missing_are_added(monkeypatch):
     c = _col(clock, lambda: lines)
     c._alch_targets(1, "Муха")
     assert any("добавить цель" in w for w in c.clicks)
+
+
+def test_purple_main_in_offline_does_not_block_gear_accounts():
+    """01.12: остальные аккаунты открываются из шестерёнки и без запущенного основного; основной в офлайне не запускаем."""
+    import types
+    from core import launchers as L
+    cls = next(v for v in vars(L).values() if isinstance(v, type) and hasattr(v, "pu_main_running"))
+    lc = cls.__new__(cls)
+    lc.log = VLog([0.0])
+    lc.win = types.SimpleNamespace(activate=lambda ph: None)
+    lc._pu_gear_open = lambda ph: False
+    lc.pu_state = lambda ph: ("play", False)           # страница игры, основной не запущен
+    lc.main_off = lambda: True
+    lc.lclick = lambda *a, **k: (_ for _ in ()).throw(AssertionError("основной в офлайне нельзя запускать"))
+    assert lc.pu_main_running(1, lambda: [], timeout=5) is True
