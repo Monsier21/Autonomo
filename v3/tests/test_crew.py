@@ -83,3 +83,16 @@ def test_logreader_ignores_other_agents_and_collects_candidates(tmp_path):
     text = lr.after_run(t0)
     assert "Тестировщик" not in text
     assert os.path.exists(os.path.join(base, "training", "golden_candidates", "alch_plan_120000.png"))
+
+
+def test_timekeeper_estimate_does_not_run_away_from_default(tmp_path):
+    """30.11: «продано» от запусков умной очереди двигало оценку к 22:49 местн. и очередь шла по кругу. Дальше MAX_SHIFT
+    от значения по умолчанию оценка уехать не может."""
+    tk = CR.TimeKeeper(str(tmp_path), default=(6, 0))
+    d0 = 20000 * 86400
+    for k in range(6):                                        # «продано» вечером, «куплено» ночью - окно уедет к вечеру
+        tk.add("A", "bought", d0 + k * 86400 + 22.4 * H)
+        tk.add("A", "sold", d0 + k * 86400 + 22.9 * H)
+        tk.add("A", "sold", d0 + k * 86400 + 23.3 * H)
+    h, m, how, _ = tk.estimate()
+    assert (h, m) == (6, 0) or abs((h * 60 + m) - 360) <= CR.TimeKeeper.MAX_SHIFT

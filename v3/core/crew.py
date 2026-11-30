@@ -43,6 +43,7 @@ class TimeKeeper:
     берём его НАЧАЛО - ошибка в эту сторону безвредна (лишний заход в магазин, а не пропущенные покупки)."""
     MAX_OBS = 120
     MIN_OBS = 4
+    MAX_SHIFT = 180                 # минут: насколько оценка может отличаться от значения по умолчанию
 
     def __init__(self, base, default=(6, 0)):
         self.path = os.path.join(base, "shop_times.json")
@@ -94,6 +95,12 @@ class TimeKeeper:
         dmin = dh * 60 + dm
         arc = next((a for a in arcs if dmin in a), None) or max(arcs, key=len)
         start = arc[0] % 1440
+        # Защита от «убегающей» оценки: «продано» бывает и просто потому, что аккаунт всё купил раньше, поэтому
+        # окно не может уезжать от привычного времени дальше MAX_SHIFT. Иначе каждый заход «продано» двигал бы
+        # оценку вперёд, отметки «сутки пройдены» обесценивались и умная очередь запускала прогон за прогоном (30.11).
+        shift = min((start - dmin) % 1440, (dmin - start) % 1440)
+        if shift > self.MAX_SHIFT:
+            return dh, dm, "по умолчанию (наблюдения противоречат)", None
         return start // 60, start % 60, "по наблюдениям", len(arc)
 
     def reset_utc(self):
