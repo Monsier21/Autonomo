@@ -1,0 +1,111 @@
+"""Журнал: человекочитаемый текст + JSONL-события + отправка событий в приложение. Снимки экрана - JPEG."""
+import datetime as dt
+import json
+import os
+import threading
+import time
+
+
+class Stopped(Exception):
+    """Остановка по F12 / из меню."""
+
+
+class Log:
+    def __init__(self, base, api=None):
+        self.base = base
+        self.logdir = os.path.join(base, "logs")
+        self.shotdir = os.path.join(base, "shots")
+        os.makedirs(self.logdir, exist_ok=True)
+        os.makedirs(self.shotdir, exist_ok=True)
+        self.api = api
+        self.run_id = None
+        self.lock = threading.Lock()
+        self.last_msg = ""
+        self.last_tick = time.time()
+        self.stop_flag = threading.Event()
+        self.ctx = {}            # game / client для событий
+        self.cat = "паузы"       # на что сейчас ждём (для замера времени прогона)
+        self.tm = {}             # категория -> [секунд ожидания, сколько раз]
+
+    # --- остановка
+    def check_stop(self):
+        if self.stop_flag.is_set():
+            raise Stopped()
+
+    def sleep(self, sec):
+        t0 = time.time()
+        t_end = t0 + sec
+        while time.time() < t_end:
+            self.check_stop()
+            time.sleep(min(0.1, max(0.0, t_end - time.time())))
+        rec = self.tm.setdefault(self.cat, [0.0, 0])
+        rec[0] += time.time() - t0
+        rec[1] += 1
+
+    def phase(self, cat):
+        """with log.phase('ocr'): ... - всё ожидание внутри считается в эту категорию (для замера, куда уходит время)."""
+        import contextlib
+
+        @contextlib.contextmanager
+        def cm():
+            old, self.cat = self.cat, cat
+            try:
+                yield
+            finally:
+                self.cat = old
+        return cm()
+
+    # --- записи
+    def __call__(self, msg, level="info", shot=None, **extra):
+        now = dt.datetime.now()
+        line = now.strftime("%Y-%m-%d %H:%M:%S") + "  " + msg
+        ev = {"ts": now.isoformat(timespec="seconds"), "level": level, "msg": msg, **self.ctx, **extra}
+        if shot:
+            ev["shot"] = os.path.basename(shot)
+        with self.lock:
+            with open(os.path.join(self.base, "v3_log.txt"), "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+            with open(os.path.join(self.logdir, now.strftime("%Y-%m-%d") + ".jsonl"), "a", encoding="utf-8") as f:
+                f.write(json.dumps(ev, ensure_ascii=False) + "\n")
+            self.last_msg, self.last_tick = msg, time.time()
+        if self.api and self.run_id:
+            self.api.event(self.run_id, ev, shot)
+
+    def shot(self, scr, tag, quality=70, crop=None):
+        """Сохраняет снимок (весь экран или crop=(x,y,w,h)) в JPEG и возвращает путь."""
+        lossless = "unknown" in tag or "fail" in tag
+        name = dt.datetime.now().strftime("%Y%m%d-%H%M%S") + "_" + tag + (".png" if lossless else ".jpg")
+        path = os.path.join(self.shotdir, name)
+        try:
+            img = scr.pil(*crop) if crop else scr.pil()
+            if lossless:
+                img.save(path, "PNG", compress_level=3)
+            else:
+                img.save(path, "JPEG", quality=quality)
+            return path
+        except Exception:
+            return None
+
+    def cleanup(self, days=7):
+        lim = time.time() - days * 86400
+        n = 0
+        for d in (self.shotdir, self.logdir):
+            for f in os.listdir(d):
+                p = os.path.join(d, f)
+                try:
+                    if os.path.getmtime(p) < lim:
+                        if os.path.isdir(p):              # плёнки прогонов - папками
+                            import shutil
+                            shutil.rmtree(p, ignore_errors=True)
+                        else:
+                            os.remove(p)
+                        n += 1
+                except OSError:
+                    pass
+        txt = os.path.join(self.base, "v3_log.txt")
+        try:
+            if os.path.getsize(txt) > 3 * 1024 * 1024:
+                os.replace(txt, os.path.join(self.base, "v3_log_old.txt"))
+        except OSError:
+            pass
+        return n

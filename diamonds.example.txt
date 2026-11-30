@@ -1,0 +1,7 @@
+# game|nick|exe|how to find the window|type
+# Game and nick must match the tracker app. "#1"/"#2" = 1st/2nd launched instance.
+# For L2M the window is found by nick in the title, falling back to launch order.
+RF online|Nick1|projectrf-win64-shipping.exe|#1|rf
+RF online|Nick2|projectrf-win64-shipping.exe|#2|rf
+Vampir|Nick1|projectred-win64-shipping.exe|VAMPIR - Nick1;#1|vampir
+L2m|Nick3|lineage2m.exe|Nick3;#1|l2m

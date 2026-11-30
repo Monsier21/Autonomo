@@ -1,0 +1,42 @@
+# ---- secrets and local configuration (see *.example.* for the shape) ----
+/v3/config.ini
+/settings.ini
+/diamonds.txt
+/diamonds_last.ini
+/v3/clients_map.ini
+.env
+
+# ---- runtime state written by the agent (not source) ----
+/v3/*.json
+!/v3/config.example.json
+/v3/*.txt
+!/v3/requirements.txt
+!/v3/README.txt
+/v3/last_*.json
+/v3/v3_log.txt
+/v3/v3_last_run.txt
+
+# ---- runtime data directories ----
+/v3/shots/
+/v3/logs/
+/v3/reports/
+/v3/training/
+/v3/dataset/
+/v3/replay/
+/v3/started/
+/v3/.deploy/
+/v3/.venv/
+/v3/anchors/_proposed/
+
+# ---- local backups / scratch ----
+/_backups/
+/_мусор_*/
+*.bak
+*.bak_*
+*.orig
+*.tmp
+__pycache__/
+*.pyc
+.pytest_cache/
+.vscode/
+.idea/

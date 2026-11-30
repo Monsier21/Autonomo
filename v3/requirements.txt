@@ -1,0 +1,9 @@
+numpy
+pillow
+mss
+psutil
+pyyaml
+requests
+pystray
+winocr
+pytest

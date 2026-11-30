@@ -1,0 +1,51 @@
+# Lineage2M: картинка игры 1920x1080 внутри окна с рамкой. Координаты - от левого верха картинки (как в v2).
+id: l2m
+title: Lineage2M
+exe: lineage2m.exe
+title_prefix: Lineage2M
+skip_exes: [purple.exe, purplelauncher.exe, explorer.exe]
+geometry: {mode: origin, content_h: 1080, normalize: [320, 180, 1920, 1080]}   # всегда одно место (как в чтении алмазов)
+max_same: 6
+unknown_fail_sec: 300
+freeze: {fail_sec: 150, tap_sec: 40, tap_every_sec: 15, click: [976, 682], when_last: ["", l2m_tap, l2m_tap2, l2m_enter, l2m_conn]}
+# после экранов входа незнакомый экран - загрузка: ИИ-оператора зовём только через 60 с (раньше - через 15 с)
+ai_wait: {after: [l2m_tap, l2m_tap2, l2m_enter, l2m_conn], sec: 60}
+order: [l2m_done, l2m_sched, l2m_menu, l2m_off, l2m_timeout, l2m_event, l2m_charsel, l2m_tap, l2m_tap2, l2m_conn, l2m_enter, l2m_world, l2m_world2]
+alias: {l2m_world2: l2m_world}
+states:
+  l2m_done:    {done: true}                     # значок идущего расписания
+  l2m_sched:   {steps: [{click: [1595, 981], mark: sent, wait_gone: 3000}]}
+  l2m_menu:    {steps: [{click: [1495, 444], wait_gone: 2000}]}
+  l2m_off:     {steps: [{click: [972, 974], wait_gone: 3000}]}     # «Информация об игре не в сети» - OK
+  l2m_timeout: {steps: [{click: [968, 721], wait_gone: 3000}]}     # «После долгого ожидания выход из игры» - OK
+  l2m_event:
+    steps:
+      - {if_same: 2, click: [1560, 778], wait_gone: 2500}
+      - {click: [361, 776], wait_gone: 2500}
+  l2m_charsel: {max_same: 12, steps: [{click: [1673, 980], wait_gone: 7000}]}    # «Выбор персонажа» - Войти (под нагрузкой вход долгий)
+  # «Вход на мировой сервер...» - игра подключается сама: ждём, ничего не нажимая (фон каждый раз разный - узнаём
+  # по надписи; раньше тут были клики вслепую по центру ×26 в неделю)
+  l2m_login_wait: {max_same: 40, steps: [{sleep: 3000}]}
+  l2m_dead:    {steps: [{counter: [dead, 4], click: [960, 893], sleep: 4000}]}   # персонажа убили - «Принять штраф смерти»
+  l2m_tap:     {max_same: 10, steps: [{click: [978, 673], wait_gone: 3000}]}
+  l2m_tap2:    {max_same: 10, steps: [{click: [978, 673], wait_gone: 3000}]}
+  l2m_enter:   {no_same_limit: true, steps: [{every_sec: 9, timer: tap, click: [976, 682], sleep: 1000}, {sleep: 1000}]}
+  l2m_conn:    {no_same_limit: true, steps: [{every_sec: 9, timer: tap, click: [976, 682], sleep: 1000}, {sleep: 1000}]}
+  l2m_world:
+    no_same_limit: true
+    steps:
+      - {recent: [sent, 30], sleep: 2500}                           # расписание уже запущено - ждём значок (обычно ~5 с; 29.11 120 с ждали зря)
+      - {counter: [menu, 6], click: [1848, 29], wait_appear: [l2m_menu, 1500]}
+# пока узнан экран входа, а потом ничего не узнаётся - тап по центру раз в 9 с
+blind:
+  - {after_state: [l2m_tap, l2m_tap2, l2m_enter, l2m_conn], after_sec: 6, every_sec: 9, timer: tap, click: [976, 682]}
+text_states:
+  - {re: "вход на миров", state: l2m_login_wait}
+  - {re: "после долгого ожидания", state: l2m_timeout}
+  - {re: "принять штраф смерти|последний удар от персонажа", state: l2m_dead}
+  # на титульном экране тоже есть кнопка «Выбор персонажа» (рядом с «Выбор сервера») - это НЕ экран выбора персонажа:
+  # там «Войти» по месту попадает рядом с «Настройки»
+  - {re: "^(?!.*бор сервер).*выбор персонажа", state: l2m_charsel}   # «ыбор сервер» - так читает распознавание
+  - {re: "коснитесь экрана", state: l2m_tap2}
+  - {re: "информация об игре не в сети", state: l2m_off}
+  - {re: "автоматическое расписание в процессе", state: l2m_done}   # экран экономии энергии, охота идёт

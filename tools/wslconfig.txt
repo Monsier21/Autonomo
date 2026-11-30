@@ -1,0 +1,11 @@
+# Docker (WSL 2) limits. File: %USERPROFILE%\.wslconfig  After changes run: wsl --shutdown
+[wsl2]
+# max RAM for Docker (was 6GB)
+memory=4GB
+# max CPU cores for Docker (was 4)
+processors=2
+swap=2GB
+
+[experimental]
+# give unused memory back to Windows when Docker is idle
+autoMemoryReclaim=gradual

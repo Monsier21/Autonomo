@@ -1,0 +1,144 @@
+"""Темп игры: «нажал -> убедился». Одно место для всех прогонов (Сборщик, вход в игру, сон, алмазы).
+
+Под нагрузкой ПК игра отвечает на нажатие не за полсекунды, а за 3-15 с. Фиксированные паузы тогда приводят к
+действиям по устаревшему кадру (кликнул, а экран ещё старый) и к повторным нажатиям. Поэтому:
+  * отклик каждого окна меряется (сколько прошло от нажатия до изменения картинки) и усредняется;
+  * stable() - ждать, пока картинка перестанет меняться (по кадру посреди перехода не действуем);
+  * after_click() - ждать реакцию на нажатие (ожидание растёт вместе с откликом окна, 3..20 с);
+  * factor() - во сколько раз растянуть обычные паузы и ожидания движка.
+Мир игры анимирован постоянно, поэтому «изменилось/успокоилось» считается относительно фонового шума кадра."""
+import time
+
+import numpy as np
+
+LO, HI = 1.5, 5.0                # пределы ожидания реакции, с: коротко ждём и решаем по свежему экрану
+STABLE_MAX = 2.0                 # «экран успокоился» - не дольше, при любых лагах
+
+
+def sig(a):
+    """Отпечаток кадра: уменьшенная серая картинка (быстро сравнивать)."""
+    if a is None:
+        return None
+    a = np.asarray(a)
+    step = max(1, min(a.shape[0], a.shape[1]) // 60)
+    return a[::step, ::step, :3].astype(np.int16).mean(axis=2)
+
+
+def diff(a, b):
+    if a is None or b is None or a.shape != b.shape:
+        return 999.0
+    return float(np.abs(a - b).mean())
+
+
+def local_diff(a, b, n=6):
+    """Самое сильное изменение среди участков кадра (сетка n x n): смена вкладки или маленькое окно меняют
+    часть экрана - в среднем по всему кадру это тонет, а по участкам видно."""
+    if a is None or b is None or a.shape != b.shape:
+        return 999.0
+    d = np.abs(a - b)
+    hs, ws = max(1, d.shape[0] // n), max(1, d.shape[1] // n)
+    return float(max(d[i:i + hs, j:j + ws].mean() for i in range(0, d.shape[0] - hs + 1, hs)
+                     for j in range(0, d.shape[1] - ws + 1, ws)))
+
+
+class Pace:
+    def __init__(self, grab, log=None, sleep=time.sleep):
+        self.grab, self.log, self.sleep = grab, log, sleep
+        self.lag = {}                     # окно -> средний отклик, с
+        self.told = {}
+        self._noise = {}                  # окно -> (когда, фоновое мерцание)
+        self.settled = {}                 # окно -> когда экран последний раз успокоился (после нажатия)
+
+    # ---------- отклик окна ----------
+    def note(self, h, secs):
+        old = self.lag.get(h, 0.6)
+        self.lag[h] = round(old * 0.6 + secs * 0.4, 2)
+        if self.lag[h] > 2.5 and self.log and time.time() - self.told.get(h, 0) > 300:
+            self.told[h] = time.time()
+            self.log(f"темп: игра тормозит - отклик окна {self.lag[h]:.1f} с, жду дольше и проверяю каждое нажатие")
+
+    def factor(self, h):
+        """Во сколько раз растянуть обычные паузы: 1 при нормальном отклике, до 4 при сильных лагах."""
+        return max(1.0, min(2.5, self.lag.get(h, 0.6) / 0.8))
+
+    def timeout(self, h):
+        return max(LO, min(HI, 1.0 + 0.8 * self.lag.get(h, 0.6)))
+
+    # ---------- кадры ----------
+    def frame(self, rect):
+        x, y, w, hh = rect
+        try:
+            return sig(self.grab().crop(x, y, w, hh))
+        except Exception:
+            return None
+
+    def noise(self, rect, gap=0.12):
+        """Фоновое мерцание кадра (анимация мира): разница двух кадров подряд без нажатий (по участкам)."""
+        a = self.frame(rect)
+        self.sleep(gap)
+        return a, local_diff(a, self.frame(rect))
+
+    def fresh(self, h, sec=None):
+        """Экран только что успокоился после нажатия - повторно ждать не нужно."""
+        if sec is None:
+            from .shared import TUNING
+            sec = TUNING["fresh_sec"]
+        return time.time() - self.settled.get(h, 0) < sec
+
+    def stable(self, rect, h=None, timeout=None, base=None):
+        """Ждать спокойную картинку. Мир игры анимирован всегда, поэтому «спокойно» - это не «ничего не меняется»,
+        а «меняется ровно»: два соседних изменения почти одинаковы (анимация мира), а не затухают/растут
+        (переход между экранами). Почти неподвижный кадр - спокоен сразу."""
+        timeout = min(timeout or STABLE_MAX, STABLE_MAX)
+        t0, prev = time.time(), self.frame(rect)
+        last = None
+        while time.time() - t0 < timeout:
+            self.sleep(0.15)
+            cur = self.frame(rect)
+            d = diff(prev, cur)
+            if d <= max(4.0, 1.2 * (base or 0)):
+                return True
+            if last is not None and abs(d - last) <= 0.25 * max(d, last):
+                return True
+            prev, last = cur, d
+        return False
+
+    def after_click(self, h, rect, before, base, quick=False):
+        """После нажатия: дождаться изменения картинки и её успокоения. Возвращает секунды отклика или None.
+        quick - вызывающий сам ждёт нужный экран (переход в меню/раздел): здесь только короткая проверка."""
+        t0 = time.time()
+        thr = max(9.0, 1.8 * base)             # кнопка посерела / окно закрылось - тоже реакция
+        timeout = 1.0 if quick else self.timeout(h)
+        while time.time() - t0 < timeout:
+            self.sleep(0.12)
+            if local_diff(before, self.frame(rect)) > thr:
+                secs = time.time() - t0
+                self.note(h, secs)
+                if not quick:
+                    self.stable(rect, h, timeout=0.8)
+                self.settled[h] = time.time()
+                return secs
+        if not quick:
+            self.note(h, timeout)             # реакции нет - окно, видимо, тормозит
+        return None
+
+    def click(self, h, rect, do_click, still_there=None, retries=2, why="", quick=False):
+        """Нажать и убедиться: картинка изменилась. Не изменилась и цель всё ещё на месте (still_there) -
+        нажать ещё раз (до retries). True - реакция была; False - не было (решает вызывающий)."""
+        # мерцание кадра почти не меняется: считаем раз в 20 с на окно, иначе - только свежий кадр «до»
+        cached = self._noise.get(h)
+        if cached and time.time() - cached[0] < 20:
+            before, base = self.frame(rect), cached[1]
+        else:
+            before, base = self.noise(rect)
+            self._noise[h] = (time.time(), base)
+        for i in range(retries + 1):
+            do_click()
+            if self.after_click(h, rect, before, base, quick) is not None:
+                return True
+            if i == retries or (still_there is not None and not still_there()):
+                break
+            if self.log:
+                self.log(f"темп: нет реакции на «{why or 'нажатие'}» за {self.timeout(h):.0f} с - нажимаю ещё раз ({i + 2})",
+                         level="warn")
+        return False

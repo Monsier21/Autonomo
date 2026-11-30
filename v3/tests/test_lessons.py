@@ -1,0 +1,71 @@
+"""Проверки правил из LESSONS.md: возвращение старых ошибок ловится здесь, а не в живом прогоне."""
+import glob
+import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+
+def _src(rel):
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+        return f.read()
+
+
+def test_r1_no_skip_on_unread_number_or_threshold():
+    """R1: пропуск действия «заполнение не прочиталось» / «ниже порога» - запрещён (разбор делаем всегда)."""
+    src = _src("core/collector.py")
+    assert "_DISMANTLE_AT" not in src
+    bad = []
+    for n, line in enumerate(src.splitlines(), 1):
+        if "self.log(" in line and re.search(r"не\s+(про)?чита\w*.*пропуска", line) and "lesson-ok" not in line:
+            bad.append(n)
+    assert not bad, f"R1: лог «не прочиталось ... пропускаю» в строках {bad}: решение не должно зависеть от прочтения числа"
+
+
+def test_r2_vampir_diamond_uses_row_parser():
+    """R2: алмазы Vampir - только строка «Обычный алмаз», общий поиск первой строки с цифрами не используем."""
+    cyc = _src("core/cycle.py")
+    assert "DO.parse_digits(" not in cyc
+    assert "DO.parse_digits_row(" in cyc
+
+
+def test_r3_rf_reader_prefers_longest_prefix():
+    """R3: усечённое чтение - не голос (см. test_regressions: фикстура «1 068»); защита на месте в исходнике."""
+    assert "startswith(k)" in _src("core/diamond_ocr.py")
+
+
+def test_r4_suspicious_values_are_held():
+    """R4/R12: подозрительное значение алмазов держится до подтверждения в следующем прогоне."""
+    assert "_sus_held" in _src("core/cycle.py")
+
+
+def test_r5_usual_auction_not_clicked_when_active():
+    """R5: переход в «Обычный аукцион» проверяет состояние до клика и после, не по пропаже точки."""
+    src = _src("core/collector.py")
+    i = src.index("def _rf_auc_open_usual")
+    body = src[i:i + 2500]
+    assert "rf_auc_active" in body and body.count("rf_auc_active") >= 2
+
+
+def test_r8_paid_scenarios_receive_menu_snapshot():
+    """R8: платные сценарии получают снимок меню, а не открывают его заново."""
+    src = _src("core/collector.py")
+    for name in ("paid_rf", "paid_vampir", "paid_l2m"):
+        assert f"def {name}(self, h, nick, only=None, lines=None)" in src
+    assert "only=label, lines=lines" in src
+
+
+def test_every_fixture_is_used():
+    """R11: фикстура без теста - мёртвый груз: каждый файл из fixtures/shots упомянут в каком-то тесте."""
+    tests_text = ""
+    for p in glob.glob(os.path.join(HERE, "test_*.py")):
+        with open(p, encoding="utf-8") as f:
+            tests_text += f.read()
+    unused = []
+    for p in glob.glob(os.path.join(HERE, "fixtures", "shots", "*")):
+        name = os.path.basename(p)
+        stem = os.path.splitext(name)[0]
+        if name not in tests_text and stem not in tests_text:
+            unused.append(name)
+    assert not unused, f"фикстуры без теста: {unused}"

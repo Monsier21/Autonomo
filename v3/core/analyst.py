@@ -1,0 +1,187 @@
+"""ИИ-агенты «Разбор сбоев» и «Предсказатель» - читают журнал агента (logs/*.jsonl).
+
+Разбор сбоев: после каждого прогона группирует предупреждения/ошибки (без номеров окон и времени), берёт 3 самых
+важных и присылает: что сломалось, почему и что поправить. Причины - из известных шаблонов; для незнакомых
+спрашивает локальную нейросеть. Отчёт также в analyst_last.json (его удобно смотреть при отладке).
+
+Предсказатель: раз в сутки (вместе со сводкой) смотрит 14 дней истории: когда и в какой игре чаще всего сбои,
+какие окна чаще умирают/зависают, повторяются ли техработы в один и тот же день недели. Предупреждает заранее
+и предлагает часы дополнительной проверки окон (агент делает их сам).
+"""
+import collections
+import datetime as dt
+import glob
+import json
+import os
+import re
+
+KNOWN = [  # (шаблон, причина, что поправить)
+    (r"экран не узнан", "незнакомый экран (новое окно/событие игры)",
+     "Оператор спросит вас в приложении (уровень «Предлагает»); после ответа запомнит"),
+    (r"окно экономии не открылось|экономию энергии включить не удалось",
+     "персонаж ещё бежал/телепортировался после запуска расписания", "агент повторяет сам; если часто - увеличить паузу"),
+    (r"ник.*не прочит|строка \d+ - \?|не переключил", "Purple не успел переключить аккаунт или ник не прочитался",
+     "смотрите снимок purple_row*; при повторах - увеличить ожидание после OK"),
+    (r"галочки встали не так", "Purple не успел отметить галочку", "агент исправляет в том же окне"),
+    (r"шестер[её]нк.*не открыл", "окно шестерёнки не открылось", "смотрите снимок purple_gear_fail*"),
+    (r"в шестер[её]нке не нашёл|не нашёл этот аккаунт",
+     "строка аккаунта в шестерёнке не опознана (ник у кнопки или метка почты не прочитались)",
+     "смотрите снимок purple_nick_notfound и строки «выбираю строку …» в журнале"),
+    (r"Purple просит войти заново|пароль", "аккаунт давно не входил - Purple просит пароль",
+     "зайдите в этот аккаунт вручную один раз"),
+    (r"окно игры не открылось", "аккаунт выбран, но игра не запустилась", "смотрите снимок purple_no_window"),
+    (r"ПРОВАЛ", "клиент не дошёл до охоты", "смотрите снимок fail_* в журнале прогона"),
+    (r"НЕ РАСПОЗНАНО|не прочитано", "число алмазов не прочиталось", "смотрите снимок в diamond_shots"),
+    (r"нет окна|окно не найдено|НЕТ ОКНА", "окно аккаунта не открыто", "проверьте, запущен ли аккаунт"),
+    (r"нейросеть недоступна|Ollama", "локальная нейросеть не отвечает", "агент перезапускает Ollama сам"),
+]
+
+
+def _norm(msg):
+    m = re.sub(r"\d+", "#", msg)
+    m = re.sub(r"«[^»]{20,}»", "«…»", m)
+    return m[:140]
+
+
+def read_log(base, since, until=None):
+    """Строки журнала (dict) с since по until (datetime)."""
+    out = []
+    d = since.date()
+    while d <= (until or dt.datetime.now()).date():
+        p = os.path.join(base, "logs", d.strftime("%Y-%m-%d") + ".jsonl")
+        if os.path.exists(p):
+            with open(p, encoding="utf-8", errors="ignore") as f:
+                for ln in f:
+                    try:
+                        e = json.loads(ln)
+                        t = dt.datetime.fromisoformat(e["ts"])
+                    except (ValueError, KeyError):
+                        continue
+                    if t >= since and (until is None or t <= until):
+                        e["_t"] = t
+                        out.append(e)
+        d += dt.timedelta(days=1)
+    return out
+
+
+class Analyst:
+    def __init__(self, base, ai, log, say):
+        self.base, self.ai, self.log, self.say = base, ai, log, say
+
+    def analyse(self, events):
+        bad = [e for e in events if e.get("level") in ("warn", "error") and "прогон остановлен" not in e.get("msg", "")]
+        groups = collections.OrderedDict()
+        for e in bad:
+            k = _norm(e["msg"])
+            g = groups.setdefault(k, {"n": 0, "err": False, "example": e["msg"], "shot": e.get("shot")})
+            g["n"] += 1
+            g["err"] |= e.get("level") == "error"
+            g["shot"] = g["shot"] or e.get("shot")
+        top = sorted(groups.values(), key=lambda g: (not g["err"], -g["n"]))[:3]
+        items = []
+        unknown = []
+        for g in top:
+            hit = next(((c, f) for rx, c, f in KNOWN if re.search(rx, g["example"], re.I)), None)
+            item = {"problem": g["example"][:160], "count": g["n"], "cause": hit[0] if hit else "",
+                    "fix": hit[1] if hit else "", "shot": g["shot"]}
+            items.append(item)
+            if not hit:
+                unknown.append(item)
+        if unknown and self.ai:
+            try:
+                if self.ai.status()[0]:
+                    q = ("Ты помогаешь отлаживать агента, который управляет окнами MMORPG (запуск, вход, автоохота, сон). "
+                         "Для каждой проблемы из журнала дай вероятную причину и что поправить, коротко по-русски. "
+                         'Ответ JSON: {"items": [{"cause": "...", "fix": "..."}]} в том же порядке.\n'
+                         + "\n".join(f"{i + 1}. {u['problem']} (раз: {u['count']})" for i, u in enumerate(unknown)))
+                    ans = self.ai.ask(q, None, timeout=120) or {}
+                    for u, a in zip(unknown, ans.get("items", [])):
+                        u["cause"] = str(a.get("cause", ""))[:200] + " (ИИ)"
+                        u["fix"] = str(a.get("fix", ""))[:200]
+            except Exception as e:
+                self.log(f"Разбор сбоев: нейросеть не помогла ({e!r})", level="warn")
+        return items, len(bad)
+
+    def after_run(self, title, started, ok):
+        try:
+            events = read_log(self.base, started)
+            items, nbad = self.analyse(events)
+            with open(os.path.join(self.base, "analyst_last.json"), "w", encoding="utf-8") as f:
+                json.dump({"run": title, "at": dt.datetime.now().isoformat(timespec="seconds"), "warnings": nbad,
+                           "items": items}, f, ensure_ascii=False, indent=1, default=str)
+            if not items:
+                return
+            lines = [f"🔎 Почему сбой · {title}", ""]
+            for it in items[:3]:
+                prob = re.sub(r"^(Lineage2M|RF Online|Vampir|запуск L2M):?\s*", "", it["problem"])[:90]
+                lines.append(f"• {prob}" + (f" ×{it['count']}" if it["count"] > 1 else ""))
+                if it["cause"]:
+                    lines.append(f"  → {it['cause'][:110]}")
+            if len(items) > 3:
+                lines.append(f"…ещё {len(items) - 3}, подробности в журнале прогона")
+            # срочно (сразу в Telegram) - только если были ошибки; одни предупреждения - в утреннюю сводку
+            has_err = any(e.get("level") == "error" for e in events)
+            self.say("analyst:" + title + ":" + _norm(items[0]["problem"])[:60], "\n".join(lines), has_err and not ok)
+        except Exception as e:
+            self.log(f"Разбор сбоев: ошибка {e!r}", level="warn")
+
+
+class Predictor:
+    def __init__(self, base, log, say):
+        self.base, self.log, self.say = base, log, say
+        self.path = os.path.join(base, "predictor.json")
+
+    def study(self, days=14):
+        now = dt.datetime.now()
+        ev = read_log(self.base, now - dt.timedelta(days=days))
+        fails = [e for e in ev if "ПРОВАЛ" in e.get("msg", "") and "клиент" in e.get("msg", "")]
+        by_hour = collections.Counter(e["_t"].hour for e in fails)
+        by_game = collections.Counter(e["msg"].split(" клиент")[0] for e in fails)
+        deaths = collections.Counter()
+        for e in ev:
+            m = re.match(r"(.+?) клиент (\d+): экран '(l2m_dead|v_dead)'", e.get("msg", ""))
+            if m:
+                deaths[(m.group(1), m.group(2), e["_t"].date())] += 1
+        dead_days = collections.Counter((g, c) for g, c, _ in deaths)
+        maint = collections.Counter()
+        for e in ev:
+            m = re.search(r"(?:техработы|Разведчик).*?(RF|Vampir|L2M|Lineage2M)", e.get("msg", ""))
+            if m and "техработ" in e.get("msg", ""):
+                maint[(m.group(1), e["_t"].strftime("%a"), e["_t"].hour)] += 1
+        warns = []
+        hot = [h for h, n in by_hour.most_common(3) if n >= 3]
+        if hot:
+            warns.append("Сбои чаще всего около " + ", ".join(f"{h:02d}:00" for h in hot)
+                         + " - добавлю проверку окон через 20 минут после этого времени.")
+        for (g, c), n in dead_days.items():
+            if n >= 3:
+                warns.append(f"{g} клиент {c}: персонажа убивают {n} дн. из {days} - стоит сменить точку охоты/расписание.")
+        for g, n in by_game.most_common(2):
+            if n >= 4:
+                warns.append(f"{g}: {n} провалов за {days} дн. - самое слабое место, смотрите «Разбор сбоев».")
+        for (g, wd, h), n in maint.items():
+            if n >= 2:
+                warns.append(f"{g}: техработы повторяются ({wd}, около {h:02d}:00) - в это время окна не трогаю.")
+        res = {"at": now.isoformat(timespec="seconds"), "fails": len(fails), "hot_hours": hot, "warnings": warns}
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump(res, f, ensure_ascii=False, indent=1)
+        return res
+
+    def extra_checks(self):
+        """Часы:минуты дополнительных проверок окон (через 20 мин после «горячих» часов), максимум 2 в сутки."""
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                hot = json.load(f).get("hot_hours", [])
+        except (OSError, ValueError):
+            return []
+        return [f"{h:02d}:20" for h in hot[:2]]
+
+    def daily(self):
+        try:
+            r = self.study()
+            if r["warnings"]:
+                self.say("predictor:" + dt.date.today().isoformat(),
+                         "🔮 Предсказатель (14 дней):\n" + "\n".join("• " + w for w in r["warnings"]), False)
+            self.log(f"Предсказатель: провалов за 14 дн. {r['fails']}, предупреждений {len(r['warnings'])}")
+        except Exception as e:
+            self.log(f"Предсказатель: ошибка {e!r}", level="warn")

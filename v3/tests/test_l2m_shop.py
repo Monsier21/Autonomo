@@ -1,0 +1,175 @@
+"""Магазин L2M: окно новостей подгружается позже самого магазина - агент его закрывает, а не жмёт мимо."""
+import os
+import tempfile
+import time
+
+from core import collector as C
+
+
+def W(t, x, y):
+    return {"t": t, "x": x, "y": y, "w": 80, "h": 20}
+
+
+SHOP = [("магазин алмазов", [W("магазин", 1700, 20), W("алмазов", 1790, 20)])]
+NEWS = SHOP + [("сегодня больше не показывать", [W("сегодня", 400, 775), W("больше", 490, 775), W("не", 580, 775),
+                                                  W("показывать", 620, 775)])]
+ADENY = SHOP + [("адены", [W("адены", 1000, 78)])]
+
+
+def test_late_news_popup_closed_then_tab():
+    c = C.Collector.__new__(C.Collector)
+    c.mem_path = os.path.join(tempfile.mkdtemp(), "collector_memory.json")
+    seq = [SHOP, NEWS, ADENY, ADENY]                        # магазин -> потом новости -> после закрытия вкладки
+    reads, clicks = [0], []
+
+    def words(g, h, region=None, scale=None):
+        i = min(reads[0], len(seq) - 1)
+        reads[0] += 1
+        return seq[i]
+    c.words = words
+    c.rect = lambda h: (0, 0, 1920, 1080)
+    c._k = lambda h: 1.0
+    c.ctx = type("X", (), {})()
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None, "check_stop": lambda s: None})()
+    c.click = lambda x, y, why, *a, **k: clicks.append(why) or True
+    c.back = lambda *a, **k: clicks.append("back")
+    c.trace = lambda *a, **k: None
+    c.stats = {}
+    c.l2m_shop(1, "Hanniba")
+    assert any("значок магазина" in w for w in clicks)
+    assert any("Сегодня больше не показывать" in w for w in clicks)
+    assert any("вкладка «адены»" in w for w in clicks)
+
+
+def test_cards_after_bonuses_and_season():
+    """Карты - последними: их дают в бонусах и сезонном пропуске (29.11)."""
+    c = C.Collector.__new__(C.Collector)
+    order = []
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None, "check_stop": lambda s: None})()
+    c.stats, c.only, c.mode, c.enabled = {}, None, "auto", {}
+    c.r = type("R", (), {"l2m_sleep_if_awake": lambda s, h: None})()
+    c.on = lambda g, sk: sk in ("shop", "cards", "souls", "bonuses", "season")
+    c.wake = lambda *a: None
+    c.back = lambda *a, **k: None
+    c._alch_stuck = lambda h: False
+    c.close_menu = lambda *a: None
+    c.open_menu = lambda g, h: [("x", [])]
+    c.menu_open = lambda g, h: [("x", [])]
+    c.dotted = lambda g, h, lines: ["бонусы", "сезонный"]
+    c.go = lambda *a, **k: True
+    c.l2m_shop = lambda h, n: order.append("магазин")
+    c.side_tabs_claim = lambda *a: order.append("бонусы") or 1
+    c.season_claim = lambda *a: order.append("сезонный") or 1
+    c.l2m_cards = lambda h, n, items=(): order.append("+".join(w for w, _ in items)) or 2
+    c.zero_in_dotted = lambda *a: None
+    c.one("l2m", 1, "Thyone")
+    assert order == ["магазин", "бонусы", "сезонный", "Карта+Душ"]   # карты и души - одним заходом в сумку
+
+
+def test_cards_and_souls_one_bag():
+    """Карты и души - один заход в сумку: значок сумки 1 раз, поиск «Карта», потом «Душ», закрыть 1 раз."""
+    c = C.Collector.__new__(C.Collector)
+    ev = []
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None, "check_stop": lambda s: None})()
+    c.rect = lambda h: (0, 0, 1920, 1080)
+    c.click = lambda x, y, why, *a, **k: ev.append(why) or True
+    c._open_word = lambda h, n, word, what: ev.append(f"поиск {word}") or 1
+    assert c.l2m_cards(1, "X", (c.CARDS, c.SOULS)) == 2
+    assert ev == ["L2M X: сумка (значок вверху)", "поиск Карта", "поиск Душ", "закрываю сумку"]
+
+
+def test_soulshots_skipped():
+    """Поиск «Душ»: в первой клетке «соски» (заряды души) - агент берёт вторую клетку (кристалл души)."""
+    import os
+    import numpy as np
+    from PIL import Image
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    c = C.Collector.__new__(C.Collector)
+    c.mem_path = os.path.join(base, "collector_memory.json")
+    C.Collector._SOULSHOT = None
+    bag = np.asarray(Image.open(os.path.join(base, "tests", "data", "l2m_souls_bag.png")).convert("RGB"))
+    assert c._is_soulshot(bag, 0)
+    assert not c._is_soulshot(bag, 1) and not c._is_soulshot(bag, 2)
+    assert c._first_not_soulshot(bag) == 1
+
+
+def test_soulshots_real_purple_and_gold():
+    """Снимок игры 29.11 (Thyone): фиолетовые 139K и золотые 3000 «соски», третья клетка - кристалл души."""
+    import os
+    import numpy as np
+    from PIL import Image
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    c = C.Collector.__new__(C.Collector)
+    c.mem_path = os.path.join(base, "collector_memory.json")
+    C.Collector._SOULSHOT = None
+    crop = np.asarray(Image.open(os.path.join(base, "tests", "data", "l2m_souls_real.png")).convert("RGB"))
+    bag = np.full((1080, 1920, 3), 20, np.uint8)            # клетки снимка на место клеток окна 1920x1080
+    for k in range(3):
+        cx, cy = 58 + 82 * k, 435
+        tx, ty = 1590 + 82 * k, 262
+        bag[ty - 40:ty + 40, tx - 40:tx + 40] = crop[cy - 40:cy + 40, cx - 40:cx + 40]
+    assert [c._is_soulshot(bag, k) for k in range(3)] == [True, True, False]
+    assert c._first_not_soulshot(bag) == 2
+
+
+def _mem_collector():
+    c = C.Collector.__new__(C.Collector)
+    c.mem_path = os.path.join(tempfile.mkdtemp(), "collector_memory.json")
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None, "check_stop": lambda s: None})()
+    return c
+
+
+def test_shop_memory_resets_at_0600_utc():
+    c = _mem_collector()
+    day = 86400 * 20000
+    c.shop_mark("Thyone", 3)
+    d = c._shop_load()
+    d["Thyone"]["done"] = day + 7 * 3600                       # куплено в 07:00 UTC
+    import json
+    json.dump(d, open(c._shop_path(), "w"))
+    assert c.shop_done("Thyone", now=day + 20 * 3600)          # в тот же игровой день - не открываем
+    assert c.shop_done("Thyone", now=day + 86400 + 5 * 3600)   # 05:00 следующего дня - ещё не обновилось
+    assert not c.shop_done("Thyone", now=day + 86400 + 6 * 3600 + 60)   # после 06:00 - новый день
+    assert not c.shop_done("Other", now=day)
+
+
+def test_shop_skipped_when_done_and_marked_only_when_complete():
+    c = _mem_collector()
+    opened = []
+    c._l2m_shop = lambda h, nick: opened.append(nick) or 2
+    c._shop_complete = False
+    assert c.l2m_shop(1, "A") == 2 and not c.shop_done("A")    # не дошли до конца - не отмечаем
+    c._l2m_shop = lambda h, nick: (setattr(c, "_shop_complete", True), 2)[1]
+    c.l2m_shop(1, "A")
+    assert c.shop_done("A")
+    c._l2m_shop = lambda h, nick: opened.append("again") or 0
+    assert c.l2m_shop(1, "A") == 0 and "again" not in opened   # отмечено - магазин не открывается
+
+
+def test_shop_feeds_timekeeper_and_uses_its_reset():
+    from core.crew import Crew
+    c = _mem_collector()
+    base = os.path.dirname(c.mem_path)
+    c.crew = Crew(base, lambda *a, **k: None, lambda *a: None)
+    c._l2m_shop = lambda h, nick: (setattr(c, "_shop_complete", True), 3)[1]
+    c.l2m_shop(1, "A")
+    obs = c.crew.time._path if False else None
+    import json as _j
+    d = _j.load(open(os.path.join(base, "shop_times.json"), encoding="utf-8"))
+    assert d["obs"][-1]["nick"] == "A" and d["obs"][-1]["kind"] == "bought"
+    c.crew.time.reset_utc = lambda: (12, 30)                   # сверщик вычислил другое время - память магазина берёт его
+    day = 86400 * 20000
+    assert c._shop_reset_ts(now=day + 13 * 3600) == day + 12 * 3600 + 1800
+    assert c._shop_reset_ts(now=day + 11 * 3600) == day - 86400 + 12 * 3600 + 1800
+
+
+def test_buy_button_greyed_means_everything_bought():
+    c = _mem_collector()
+    box = (700, 600, 800, 640)
+    c.words = lambda g, h, region=None, scale=None, fast=False: [("купить", [dict(t="купить", x=700, y=600, w=100, h=40)])]
+    c.active = lambda b: False
+    assert c._buy_disabled("l2m", 1)
+    c.active = lambda b: True
+    assert not c._buy_disabled("l2m", 1)
+    c.words = lambda *a, **k: [("купить все", [dict(t="купить", x=1, y=1, w=9, h=9), dict(t="все", x=9, y=1, w=9, h=9)])]
+    assert not c._buy_disabled("l2m", 1)             # «Купить все» на странице за окном - не кнопка окна
