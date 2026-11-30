@@ -461,10 +461,9 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         self.log.sleep(sec)
 
     def esc(self):
-        ctypes.windll.user32.keybd_event(0x1B, 0, 0, 0)
-        time.sleep(0.05)
-        ctypes.windll.user32.keybd_event(0x1B, 0, 2, 0)
-        self.log.sleep(1.0)
+        """Esc не нажимаем нигде: в ваших записях его нет, а в мире он открывает «выйти из игры?».
+        Окна закрываются кнопками («Отмена», крестик, стрелка выхода)."""
+        self.log.write("сборщик: Esc не нажимаю (в ваших записях его нет) - закрываю кнопками")
 
     # ---------- окна-вопросы и «коснитесь, чтобы закрыть» ----------
     def handle_popup(self, g, h, lines, paid_ok=False, einhasad_ok=True):
@@ -1081,8 +1080,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 _, cpos = self.r.games[g].frame(self.win, h)
                 self.click(*cpos(*L2M_EXIT), f"{TITLE[g]}: закрываю раздел (стрелка выхода)")
                 continue
-            self.esc()
-            lines2 = self.words(g, h)
+            # Esc вслепую не жмём (в мире он открывает «выйти из игры?»): только кнопка выхода справа вверху
+            lines2 = lines
             if self.in_world(g, h, lines2) or (to_menu and len(self.phrase(lines2, MENU_WORDS[g], exact=True)) >= 2):
                 return
             if self.phrase(lines2, EXIT_Q) or self.handle_popup(g, h, lines2):
@@ -1105,7 +1104,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                     ex, ey = cpos(*L2M_EXIT)
                 else:
                     ex, ey = x + w * EXIT_BTN[g][0], y + hh * EXIT_BTN[g][1]
-                self.click(ex, ey, f"{TITLE[g]}: Esc не закрыл раздел - кнопка выхода")
+                self.click(ex, ey, f"{TITLE[g]}: закрываю раздел (кнопка выхода)")
 
     def tab(self, g, h, label):
         hit = self.phrase(self.words(g, h), (label,), exact=True)
