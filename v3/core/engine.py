@@ -70,16 +70,16 @@ class GameDef:
             p = a.find(scr, ex, ey, margin)
             if p:
                 return n, p
+        # значок меню RF лежит поверх живого 3D-мира: цвета плавают (красный ромб, яркость) - точный поиск мимо.
+        # Тогда узнаём его по форме (нормированная корреляция); меню/разделы дают не выше 0.57, мир 0.8-0.9.
+        if (names is None or "rf_world" in names) and "rf_world" in self.anchors:
+            a = self.anchors["rf_world"]
+            ex, ey = apos(a)
+            p = a.find_ncc(scr, ex, ey, 30)
+            if p:
+                return "rf_world", p
         return None, None
 
-    def detect_ncc(self, scr, win, h, name, margin=30, calib=(0, 0)):
-        """Узнавание значка по форме (яркость/фон не важны) - запасной путь, когда точное сравнение цветов не сработало."""
-        a = self.anchors.get(name)
-        if a is None:
-            return None
-        apos, _ = self.frame(win, h, calib)
-        ex, ey = apos(a)
-        return a.find_ncc(scr, ex, ey, margin)
 
 
 class ClientRun:

@@ -782,3 +782,24 @@ def test_world_icon_found_by_shape_not_exact_colors():
     assert a.find(s, 2442, 40) is None                                          # точное сравнение цветов - мимо
     assert a.find_ncc(s, 2442, 40) == (2442, 60)
     assert a.find_ncc(Screen(img * 0 + 60, 0, 0), 2442, 40) is None
+
+
+def test_detect_finds_rf_world_by_shape():
+    """30.11 21:46: раннер (укладка в сон) не узнавал мир RF 2 минуты - тот же точный поиск цветов; detect() теперь с запасным путём по форме."""
+    import os
+    import numpy as np
+    from PIL import Image
+    from core.vision import Anchor, Screen
+    from core.engine import GameDef as Game
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    a = Anchor("rf_world", 2442, 40, 65, 43, os.path.join(root, "anchors", "rf", "rf_world.png"))
+    img = np.full((140, 2560, 3), 60, np.int16)
+    img += np.random.default_rng(3).integers(-8, 8, img.shape).astype(np.int16)
+    ic = np.array(Image.open(a.path).convert("RGB")).astype(np.int16)
+    m = ic.sum(axis=2) > 0
+    img[60:60 + a.h, 2442:2442 + a.w][m] = np.clip(ic[m] + 55, 0, 255)
+    g = Game.__new__(Game)
+    g.anchors, g.order = {"rf_world": a}, ["rf_world"]
+    g.frame = lambda win, h, calib=(0, 0): ((lambda an: (an.x, an.y)), None)
+    assert g.detect(Screen(img, 0, 0), None, 1) == ("rf_world", (2442, 60))
+    assert g.detect(Screen(img * 0 + 60, 0, 0), None, 1) == (None, None)

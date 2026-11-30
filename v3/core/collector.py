@@ -1035,8 +1035,6 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         gd = self.r.games[g]
         names = [n for n in WORLD[g] if n in gd.anchors]
         n, _ = gd.detect(scr, self.win, h, names) if names else (None, 0)
-        if not n and g == "rf" and "rf_world" in gd.anchors:
-            n = gd.detect_ncc(scr, self.win, h, "rf_world")        # значок меню поверх живого мира: узнаём по форме
         return bool(n)
 
     def in_world(self, g, h, lines=None):
@@ -1054,8 +1052,6 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         gd = self.r.games[g]
         names = [n for n in WORLD[g] if n in gd.anchors]
         n, _ = gd.detect(scr, self.win, h, names) if names else (None, 0)
-        if not n and g == "rf" and "rf_world" in gd.anchors:
-            n = gd.detect_ncc(scr, self.win, h, "rf_world")        # значок меню поверх живого мира: узнаём по форме
         return bool(n)
 
     def back(self, g, h, n=3, to_menu=False):
