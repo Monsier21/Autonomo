@@ -5,7 +5,7 @@
 import numpy as np
 
 
-def ready_cells(a, words, w):
+def ready_cells(a, words, w, info=None):
     """a - кадр окна (H,W,3); words - слова OCR [{t,x,y,w,h}] в пикселях кадра; w - ширина окна.
     Возвращает [(x, y)] - куда нажать (центр иконки доступной ячейки). Нужны хотя бы 3 подписи «День» левее
     правого списка событий - иначе это не календарь.
@@ -16,6 +16,8 @@ def ready_cells(a, words, w):
     H, W = a.shape[:2]
     labels = [wd for wd in words if str(wd["t"]).lower().startswith("ден") and len(str(wd["t"])) <= 5
               and wd["x"] < W * 0.70 and H * 0.25 < wd["y"] < H * 0.92]
+    if info is not None:
+        info.append(f"подписей «День»: {len(labels)}")
     if len(labels) < 3:
         return []
     cells = []
@@ -41,6 +43,8 @@ def ready_cells(a, words, w):
                           gold=best.mean() > 100 and spread >= 30,
                           claimed=float(ic.astype(float).mean()) < 65))
     cells.sort(key=lambda c: (c["row"], c["x"]))
+    if info is not None:
+        info.append("ячейки: " + " ".join(("Б" if c["white"] else "З" if c["gold"] else "-") + ("✓" if c["claimed"] else "·") for c in cells))
     out = [(c["x"], c["y"]) for c in cells if c["white"]]
     if out:
         return out

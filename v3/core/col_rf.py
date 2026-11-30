@@ -111,7 +111,10 @@ class RFMixin:
         if a is None:
             return None
         ws = [dict(t=q["t"], x=q["x"] - x, y=q["y"] - y, w=q["w"], h=q["h"]) for _, wl in lines for q in wl]
-        for cx, cy in ready_cells(a, ws, w):
+        info = []
+        found = ready_cells(a, ws, w, info)
+        self._cal_info = "; ".join(info)
+        for cx, cy in found:
             if (round(cx / 25), round(cy / 25)) not in skip:
                 return x + cx, y + cy
         return None
@@ -119,7 +122,7 @@ class RFMixin:
     def rf_event_content(self, g, h, where):
         """Внутри открытого события: доска (билеты), подсвеченная награда дня, кнопки «получить». Окно наград закрываем."""
         x, y, w, hh = self.rect(h)
-        got, skip = 0, set()
+        got, skip, retried = 0, set(), False
         for _ in range(8):
             self.log.check_stop()
             lines = self.words(g, h)
@@ -148,6 +151,13 @@ class RFMixin:
                     got += 1
                     self.log.sleep(1.0)
                 continue
+            if not got and not retried:                 # страница пункта могла ещё не прорисоваться - один повтор
+                retried = True
+                self.log.sleep(1.5)
+                continue
+            if not got:
+                self.log(f"сборщик: {where} - в пункте нечего забрать; {getattr(self, '_cal_info', '') or 'не календарь'}")
+                self.trace("событие_ничего_не_нашли", lines, lossless=True)
             break
         return got
 
