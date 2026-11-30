@@ -222,6 +222,7 @@ class LogReader:
         new = sorted(k for k in warns if not any(k in r.get("keys", []) for r in runs))
         runs.append({"at": time.strftime("%Y-%m-%d %H:%M", time.localtime(t0)), "keys": sorted(warns)})
         st["runs"] = runs[-self.KEEP_RUNS:]
+        chronic = self.update_ledger(st, warns, runs[-1]["at"])
         _save(self.state_path, st)
         lines = [f"Отчёт по прогону {time.strftime('%Y-%m-%d %H:%M', time.localtime(t0))}",
                  f"Алхимия: циклов {facts['cycles']}; алмазы: {'; '.join(facts['diamonds']) or 'нет данных'}"]
@@ -232,10 +233,15 @@ class LogReader:
         if repeat:
             lines.append(f"\nПОВТОРЯЕТСЯ ({self.REPEAT_RUNS} прогона подряд):")
             lines += [f"• {warns[k]['example']}  (×{warns[k]['n']} за прогон)" for k in repeat]
+        if chronic:
+            lines.append(f"\nХРОНИЧЕСКОЕ - требует правки (≥{self.CHRONIC_MIN} из последних {self.CHRONIC_WINDOW} прогонов; "
+                         "полный список: reports/OPEN_ISSUES.md):")
+            lines += [f"• {e['example']}  ({e['seen']} из {len(e['flags'])})" for _, e in chronic[:8]]
         if new:
             lines.append("\nНОВОЕ (раньше не было):")
             lines += [f"• {warns[k]['example']}" for k in new if k not in repeat]
-        rest = [k for k in warns if k not in repeat and k not in new]
+        chron_keys = {k for k, _ in chronic}
+        rest = [k for k in warns if k not in repeat and k not in new and k not in chron_keys]
         if rest:
             lines.append("\nЗнакомое (уже было, не критично):")
             lines += [f"• {warns[k]['example']}  (×{warns[k]['n']})" for k in rest[:12]]
@@ -256,6 +262,38 @@ class LogReader:
             self.say("crew:run:" + time.strftime("%Y%m%d%H", time.localtime(t0)), "\n".join(short), False)
         self.log(f"разборщик: отчёт готов (повторяется {len(repeat)}, нового {len(new)}, всего видов {len(warns)})")
         return text
+
+    CHRONIC_WINDOW = 10
+    CHRONIC_MIN = 3
+
+    def update_ledger(self, st, warns, at):
+        """Книга проблем: по каждому предупреждению - в каких из последних прогонов оно было. «Знакомое, не критично»
+        годами скрывало то, что повторяется каждый второй прогон. Хроническое (≥3 из 10) выводится отдельно и пишется в
+        reports/OPEN_ISSUES.md: это очередь на исправление, а не шум. Исчезло на 10 прогонов подряд - убирается само."""
+        led = st.setdefault("ledger", {})
+        for k in set(led) | set(warns):
+            e = led.setdefault(k, {"first": at, "flags": [], "example": ""})
+            e["flags"] = (e["flags"] + [1 if k in warns else 0])[-self.CHRONIC_WINDOW:]
+            if k in warns:
+                e["example"] = warns[k]["example"]
+                e["last"] = at
+            e["seen"] = sum(e["flags"])
+            if not e["seen"] and len(e["flags"]) >= self.CHRONIC_WINDOW:
+                del led[k]
+        chronic = sorted(((k, e) for k, e in led.items() if e["seen"] >= self.CHRONIC_MIN),
+                         key=lambda kv: -kv[1]["seen"])
+        try:
+            os.makedirs(self.reports, exist_ok=True)
+            with open(os.path.join(self.reports, "OPEN_ISSUES.md"), "w", encoding="utf-8") as f:
+                f.write(f"# Открытые проблемы (обновлено {at})\n\nХроническое: было минимум в {self.CHRONIC_MIN} из последних "
+                        f"{self.CHRONIC_WINDOW} прогонов. Чинить в первую очередь, до новых функций.\n\n")
+                for k, e in chronic:
+                    f.write(f"- [{e['seen']}/{len(e['flags'])}] с {e['first']}: {e['example']}\n")
+                if not chronic:
+                    f.write("Хронического нет.\n")
+        except OSError:
+            pass
+        return chronic
 
     def _collect_candidates(self, recs, t0):
         """Прогон остановился из-за нехватки предметов - кадр плана алхимии кладём в «кандидаты» (вы смотрите и,

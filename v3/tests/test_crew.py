@@ -96,3 +96,29 @@ def test_timekeeper_estimate_does_not_run_away_from_default(tmp_path):
         tk.add("A", "sold", d0 + k * 86400 + 23.3 * H)
     h, m, how, _ = tk.estimate()
     assert (h, m) == (6, 0) or abs((h * 60 + m) - 360) <= CR.TimeKeeper.MAX_SHIFT
+
+
+def test_logreader_ledger_marks_chronic_and_clears_it(tmp_path):
+    """Предупреждение в 3 из 10 прогонов - хроническое: отдельный раздел отчёта и reports/OPEN_ISSUES.md; пропало на 10 подряд - уходит."""
+    base = str(tmp_path)
+    lr = CR.LogReader(base, lambda *a, **k: None, lambda *a: None)
+
+    def run(with_warn):
+        rows = [("info", "=== СБОРЩИК НАГРАД начат ===")]
+        if with_warn:
+            rows.append(("warn", "сборщик: «закрываю сумку» - игра не отреагировала"))
+        rows.append(("info", "=== СБОРЩИК НАГРАД закончен за 5 с ==="))
+        _log(base, rows)
+        t = lr.after_run(time.time() - 3)
+        time.sleep(1.1)
+        return t
+
+    for w in (1, 0, 1, 0, 1):
+        text = run(w)
+    assert "ХРОНИЧЕСКОЕ" in text
+    md = open(os.path.join(base, "reports", "OPEN_ISSUES.md"), encoding="utf-8").read()
+    assert "закрываю сумку" in md and "[3/5]" in md
+    for _ in range(10):
+        run(0)
+    md = open(os.path.join(base, "reports", "OPEN_ISSUES.md"), encoding="utf-8").read()
+    assert "Хронического нет" in md
