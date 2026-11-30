@@ -1689,12 +1689,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         """Карты и души из сумки (одним заходом: сначала карты, потом души - поиск в том же поле). 0 - навыки выключены."""
         if not (self.on(g, "cards") or self.on(g, "souls")):
             return 0
-        self.close_menu(g, h)
-        self.back(g, h, 3)
         items = tuple(it for sk, it in (("cards", self.CARDS), ("souls", self.SOULS)) if self.on(g, sk))
         if self.packs_clean(nick, tuple(w for w, _ in items)):
+            # 30.11: открывать нечего - меню НЕ закрываем (следующий шаг, алхимия, откроет его же заново: лишний круг)
             self.log(f"сборщик: L2M {nick} - карты и души уже открыты, новых не получали - сумку не ищу")
             return 0
+        self.close_menu(g, h)
+        self.back(g, h, 3)
         got = self._cards_safe(h, nick, items)
         if got:
             self._alch_short_clear(nick)                   # открыли карты/души - могли выпасть вещи для алхимии

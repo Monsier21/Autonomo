@@ -659,3 +659,20 @@ def test_vampir_sleep_screen_is_woken_even_if_it_counts_as_world(tmp_path):
     c.asleep_text = lambda g, h: False
     c.wake("vampir", 7)
     assert R.forced == [7]
+
+
+def test_open_packs_keeps_menu_when_nothing_to_open():
+    """30.11: карты/души уже открыты - меню не закрываем: алхимия открыла бы его заново (лишний круг)."""
+    c = _c([[]])
+    calls = []
+    c.on = lambda g, sk: sk in ("cards", "souls")
+    c.close_menu = lambda g, h: calls.append("close")
+    c.back = lambda g, h, n=3, to_menu=False: calls.append("back")
+    c.packs_clean = lambda nick, words: True
+    assert c._open_packs("l2m", 1, "Ник") == 0
+    assert calls == []
+    c.packs_clean = lambda nick, words: False
+    c._cards_safe = lambda h, nick, items: 0
+    c._alch_short_clear = lambda nick: None
+    c._open_packs("l2m", 1, "Ник")
+    assert calls[:2] == ["close", "back"]
