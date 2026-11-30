@@ -1005,6 +1005,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                     self._menu_up = False
                     return True
                 self.log.sleep(0.3)
+        self.trace(f"раздел_не_открылся_{label}", self.words(g, h), lossless=True)      # 30.11: что на экране - для разбора
         self.log(f"сборщик: {TITLE[g]} - раздел «{label}» не открылся за 2 нажатия (игра не отреагировала), иду дальше",
                  level="warn")
         return False

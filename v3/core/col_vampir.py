@@ -145,6 +145,10 @@ class VampirMixin:
         dis = self.on(g, "dismantle") and "dismantle" in self.allow
         if not (chests or dis):
             return 0
+        if getattr(self, "_menu_up", False):
+            # 30.11: раздел меню (рынок) не открылся, меню осталось на экране и закрывало значок сумки - выходим в мир
+            self.back(g, h, 4)
+            self._menu_up = False
         if not self.click(*self._vp(h, VB["icon"]), f"Vampir {nick}: сумка (значок вверху)", g, h, "сумка", "значок сумки", "nav"):
             return 0
         self.log.sleep(1.2)
