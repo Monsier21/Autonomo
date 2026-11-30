@@ -141,7 +141,9 @@ class ItemCatalog:
             for it in self.items:
                 if it["name"] == name:
                     it["seen"] = it.get("seen", 0) + 1
-                    if rank:
+                    # 30.11: известный ранг одним чтением не перезаписываем (ошибка замера цвета красила синие в красные);
+                    # менять ранг можно только у записи без ранга или с «other»
+                    if rank and it.get("rank") in (None, "other"):
                         it["rank"] = rank
             self._save()
             return

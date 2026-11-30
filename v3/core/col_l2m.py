@@ -555,7 +555,7 @@ class L2MMixin:
         return "other"
     def _itemcat(self):
         if getattr(self, "_cat", None) is None:
-            from .itemcat import ItemCatalog
+            from .itemcat import ItemCatalog, norm_name
             self._cat = ItemCatalog(os.path.dirname(self.mem_path), "l2m")
         return self._cat
     @staticmethod
@@ -774,7 +774,7 @@ class L2MMixin:
         незнакомые - одиночным щелчком (подсказка), вразнобой и с паузами; точёные +2..+4 щёлкаем только если
         без них не хватает. None - не хватает предметов."""
         import random
-        from .itemcat import ItemCatalog
+        from .itemcat import ItemCatalog, norm_name
         g = "l2m"
         x, y, w, hh = self.rect(h)
         scr = self.ctx.grab().crop(x, y, w, hh)
@@ -897,6 +897,13 @@ class L2MMixin:
                 if not name:
                     continue
                 rk = getattr(self, "_last_rank", None)
+                # 30.11: ошибка в ранге - дорогая (красная вещь в алхимии). Ранг подсказки сверяем со справочником:
+                # расхождение - не используем и в справочник не пишем, пока вы не разберёте
+                known = cat.rank(norm_name(name))
+                if known and rk and known != rk:
+                    self.log(f"сборщик: L2M {nick} - «{name}»: подсказка даёт ранг {rk}, справочник - {known}; "
+                             "расхождение - предмет не использую", level="warn")
+                    continue
                 if scr is not None:                          # в справочник - БЕЗ «+N» (значок от заточки не зависит)
                     cat.add(ItemCatalog.icon(scr, *icon_pt, half), re.sub(r"^\+\d+\s+", "", name), rk)
                 if rk not in self.RANK_OK:

@@ -699,3 +699,18 @@ def test_tip_rank_uses_the_ocr_frame_not_a_fresh_one():
     ws = [[dict(t="Символ", x=100, y=80, w=160, h=20)]]
     assert c._tip_rank(1, ws, Fr(tip)) == "blue"
     assert c._tip_rank(1, ws) == "red"                      # без кадра - старое поведение (свежий кадр)
+
+
+def test_catalog_does_not_overwrite_known_rank(tmp_path):
+    """30.11: известный ранг предмета одним (возможно ошибочным) чтением не перезаписывается."""
+    import numpy as np
+    from core.itemcat import ItemCatalog
+    cat = ItemCatalog(str(tmp_path), "l2m")
+    ic = (np.random.RandomState(1).rand(64, 64, 3) * 255).astype(np.uint8)
+    cat.add(ic, "Символ Фатальности", "blue")
+    assert cat.rank("символ фатальности") == "blue"
+    cat.add(ic, "Символ Фатальности", "red")             # тот же значок, ошибочное чтение цвета
+    assert cat.rank("символ фатальности") == "blue"
+    cat.items[0]["rank"] = "other"
+    cat.add(ic, "Символ Фатальности", "blue")            # сбой замера («other») - можно исправить
+    assert cat.rank("символ фатальности") == "blue"
