@@ -453,7 +453,22 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                      f"{miss['thr']}, фон {miss['base']}, ждали {miss['wait']} с)" if miss else ""), level="warn")
             self.stats.setdefault("noreact", 0)
             self.stats["noreact"] += 1
+            self._trace_noreact(why)
         return True
+
+    def _trace_noreact(self, why):
+        """«Не отреагировала» - сохраняем экран и распознанный текст (не чаще раза в 6 ч на нажатие, не больше 12 в сутки):
+        копится набор настоящих случаев для разбора ложных срабатываний и для репетиций - вам их высматривать не нужно."""
+        try:
+            seen = self.__dict__.setdefault("_noreact_seen", {})
+            now = time.time()
+            day = [t for t in seen.values() if now - t < 86400]
+            if now - seen.get(why, 0) < 6 * 3600 or len(day) >= 12:
+                return
+            seen[why] = now
+            self.trace(f"нет_реакции_{why}", getattr(self, "_last_lines", None), lossless=True)
+        except (OSError, AttributeError, TypeError, ValueError) as e:   # снимок необязателен; сбор из-за него не ломаем
+            self.log(f"сборщик: снимок «нет реакции» не записан ({e!r})", level="warn")
 
     def nap(self, sec):
         """Пауза СРАЗУ после нажатия, когда игра уже ответила (pace проверил смену картинки и покой): берём 60%, не меньше

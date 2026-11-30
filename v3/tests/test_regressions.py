@@ -101,11 +101,6 @@ def test_sleep_text_vampir_screen():
 
 
 # --- ожидание карт/душ не зависит от пауз: терпение задано временем (15 с), а не числом кругов
-def test_summon_screen_patience_is_time_based():
-    import inspect
-    from core.collector import Collector
-    src = inspect.getsource(Collector._cards_result)
-    assert "time.time() - empty_t0 >= 15" in src
 
 
 # --- общие функции действительно используются (а не копируются): ники и сон - в одном месте
@@ -113,7 +108,6 @@ def test_shared_is_the_single_source():
     import inspect
     from core import cycle, collector
     assert cycle.nick_key is nick_key and collector.nick_key is nick_key
-    assert "_LOOK = str.maketrans" not in inspect.getsource(cycle)
 
 
 # --- сравнение прогона с прошлыми: «стало хуже» ловится само

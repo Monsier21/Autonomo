@@ -823,3 +823,17 @@ def test_back_cancels_stale_buy_all_window():
     c.close_news = lambda *a, **k: False
     c.back("l2m", 1, 3)
     assert c.clicks and "Отмена" in c.clicks[0][2]
+
+
+def test_noreact_frame_saved_once_per_press_and_capped(monkeypatch):
+    """Каждое «не отреагировала» - в набор реальных случаев, но не чаще раза в 6 ч на нажатие и не больше 12 в сутки."""
+    import time as _t
+    c = _c([[]])
+    saved = []
+    c.trace = lambda tag, lines=None, lossless=False: saved.append(tag)
+    c._trace_noreact("закрываю сумку")
+    c._trace_noreact("закрываю сумку")                       # то же нажатие - повторно не пишем
+    assert len(saved) == 1
+    for i in range(20):
+        c._trace_noreact(f"нажатие {i}")
+    assert len(saved) == 12                                   # суточный потолок

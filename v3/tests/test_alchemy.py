@@ -392,11 +392,6 @@ def test_pil_none_crop_not_crash():
     assert im.size == (8, 8)
 
 
-def test_targets_already_listed_not_added():
-    from core.collector import Collector, ALCH_TARGETS
-    import inspect
-    src = inspect.getsource(Collector._alch_targets)
-    assert "уже в списке" in src and len(ALCH_TARGETS) == 5
 
 
 def test_mark_plus8_and_wide_marks():

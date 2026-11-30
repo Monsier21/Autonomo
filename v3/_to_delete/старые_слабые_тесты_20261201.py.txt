@@ -1,0 +1,18 @@
+# Старые слабые тесты (проверяли текст исходника). Заменены tests/test_behavior_l2m.py. Папку чистите вы.
+
+# из tests/test_regressions.py
+def test_summon_screen_patience_is_time_based():
+    import inspect
+    from core.collector import Collector
+    src = inspect.getsource(Collector._cards_result)
+    assert "time.time() - empty_t0 >= 15" in src
+
+# из tests/test_alchemy.py
+def test_targets_already_listed_not_added():
+    from core.collector import Collector, ALCH_TARGETS
+    import inspect
+    src = inspect.getsource(Collector._alch_targets)
+    assert "уже в списке" in src and len(ALCH_TARGETS) == 5
+
+# из tests/test_regressions.py (строка внутри test_shared_is_the_single_source)
+    assert "_LOOK = str.maketrans" not in inspect.getsource(cycle)
