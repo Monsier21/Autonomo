@@ -714,3 +714,25 @@ def test_catalog_does_not_overwrite_known_rank(tmp_path):
     cat.items[0]["rank"] = "other"
     cat.add(ic, "Символ Фатальности", "blue")            # сбой замера («other») - можно исправить
     assert cat.rank("символ фатальности") == "blue"
+
+
+def test_open_menu_reuses_menu_left_open():
+    """30.11: меню оставлено открытым нарочно - ≡ второй раз не жмём (в L2M quick_world при открытом меню видит «мир»)."""
+    c = _c([[]])
+    c.rect = lambda h: (0, 0, 1920, 1080)
+    c.quick_world = lambda g, h: True
+    c._menu_up = True
+    c.menu_open = lambda g, h: [W("Почта Бонусы", 100, 100)]
+    assert c.open_menu("l2m", 1) is not None
+    assert c.clicks == []                                   # ни одного нажатия
+
+
+def test_auto_mode_enters_enabled_menu_section():
+    """30.11: Vampir «рынок» с красной точкой: в режиме «сам» переход в включённый раздел меню - просмотр."""
+    c = _c([[]])
+    c.mem_path = "/nonexistent/m.json"
+    c.mode = "auto"
+    c.on = lambda g, sk: True
+    assert c.gate("vampir", 1, 0, 0, "раздел рынок", "vampir|меню|рынок", "nav") is True
+    c.on = lambda g, sk: False
+    assert c.gate("vampir", 1, 0, 0, "раздел рынок", "vampir|меню|рынок", "nav") is False

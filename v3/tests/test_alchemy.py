@@ -321,6 +321,8 @@ def test_result_screen_taps_until_confirm(monkeypatch):
         if region == (0.5, 0.85, 1.0, 1.0):
             return W("начать")
         seq["n"] += 1
+        if seq["n"] == 1:
+            return W("начать процесс алхимии")             # окно подтверждения (30.11: ждём его явно)
         return W("подтвердить") if len(taps) >= 2 else W("коснитесь экрана, чтобы увидеть результаты")
     c.words = words
     assert c._alch_start(1, "X")
@@ -535,3 +537,24 @@ def test_alch_reset_confirms_with_orange_button_not_title():
     c._alch_clear = lambda h, n: None
     c._alch_reset(1, "X")
     assert clicks[1][0] == (1117, 709) and "Сбросить" in clicks[1][1]
+
+
+def test_start_without_confirm_dialog_keeps_golden_set(monkeypatch):
+    """30.11: окно «Начать процесс алхимии?» не появилось - не Esc и не очистка кругов: золотой набор оставляем,
+    «Начать» жмём повторно один раз."""
+    clock = [0.0]
+    monkeypatch.setattr(C.time, "time", lambda: clock[0])
+    c = C.Collector.__new__(C.Collector)
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "check_stop": lambda s: None, "shot": lambda s, *a, **k: None,
+                           "sleep": lambda s, t: clock.__setitem__(0, clock[0] + t)})()
+    c.rect = lambda h: (0, 0, 1920, 1080)
+    c.ctx = type("X", (), {"grab": lambda s: None})()
+    clicks, esc = [], []
+    c.click = lambda x, y, *a, **k: clicks.append(a[0]) or True
+    c.esc = lambda: esc.append(1)
+    c.confirm_paid = lambda *a, **k: (_ for _ in ()).throw(AssertionError("не должно вызываться без окна"))
+    W = lambda t: [(t, [{"t": q, "x": 900, "y": 940, "w": 60, "h": 20} for q in t.split()])]
+    c.words = lambda g, h, region=None, scale=None, fast=False: W("начать") if region else W("прогноз сотворения")
+    assert c._alch_start(1, "X") is False
+    assert c._alch_keep is True and not esc
+    assert len(clicks) == 2 and "ещё раз" in clicks[1]

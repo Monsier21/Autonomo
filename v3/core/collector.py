@@ -156,6 +156,9 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         if self.mode == "auto":
             if kind == "claim" and not (e and e.get("no")):
                 return True
+            if kind == "nav" and key.startswith(f"{g}|меню|") and key.split("|")[2] in VISIT[g] + PAID[g] \
+                    and self.label_on(g, key.split("|")[2]) and not (e and (e.get("no") or e.get("wrong"))):
+                return True                 # 30.11: зайти в включённый раздел меню - просмотр (Vampir «рынок» с красной точкой)
             if kind == "nav" and "|вкладка|" in key and not (e and (e.get("no") or e.get("wrong"))):
                 return True                 # 30.11: переключить вкладку - только просмотр (аукцион RF «Оплата» стояла «не выучено»)
             if kind == "nav" and ((g == "vampir" and key.startswith("vampir|сумка|")) or (g == "rf" and key.startswith("rf|инвентарь|"))) and not (e and (e.get("no") or e.get("wrong"))):
@@ -827,6 +830,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
 
     def open_menu(self, g, h):
         x, y, w, hh = self.rect(h)
+        if getattr(self, "_menu_up", False):
+            # 30.11: меню оставили открытым нарочно (карты/души не нужны, дальше алхимия). В L2M при открытом меню
+            # quick_world видит «мир» - ≡ нажимался второй раз и закрывал меню, затем открывал снова
+            lines = self.menu_open(g, h)
+            if lines:
+                return lines
+            self._menu_up = False
         lines = None if self.quick_world(g, h) else self.menu_open(g, h)   # в мире меню точно закрыто
         if lines:
             self._menu_up = True

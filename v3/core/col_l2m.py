@@ -348,7 +348,8 @@ class L2MMixin:
                 and self._alch_start(h, nick)
             if not ok:
                 self._alch_close_dialogs(h)
-                if left == "start" and ALCH_RESET_LEFTOVER and not getattr(self, "_bag_full", False):
+                if left == "start" and ALCH_RESET_LEFTOVER and not getattr(self, "_bag_full", False) \
+                        and not getattr(self, "_alch_keep", False):
                     self.log(f"сборщик: L2M {nick} - удачный набор не стартовал - сбрасываю и собираю свой")
                     self._alch_reset(h, nick)
                 else:
@@ -377,7 +378,8 @@ class L2MMixin:
                 self._alch_clear(h, nick)
                 break
             if not self._alch_start(h, nick):
-                self._alch_clear(h, nick)
+                if not getattr(self, "_alch_keep", False):
+                    self._alch_clear(h, nick)             # золотой набор (_alch_keep) не убираем: «Начать» в следующий заход
                 break
             done += 1
             self.stats.setdefault("notes", []).append(f"⚗ L2M {nick}: алхимия {done} - готово")
@@ -1172,12 +1174,33 @@ class L2MMixin:
     def _alch_start(self, h, nick):
         g = "l2m"
         x, y, w, hh = self.rect(h)
-        st = self.phrase(self.words(g, h, region=(0.5, 0.85, 1.0, 1.0)), ("начать",))
-        if not st or not self.click(st[0][1], st[0][2], f"L2M {nick}: алхимия - «Начать»", g, h, "алхимия", "начать", "nav"):
+        self._alch_keep = False                              # True - золотой набор в кругах НЕ трогать (стартуем в след. заход)
+        dlg, seen = False, ""
+        for att in range(2):
+            st = self.phrase(self.words(g, h, region=(0.5, 0.85, 1.0, 1.0)), ("начать",))
+            if not st or not self.click(st[0][1], st[0][2], f"L2M {nick}: алхимия - «Начать»" + (" (ещё раз: окна нет)" if att else ""),
+                                        g, h, "алхимия", "начать", "nav"):
+                return False
+            # 30.11: окно «Начать процесс алхимии?» появляется не сразу; раньше ждали 1,2 с, не нашли текст - Esc и очистка
+            # кругов, золотой набор после 339 с прогноза пропадал. Теперь ждём окно до 6 с, один раз жмём «Начать» повторно
+            t0 = time.time()
+            while time.time() - t0 < 6.0:
+                self.log.sleep(0.8)
+                seen = self.full_text(self.words(g, h, fast=True)).lower()
+                if "начать процесс алхимии" in seen:
+                    dlg = True
+                    break
+            if dlg:
+                break
+        if not dlg:
+            shot = self.log.shot(self.ctx.grab(), "collector_alch_start")
+            self.log(f"сборщик: L2M {nick} - алхимия: окно подтверждения не появилось (на экране: «{seen[:100]}») - "
+                     "набор в кругах оставляю, начну в следующий заход", level="warn", shot=shot)
+            self._alch_keep = True
             return False
-        self.log.sleep(1.2)
         if not self.confirm_paid(g, h, f"L2M {nick}: алхимия (предметы исчезнут)", 0, "начать", ("цена",),
                                  need=("начать процесс алхимии",)):
+            self._alch_keep = True
             return False
         if self._alch_result(h, nick):
             return True
