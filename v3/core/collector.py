@@ -1068,6 +1068,12 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 return
             if self.handle_popup(g, h, lines):
                 continue
+            txt_b = self.full_text(lines)
+            if "купить все" in txt_b and "цена" in txt_b:    # 30.11: окно «Купить все» осталось после остановки прогона
+                cc = self.phrase(lines, CANCEL, exact=True)
+                if cc:
+                    self.click(cc[0][1], cc[0][2], f"{TITLE[g]}: осталось окно «Купить все» - «Отмена»")
+                    continue
             if self.close_news(g, h, lines):                # окно новостей магазина перекрывает и стрелку выхода
                 continue
             if to_menu and len(self.phrase(lines, MENU_WORDS[g], exact=True)) >= 2:

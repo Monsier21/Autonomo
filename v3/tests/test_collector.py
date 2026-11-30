@@ -811,3 +811,15 @@ def test_paid_dialog_without_buy_button_is_closed_by_cancel_not_esc():
     c = _c([dlg])
     assert c.confirm_paid("l2m", 1, "x", 1_000_000, "купить", ("цена",)) is False
     assert any("Отмена" in cl[2] for cl in c.clicks)
+
+
+def test_back_cancels_stale_buy_all_window():
+    """30.11 22:13: после остановки прогона осталось окно «Купить все» - у Мухи не открывались магазин и меню."""
+    dlg = [W("Купить все", 600, 300), W("Цена 0", 600, 700), W("Отмена", 500, 760), W("Купить", 700, 760)]
+    c = _c([dlg])
+    c.rect = lambda h: (0, 0, 2560, 1408)
+    c.quick_world = lambda g, h: False
+    c.in_world = lambda g, h, lines=None: bool(c.clicks)       # после «Отмены» - мир
+    c.close_news = lambda *a, **k: False
+    c.back("l2m", 1, 3)
+    assert c.clicks and "Отмена" in c.clicks[0][2]
