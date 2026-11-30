@@ -131,8 +131,9 @@ def test_runwatch_flags_slower_run():
 # --- защита от тихой потери правок: ключевые исправления на месте (30.11 одна правка не применилась молча)
 def test_key_fixes_present_in_source():
     import inspect
-    from core import collector, cycle
-    cs, ys = inspect.getsource(collector), inspect.getsource(cycle)
+    from core import collector, cycle, collector_common, col_rf, col_vampir, col_l2m
+    cs = "\n".join(inspect.getsource(m) for m in (collector, collector_common, col_rf, col_vampir, col_l2m))
+    ys = inspect.getsource(cycle)
     for marker in ("список дообновился", "self._bag_settle(h)", "стираем ВСЕГДА", "quick_hover=True",
                    "nick_key(p_[1]) == nick_key(nm)", "ничего не прогонялось", "runwatch.record"):
         assert marker in cs, marker

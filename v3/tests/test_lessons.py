@@ -12,9 +12,15 @@ def _src(rel):
         return f.read()
 
 
+def _col_src():
+    """Сборщик разбит на collector.py + col_rf/col_vampir/col_l2m + collector_common: правила проверяем по всем."""
+    names = ["collector", "collector_common", "col_rf", "col_vampir", "col_l2m"]
+    return "\n".join(_src(f"core/{n}.py") for n in names)
+
+
 def test_r1_no_skip_on_unread_number_or_threshold():
     """R1: пропуск действия «заполнение не прочиталось» / «ниже порога» - запрещён (разбор делаем всегда)."""
-    src = _src("core/collector.py")
+    src = _col_src()
     assert "_DISMANTLE_AT" not in src
     bad = []
     for n, line in enumerate(src.splitlines(), 1):
@@ -42,7 +48,7 @@ def test_r4_suspicious_values_are_held():
 
 def test_r5_usual_auction_not_clicked_when_active():
     """R5: переход в «Обычный аукцион» проверяет состояние до клика и после, не по пропаже точки."""
-    src = _src("core/collector.py")
+    src = _col_src()
     i = src.index("def _rf_auc_open_usual")
     body = src[i:i + 2500]
     assert "rf_auc_active" in body and body.count("rf_auc_active") >= 2
@@ -50,7 +56,7 @@ def test_r5_usual_auction_not_clicked_when_active():
 
 def test_r8_paid_scenarios_receive_menu_snapshot():
     """R8: платные сценарии получают снимок меню, а не открывают его заново."""
-    src = _src("core/collector.py")
+    src = _col_src()
     for name in ("paid_rf", "paid_vampir", "paid_l2m"):
         assert f"def {name}(self, h, nick, only=None, lines=None)" in src
     assert "only=label, lines=lines" in src
