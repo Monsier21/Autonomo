@@ -9,6 +9,8 @@ import json
 import os
 import time
 
+from . import safedel
+
 KEEP = 30                                    # случаев на игру и вид
 
 
@@ -45,7 +47,7 @@ def save_case(base, game, kind, img, lines, offset, expect, scale, why=""):
     for j in old[:-KEEP]:
         for p in (j, j[:-5] + ".png"):
             try:
-                os.remove(p)
+                safedel.remove_file(p, d, "старый случай OCR сверх лимита", audit=False)
             except OSError:
                 pass
     return name

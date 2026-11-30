@@ -10,6 +10,8 @@ import os
 import subprocess
 import time
 
+from . import safedel
+
 NO_WINDOW = 0x08000000
 
 
@@ -21,7 +23,7 @@ def latest_dump(folder):
 def make_archive(rar, src, dst, password):
     """RAR5 + шифрование заголовков (-hp). True - если архив создан."""
     if os.path.exists(dst):
-        os.remove(dst)
+        safedel.remove_file(dst, os.path.dirname(os.path.abspath(dst)), "прежний временный архив бэкапа", audit=False)
     r = subprocess.run([rar, "a", "-ma5", "-m5", "-ep1", "-idq", f"-hp{password}", dst, src],
                        capture_output=True, timeout=300, creationflags=NO_WINDOW)
     return r.returncode == 0 and os.path.exists(dst)
@@ -82,7 +84,7 @@ class Backup:
                 return False
         finally:
             if os.path.exists(dst):
-                os.remove(dst)
+                safedel.remove_file(dst, os.path.dirname(os.path.abspath(dst)), "временный архив бэкапа после отправки", audit=False)
         with open(self.stamp, "w", encoding="utf-8") as f:
             f.write(time.strftime("%Y-%m-%d %H:%M:%S") + f" {os.path.basename(src)}\n")
         self.log(f"бэкап: база отправлена в Telegram ({os.path.basename(src)}, {mb:.1f} МБ)")

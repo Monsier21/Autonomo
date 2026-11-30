@@ -18,6 +18,8 @@ import sys
 import time
 import urllib.request
 
+from . import safedel
+
 NOWIN = 0x08000000                      # CREATE_NO_WINDOW
 CODE_GLOBS = (("", (".py",)), ("core", (".py",)), ("games", (".yaml", ".yml")))   # код агента
 ANCHOR_EXT = (".png", ".ini")              # якоря игр (anchors/<игра>/...) - тоже часть версии
@@ -36,7 +38,7 @@ def http_ok(url, timeout=5, below=500):
 
 def copy_tree(src, dst, skip=("node_modules", "dist", "__pycache__")):
     if os.path.isdir(dst):
-        shutil.rmtree(dst)
+        safedel.remove_tree(dst, os.path.dirname(os.path.abspath(dst)), "копия кода перед обновлением")
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns(*skip, "*.bak*"))
 
 
@@ -70,9 +72,9 @@ def archive(src, versions_dir, name, keep=KEEP):
     copy_tree(src, dst)
     olds = sorted(d for d in os.listdir(versions_dir) if os.path.isdir(os.path.join(versions_dir, d, name)))
     for d in olds[:-keep]:
-        shutil.rmtree(os.path.join(versions_dir, d, name), ignore_errors=True)
+        safedel.remove_tree(os.path.join(versions_dir, d, name), versions_dir, "версия старше последних пяти", ignore_errors=True)
         try:
-            os.rmdir(os.path.join(versions_dir, d))
+            safedel.remove_empty_dir(os.path.join(versions_dir, d), versions_dir, "пустая папка версии")
         except OSError:
             pass
     return dst
@@ -107,12 +109,12 @@ def code_files(base):
 def snapshot_code(base, dst):
     tmp = dst + ".tmp"
     if os.path.isdir(tmp):
-        shutil.rmtree(tmp)
+        safedel.remove_tree(tmp, os.path.dirname(os.path.abspath(tmp)), "недоделанный снимок кода")
     for rel in code_files(base):
         os.makedirs(os.path.dirname(os.path.join(tmp, rel)), exist_ok=True)
         shutil.copy2(os.path.join(base, rel), os.path.join(tmp, rel))
     if os.path.isdir(dst):
-        shutil.rmtree(dst)
+        safedel.remove_tree(dst, os.path.dirname(os.path.abspath(dst)), "прежний снимок кода")
     os.replace(tmp, dst)
 
 
@@ -289,7 +291,8 @@ class Deployer:
         olds = sorted(f for f in os.listdir(os.path.join(self.app_dir, "backups")) if f.startswith("predeploy_"))
         for f in olds[:-KEEP]:
             try:
-                os.remove(os.path.join(self.app_dir, "backups", f))
+                safedel.remove_file(os.path.join(self.app_dir, "backups", f), os.path.join(self.app_dir, "backups"),
+                                    "копия базы перед обновлением старше последних пяти")
             except OSError:
                 pass
         return name, ""

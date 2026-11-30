@@ -104,3 +104,17 @@ def test_r13_broad_except_does_not_grow():
                     silent += 1
     assert broad <= 177, f"широких except стало {broad} (было 177)"
     assert silent <= 42, f"молчаливых except-pass стало {silent} (было 42)"
+
+
+def test_r14_deletions_only_through_safedel():
+    """R14: удаление файлов - только через core/safedel.py (папка within, журнал, защита путей)."""
+    pat = re.compile(r"os\.(remove|unlink|rmdir|removedirs)\(|shutil\.rmtree\(|\.unlink\(|rmtree\(")
+    bad = []
+    files = glob.glob(os.path.join(ROOT, "core", "*.py")) + [os.path.join(ROOT, "agent.py")]
+    for p in files:
+        if os.path.basename(p) == "safedel.py":
+            continue
+        for n, line in enumerate(open(p, encoding="utf-8"), 1):
+            if pat.search(line) and "lesson-ok" not in line:
+                bad.append(f"{os.path.basename(p)}:{n}")
+    assert not bad, f"R14: прямое удаление вне safedel: {bad}"

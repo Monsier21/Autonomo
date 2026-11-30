@@ -72,6 +72,15 @@ class Agent:
             _shared.configure(self.cfg)            # [speed] в config.ini - темп без правок кода
         except Exception:
             pass
+        try:
+            # единственное место удаления файлов - core/safedel.py: только внутри своих папок, с журналом deleted_log.txt
+            from core import safedel as _sd
+            _sd.configure(audit_path=os.path.join(BASE, "deleted_log.txt"),
+                          protected=[BASE, os.path.expanduser("~"),
+                                     self.cfg.get("deploy", "app_dir", fallback=os.path.join(os.path.expanduser("~"), "Desktop", "game-tracker"))],
+                          enabled=self.cfg.get("safety", "delete", fallback="on") != "off")
+        except (ImportError, OSError, ValueError, configparser.Error):
+            pass
         self.api = AppApi(self.cfg.get("app", "url", fallback="http://localhost:4000"), self.cfg.get("app", "token", fallback=""))
         self.log = Log(BASE, self.api)
         self.tg = Telegram(self.cfg.get("telegram", "token", fallback=""), self.cfg.get("telegram", "chat", fallback=""),

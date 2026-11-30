@@ -21,6 +21,8 @@ import tempfile
 import threading
 import time
 
+from . import safedel
+
 SCHEMA_KEY = "_schema"
 
 _thread_locks = {}
@@ -51,7 +53,7 @@ def atomic_write_json(path, data, indent=None, ensure_ascii=False):
         os.replace(tmp, path)
     except BaseException:
         try:
-            os.remove(tmp)
+            safedel.remove_file(tmp, d, "временный файл неудавшейся записи", audit=False)
         except OSError:
             pass
         raise
@@ -85,7 +87,7 @@ class _FileLock:
             except FileExistsError:
                 try:
                     if time.time() - os.path.getmtime(self.path) > self.stale:
-                        os.remove(self.path)
+                        safedel.remove_file(self.path, os.path.dirname(self.path), "брошенный замок", audit=False)
                         continue
                 except OSError:
                     continue
@@ -100,7 +102,7 @@ class _FileLock:
             finally:
                 self.fd = None
                 try:
-                    os.remove(self.path)
+                    safedel.remove_file(self.path, os.path.dirname(self.path), "замок снят", audit=False)
                 except OSError:
                     pass
 

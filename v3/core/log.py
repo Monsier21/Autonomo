@@ -5,6 +5,7 @@ import os
 import threading
 import time
 
+from . import safedel
 from .errors import Stopped  # noqa: F401  (реэкспорт: agent.py импортирует отсюда)
 
 
@@ -93,10 +94,9 @@ class Log:
                 try:
                     if os.path.getmtime(p) < lim:
                         if os.path.isdir(p):              # плёнки прогонов - папками
-                            import shutil
-                            shutil.rmtree(p, ignore_errors=True)
+                            safedel.remove_tree(p, d, "плёнка прогона старше срока", ignore_errors=True)
                         else:
-                            os.remove(p)
+                            safedel.remove_file(p, d, "снимок/журнал старше срока", audit=False)
                         n += 1
                 except OSError:
                     pass

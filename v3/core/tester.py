@@ -14,6 +14,7 @@ import time
 import numpy as np
 from PIL import Image
 
+from . import safedel
 from .vision import Screen
 
 KEEP = 2
@@ -56,7 +57,7 @@ class ReplayStore:
                 for p in old:
                     for q in (p, p[:-4] + ".json"):
                         try:
-                            os.remove(q)
+                            safedel.remove_file(q, d, "старый образец экрана сверх лимита", audit=False)
                         except OSError:
                             pass
         except Exception as e:
@@ -75,7 +76,7 @@ class ReplayStore:
             with open(stem + ".json", "w", encoding="utf-8") as f:
                 json.dump({"game": game, "state": state, "text": txt[:3000]}, f, ensure_ascii=False)
             for p in sorted(glob.glob(os.path.join(d, f"{state}__*.json")))[:-KEEP]:
-                os.remove(p)
+                safedel.remove_file(p, d, "старый текст экрана сверх лимита", audit=False)
         except Exception as e:
             self.log(f"Тестировщик: текст экрана не сохранён ({e!r})", level="warn")
 
@@ -88,7 +89,7 @@ class ReplayStore:
             total -= os.path.getsize(p)
             for q in (p, p[:-4] + ".json"):
                 try:
-                    os.remove(q)
+                    safedel.remove_file(q, self.root, "образцы экранов больше 400 МБ: самые старые", audit=False)
                 except OSError:
                     pass
 

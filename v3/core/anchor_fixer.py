@@ -12,6 +12,7 @@ import time
 import numpy as np
 from PIL import Image
 
+from . import safedel
 from . import vision
 from .ai import thumb_b64
 
@@ -151,7 +152,7 @@ class AnchorFixer:
                 self.apply(p)
             else:
                 try:
-                    os.remove(os.path.join(self.prop, p["game"], p["name"] + ".png"))
+                    safedel.remove_file(os.path.join(self.prop, p["game"], p["name"] + ".png"), self.prop, "отклонённое предложение якоря")
                 except OSError:
                     pass
                 self.log(f"Ремонтник якорей: «{p['name']}» - вы отказались, картинку не меняю")
