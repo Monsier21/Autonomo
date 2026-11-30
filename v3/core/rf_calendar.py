@@ -64,9 +64,9 @@ def ready_cells(a, words, w, info=None):
         if len(r_cells) < 3 or not all(c["claimed"] for c in r_cells):
             continue
         pitch = float(np.median(np.diff([c["x"] for c in r_cells])))
-        nx = r_cells[-1]["x"] + pitch
+        nx = r_cells[-1]["x"] + 1.13 * pitch          # у золотой ячейки зазор шире обычного (запись: 1.26 шага)
         top = r_cells[-1]["ly"] - 143 * k
-        edge = max((a[int(top + dy), int(nx - 25 * k):int(nx + 25 * k), :3].astype(float).mean()
+        edge = max((a[int(top + dy), int(nx - 30 * k):int(nx + 30 * k), :3].astype(float).mean()
                     for dy in range(int(-8 * k), int(18 * k)) if 0 <= int(top + dy) < H), default=0)
         if info is not None:
             info.append(f"край следующей {edge:.0f}")
