@@ -10,8 +10,9 @@ def ready_cells(a, words, w, info=None):
     Возвращает [(x, y)] - куда нажать (центр иконки доступной ячейки). Нужны хотя бы 3 подписи «День» левее
     правого списка событий - иначе это не календарь.
     Доступна: (а) светлая рамка - сегодняшний день обычной ячейки; (б) золотая рамка у ячейки (дни 7/14/21) с
-    цветной иконкой, если ВСЕ ячейки до неё уже забраны (иконка тёмная с галочкой) - так выглядит «Особая 7-дневная
-    отметка» в день 7 (запись 30.11 20:09). Золотая «будущая» ячейка после ещё не забранных не считается."""
+    цветной иконкой, если ВСЕ ячейки до неё уже забраны (иконка тёмная с галочкой); (в) подпись «День N» у золотой
+    ячейки OCR не прочитал (20:37: 6 из 7) - тогда следующая за последней забранной ячейка строки, если там цветная
+    иконка. Золотая «будущая» ячейка после ещё не забранных не считается."""
     k = w / 2000.0
     H, W = a.shape[:2]
     labels = [wd for wd in words if str(wd["t"]).lower().startswith("ден") and len(str(wd["t"])) <= 5
@@ -20,6 +21,11 @@ def ready_cells(a, words, w, info=None):
         info.append(f"подписей «День»: {len(labels)}")
     if len(labels) < 3:
         return []
+
+    def icon_mean(cx, top):
+        ic = a[max(0, int(top + 14 * k)):max(1, int(top + 100 * k)), max(0, int(cx - 34 * k)):max(1, int(cx + 34 * k)), :3]
+        return float(ic.astype(float).mean()) if ic.size else 255.0
+
     cells = []
     for wd in labels:
         cx = wd["x"] + 38 * k
@@ -34,14 +40,13 @@ def ready_cells(a, words, w, info=None):
             row = a[y, x0:x1, :3].astype(float).mean(axis=0)
             if best is None or row.mean() > best.mean():
                 best = row
-        ic = a[max(0, int(top + 14 * k)):max(1, int(top + 100 * k)), max(0, int(cx - 34 * k)):max(1, int(cx + 34 * k)), :3]
-        if best is None or ic.size == 0:
+        if best is None:
             continue
         spread = best.max() - best.min()
-        cells.append(dict(x=int(cx), y=int(ly - 68 * k), row=round(ly / (30 * k)),
+        cells.append(dict(x=int(cx), y=int(ly - 68 * k), ly=ly, row=round(ly / (30 * k)),
                           white=best.mean() > 150 and spread < 30,
                           gold=best.mean() > 100 and spread >= 30,
-                          claimed=float(ic.astype(float).mean()) < 65))
+                          claimed=icon_mean(cx, top) < 65))
     cells.sort(key=lambda c: (c["row"], c["x"]))
     if info is not None:
         info.append("ячейки: " + " ".join(("Б" if c["white"] else "З" if c["gold"] else "-") + ("✓" if c["claimed"] else "·") for c in cells))
@@ -51,6 +56,24 @@ def ready_cells(a, words, w, info=None):
     for i, c in enumerate(cells):
         if c["gold"] and not c["claimed"] and all(q["claimed"] for q in cells[:i]):
             return [(c["x"], c["y"])]
+    # (в) непрочитанная подпись в конце строки: после забранных - ещё одна ячейка справа
+    rows = {}
+    for c in cells:
+        rows.setdefault(c["row"], []).append(c)
+    for r_cells in rows.values():
+        if len(r_cells) < 3 or not all(c["claimed"] for c in r_cells):
+            continue
+        pitch = float(np.median(np.diff([c["x"] for c in r_cells])))
+        nx = r_cells[-1]["x"] + pitch
+        top = r_cells[-1]["ly"] - 143 * k
+        edge = max((a[int(top + dy), int(nx - 25 * k):int(nx + 25 * k), :3].astype(float).mean()
+                    for dy in range(int(-8 * k), int(18 * k)) if 0 <= int(top + dy) < H), default=0)
+        if info is not None:
+            info.append(f"край следующей {edge:.0f}")
+        if 0 < pitch and nx + 40 * k < W * 0.70 and icon_mean(nx, top) > 65 and edge > 148:   # будущая золотая - около 137
+            if info is not None:
+                info.append("следующая ячейка без подписи")
+            return [(int(nx), r_cells[-1]["y"])]
     return []
 
 

@@ -112,3 +112,16 @@ def test_gold_day_ready_when_all_before_claimed():
 def test_gold_day_not_ready_when_earlier_day_unclaimed():
     a, words = _seven_day(claimed_upto=3)
     assert ready_cells(a, words, 2560) == []
+
+
+def test_unlabeled_last_day_found_after_claimed_row():
+    """20:37: OCR не прочитал подпись «День 7» (6 из 7) - ячейка справа от последней забранной находится по иконке и рамке."""
+    a, words = _seven_day()
+    k = 1.28
+    a[:, :, :] = a                                                        # тот же кадр, подпись дня 7 убираем
+    cx7 = int((410 + 145 * 6) * k)
+    ly = int(683 * k)
+    top = int(ly - 143 * k)
+    a[top:top + 5, cx7 - 70:cx7 + 70] = (215, 215, 205)                  # рамка дня 7 светлая
+    cells = ready_cells(a, words[:6], 2560)
+    assert len(cells) == 1 and abs(cells[0][0] - cx7) < 40 * k
