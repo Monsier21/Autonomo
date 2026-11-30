@@ -156,6 +156,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         if self.mode == "auto":
             if kind == "claim" and not (e and e.get("no")):
                 return True
+            if kind == "nav" and "|вкладка|" in key and not (e and (e.get("no") or e.get("wrong"))):
+                return True                 # 30.11: переключить вкладку - только просмотр (аукцион RF «Оплата» стояла «не выучено»)
             if kind == "nav" and ((g == "vampir" and key.startswith("vampir|сумка|")) or (g == "rf" and key.startswith("rf|инвентарь|"))) and not (e and (e.get("no") or e.get("wrong"))):
                 return True                 # 30.11: открыть сумку/окно массового действия - только просмотр, ничего не тратит
             if kind == "paid" and key.startswith(f"{g}|алхимия|ингредиент ") and not (e and (e.get("no") or e.get("wrong"))):
@@ -1486,11 +1488,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         for att in range(3):
             if self.r.wake(g, h):
                 continue
-            if self.quick_world(g, h):
-                return                                      # проснулось и виден мир - дальше не проверяем
             gd = self.r.games[g]
             names = [n for n in self.SLEEP[g] if n in gd.anchors]
             n, _ = gd.detect(self.ctx.grab(), self.win, h, names) if names else (None, 0)
+            # 30.11: у Vampir экран «Проведите по центру…» (якорь economy) входит и в список «мир» - quick_world считал окно
+            # проснувшимся, меню не открывалось, разбор пропускался. Для Vampir сон проверяем раньше «мира».
+            if not (g == "vampir" and n) and self.quick_world(g, h):
+                return                                      # проснулось и виден мир - дальше не проверяем
             if n or self.asleep_text(g, h):
                 self.r.wake(g, h, force=True)
                 continue

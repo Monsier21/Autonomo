@@ -619,3 +619,43 @@ def test_rf_auction_pay_dot_position():
     img = np.asarray(Image.open(p).convert("RGB"))[int(Image.open(p).size[1] * 0.0222):]
     tabs = rf_auc_dots(img, 0.075, 0.19)
     assert any(0.32 <= x <= 0.37 for x, _ in tabs), tabs
+
+
+def test_auto_mode_allows_tab_switch_but_not_paid(tmp_path):
+    """30.11: вкладка аукциона «Оплата» стояла «не выучено» - переключение вкладки только просмотр."""
+    c = _c([[]])
+    c.mem_path = str(tmp_path / "m.json")
+    c.mode = "auto"
+    assert c.gate("rf", 1, 0, 0, "вкладка «оплата»", "rf|вкладка|оплата", "nav") is True
+    assert c.gate("rf", 1, 0, 0, "покупка", "rf|аукцион|купить", "paid") is False
+    c.mem_put("rf|вкладка|продажи", "no")
+    assert c.gate("rf", 1, 0, 0, "x", "rf|вкладка|продажи", "nav") is False   # ваше «нет» в силе
+
+
+def test_vampir_sleep_screen_is_woken_even_if_it_counts_as_world(tmp_path):
+    """30.11: экран «Проведите по центру…» (якорь economy) входит в «мир» - раньше окно не будили, меню не открывалось."""
+    class Gd:
+        anchors = {"v_sleep": 1, "economy": 1}
+        calls = 0
+
+        def detect(self, *a):
+            Gd.calls += 1
+            return ("economy", 1) if Gd.calls == 1 else (None, 0)
+
+    class R:
+        games = {"vampir": Gd()}
+        forced = []
+
+        def wake(self, g, h, force=False):
+            if force:
+                R.forced.append(h)
+            return force
+
+    c = _c([[]])
+    c.r = R()
+    c.ctx = type("X", (), {"grab": lambda s: None})()
+    c.win = None
+    c.quick_world = lambda g, h: True          # «мир» виден - но это экран сна
+    c.asleep_text = lambda g, h: False
+    c.wake("vampir", 7)
+    assert R.forced == [7]
