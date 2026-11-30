@@ -1,5 +1,5 @@
 """Сборщик, RF: аукцион (красные точки), событие, разбор инвентаря. Методы подмешиваются в Collector."""
-from .collector_common import (RB, RF_BOARD, RF_EVENT_CLOSE, RF_EVENT_DOT, RF_EVENT_ICON, SectionStop, Stopped, TAP_CLOSE, np, re, reddots, time)
+from .collector_common import (CLAIM, RB, RF_BOARD, RF_EVENT_CLOSE, RF_EVENT_DOT, RF_EVENT_ICON, SectionStop, Stopped, TAP_CLOSE, np, re, reddots, time)
 
 
 def rf_auc_dots(arr, y0, y1, xmax=0.55):
@@ -93,6 +93,101 @@ class RFMixin:
             self._draw_done = True
             return False
         return True
+    # ---------- события RF (запись 30.11 19:47): список справа с красными ромбами, внутри - календари и доска ----------
+    def rf_list_dots(self, h):
+        """Красные ромбы у пунктов списка событий справа (доля ширины 0.78-0.88): [(x, y)] на экране."""
+        x, y, w, hh = self.rect(h)
+        a = self.ctx.grab().crop(x, y, w, hh)
+        dots = reddots.find_dots(a, scale=w / 2560, game="rf") if a is not None else []
+        return [(x + dx, y + dy) for dx, dy, _ in dots if 0.78 < dx / w < 0.88 and 0.17 < dy / hh < 0.88]
+
+    def rf_ready_cell(self, h, lines, skip):
+        """Календарь «День N»: ячейка со светлой рамкой (награда доступна сегодня) - не красная точка, а подсветка."""
+        from .rf_calendar import ready_cells
+        x, y, w, hh = self.rect(h)
+        a = self.ctx.grab().crop(x, y, w, hh)
+        if a is None:
+            return None
+        ws = [dict(t=q["t"], x=q["x"] - x, y=q["y"] - y, w=q["w"], h=q["h"]) for _, wl in lines for q in wl]
+        for cx, cy in ready_cells(a, ws, w):
+            if (round(cx / 25), round(cy / 25)) not in skip:
+                return x + cx, y + cy
+        return None
+
+    def rf_event_content(self, g, h, where):
+        """Внутри открытого события: доска (билеты), подсвеченная награда дня, кнопки «получить». Окно наград закрываем."""
+        x, y, w, hh = self.rect(h)
+        got, skip = 0, set()
+        for _ in range(8):
+            self.log.check_stop()
+            lines = self.words(g, h)
+            p = self.handle_popup(g, h, lines)
+            if p == "stop":
+                break
+            if p:
+                continue
+            if self.rf_draw(g, h, lines, where):
+                got += 1
+                continue
+            c = self.rf_ready_cell(h, lines, skip)
+            if c:
+                skip.add((round((c[0] - x) / 25), round((c[1] - y) / 25)))
+                if self.click(c[0], c[1], f"{where}: награда дня (ячейка со светлой рамкой)", g, h, where, "награда дня", "claim"):
+                    got += 1
+                    self.log.sleep(1.3)
+                continue
+            btn = [b for b in self.phrase(lines, CLAIM) if b[1] < x + w * 0.70 and b[2] > y + hh * 0.08
+                   and self.standalone(b, lines) and self.active(b[4])
+                   and (round(b[1] / 25), round(b[2] / 25)) not in skip]
+            if btn:
+                b = sorted(btn, key=lambda b: (-len(b[3]), b[2]))[0]
+                skip.add((round((b[1] - x) / 25), round((b[2] - y) / 25)))
+                if self.click(b[1], b[2], f"{where}: «{b[3]}»", g, h, where, b[3], "claim"):
+                    got += 1
+                    self.log.sleep(1.0)
+                continue
+            break
+        return got
+
+    def rf_events_walk(self, g, h, where="RF «событие»"):
+        """Окно событий: пункты списка с красным ромбом - по очереди (список листаем вверх, как в записи), в каждом
+        забираем всё доступное. (забрано, пунктов открыто)."""
+        x, y, w, hh = self.rect(h)
+        k = w / 2000.0
+        got = items = scrolls = 0
+        tried = set()
+        for _ in range(16):
+            self.log.check_stop()
+            p = self.handle_popup(g, h, self.words(g, h))
+            if p == "stop":
+                break
+            if p:
+                continue
+            dots = [d for d in self.rf_list_dots(h) if (scrolls, round(d[1] / 30)) not in tried]
+            if dots:
+                dx, dy = min(dots, key=lambda d: d[1])
+                tried.add((scrolls, round(dy / 30)))
+                if not self.click(dx - 117 * k, dy + 34 * k, f"{where}: пункт списка с красным ромбом", g, h, where, "пункт списка", "nav"):
+                    continue
+                items += 1
+                self.log.sleep(1.2)
+                got += self.rf_event_content(g, h, where)
+                if any(abs(px - dx) < 40 * k and abs(py - dy) < 40 * k for px, py in self.rf_list_dots(h)):
+                    self.log(f"сборщик: {where} - после обхода у пункта красный ромб остался (награды откроются позже или не распознаны)", level="warn")
+                continue
+            if scrolls >= 3:
+                break
+            scrolls += 1
+            from .pace import local_diff, sig
+            col = lambda: sig(self.ctx.grab().crop(int(x + w * 0.70), y, int(w * 0.20), hh))
+            before = col()
+            self.log(f"сборщик: {where} - листаю список событий ({scrolls})")
+            self.ctx.inp.swipe(int(x + w * 0.79), int(y + hh * 0.78), int(x + w * 0.79), int(y + hh * 0.29), steps=30, dur=0.5)
+            self.log.sleep(1.0 * self.k(h))
+            if local_diff(before, col()) < 6:
+                break
+        return got, items
+
     def rf_event_bar(self, h, nick):
         """RF: значок «Событие» в верхней панели - если у него красная точка: зайти, забрать (точки/кнопки/доска),
         закрыть крестиком окна (Esc в RF такие окна не закрывает)."""
@@ -110,7 +205,9 @@ class RFMixin:
         self.log.sleep(1.5)
         got = 0
         try:
-            got = self.crawl(g, h, "RF «событие»")
+            got, items = self.rf_events_walk(g, h)
+            if not items:                    # ромбов в списке не нашли - прежний общий обход (кнопки/точки)
+                got = self.crawl(g, h, "RF «событие»")
         except SectionStop:
             pass
         if not self.in_world(g, h):
