@@ -831,6 +831,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         if g == "l2m":
             _, cpos = self.r.games[g].frame(self.win, h)
             self.click(*cpos(1852, 38), f"{TITLE[g]}: закрываю меню (заходить некуда)")
+        elif g in MENU_BTN and self.menu_open(g, h):          # меню правда открыто (иначе ≡ открыл бы его заново)
+            # 30.11 20:06: меню RF осталось открытым (Esc его не закрывает, кнопка выхода мимо) - тем же значком, ≡ стал ×
+            x, y, w, hh = self.rect(h)
+            fx, fy = MENU_BTN[g]
+            self.click(x + w * fx, y + hh * fy, f"{TITLE[g]}: закрываю меню (заходить некуда)")
 
     def open_menu(self, g, h):
         x, y, w, hh = self.rect(h)
@@ -1808,6 +1813,10 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 return
             if g == "l2m" and only and only[1] in ("cards", "souls"):   # проверка одного навыка
                 got += self._cards_safe(h, nick, (self.CARDS,) if only[1] == "cards" else (self.SOULS,))
+                self.stats[g]["ok"] += 1
+                return
+            if g == "rf" and only and only[1] == "events":       # проверка одного навыка: меню не трогаем
+                got += self.rf_event_bar(h, nick)
                 self.stats[g]["ok"] += 1
                 return
             if g == "rf":
