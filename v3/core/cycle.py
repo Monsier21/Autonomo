@@ -358,6 +358,7 @@ class Runner:
             for h in self.raw_clients(g):
                 if self.park(g, h):
                     n += 1
+        self._vram_diag(n)
         if n:
             self.log(f"окна: свернул {n} отработавших - освобождаю видеопамять")
             self.log.sleep(3)                        # драйверу нужно время отдать память
@@ -365,6 +366,29 @@ class Runner:
             if before is not None and after is not None:      # замер: отдаёт ли свёрнутое окно видеопамять на самом деле
                 self.log(f"окна: видеопамять свободно {before} -> {after} МБ после сворачивания ({after - before:+d})")
         return n
+
+    def _vram_diag(self, parked):
+        """Кто держит видеопамять, когда её не хватает: сколько окон открыто/свёрнуто и висит ли модель Ollama в видеопамяти.
+        Без этого не понять, поможет ли сворачивание (01.12: свободно ~570 МБ, а сворачивать было нечего)."""
+        try:
+            tot = mn = 0
+            for g in self.games:
+                for h in self.raw_clients(g):
+                    tot += 1
+                    mn += 1 if self.win.is_min(h) else 0
+            ai = ""
+            try:
+                import json as _j
+                import urllib.request as _u
+                url = self.cfg.get("ai", "url", fallback="http://localhost:11434").rstrip("/")
+                with _u.urlopen(url + "/api/ps", timeout=3) as r:
+                    ms = _j.load(r).get("models") or []
+                ai = "; Ollama в видеопамяти: " + (", ".join(f"{m.get('name')} {int(m.get('size_vram', 0)) // 2**20} МБ" for m in ms) or "нет")
+            except (OSError, ValueError):
+                ai = "; Ollama: не ответила"
+            self.log(f"ресурсы: окон игр {tot}, из них свёрнуто {mn} (свернул сейчас {parked}){ai}")
+        except (OSError, AttributeError, TypeError, ValueError, KeyError):
+            pass
 
     def settle_restored(self, h):
         """Только что развёрнутое окно ~1-3 с рисует старое/чёрное и лагает: ждём спокойную картинку (дольше, если игра
