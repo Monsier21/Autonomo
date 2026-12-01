@@ -188,8 +188,8 @@ class Launchers:
         return False
 
     # ---------- Netmarble: RF Online ----------
-    def launch_rf(self, clients, save_map, want=(1, 2)):
-        need = len(want)
+    def launch_rf(self, clients, save_map, want=(1, 2), need=None):
+        need = need or len(want)   # need больше len(want) - дозапуск одного аккаунта при уже открытых других
         if len(clients()) >= need:
             self.log("запуск RF: нужные клиенты уже открыты")
             return True
@@ -309,8 +309,8 @@ class Launchers:
         return False
 
     # ---------- Netmarble: Vampir ----------
-    def launch_vampir(self, clients, save_map, want=(1, 2)):
-        need = len(want)
+    def launch_vampir(self, clients, save_map, want=(1, 2), need=None):
+        need = need or len(want)
         if len(clients()) >= need:
             self.log("запуск: нужные клиенты Vampir уже открыты")
             return True

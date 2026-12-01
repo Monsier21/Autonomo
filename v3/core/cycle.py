@@ -248,13 +248,13 @@ class Runner:
             else:
                 self.log(f"лаунчер {key} закрыт, окна игр на месте")
 
-    def launch_game(self, g, want=(1, 2)):
+    def launch_game(self, g, want=(1, 2), need=None):
         self.launched = True
         cl = lambda: self.clients(g)
         if g == "rf":
-            return self.launch.launch_rf(cl, self.save_map, want)
+            return self.launch.launch_rf(cl, self.save_map, want, need)
         if g == "vampir":
-            return self.launch.launch_vampir(cl, self.save_map, want)
+            return self.launch.launch_vampir(cl, self.save_map, want, need)
         rows = getattr(self.launch, "rows_mode", False)
         if rows:
             # окна без ника в заголовке (игра ещё не вошла в мир - например, упёрлась в выбор персонажа под нагрузкой)
@@ -284,6 +284,32 @@ class Runner:
             ok = all(nick_key(n) in {nick_key(self.win_nick(g, h)) for h in self.raw_clients(g)}
                      for n in [self.slot_name(g, 1), self.slot_name(g, 2)] if n and not self.is_off(g, n))
         return ok
+
+    def launch_closed(self, g, slots_by_nick, why):
+        """RF / Vampir: дозапуск ЗАКРЫТЫХ аккаунтов из лаунчера по команде (приложение, трей); открытые окна не трогаем.
+        slots_by_nick: {ник: профиль 1|2}. Новое окно сразу доводится до фарма (как в полном цикле). Возвращает ники,
+        чьё окно не появилось."""
+        before = set(self.raw_clients(g))
+        want = sorted(set(slots_by_nick.values()))
+        self.log(f"{self.games[g].title} ({why}): запускаю закрытые аккаунты {', '.join(slots_by_nick)} из лаунчера")
+        try:
+            self.launch_game(g, want, need=len(self.clients(g)) + len(want))
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
+            self.log(f"{self.games[g].title} ({why}): запуск из лаунчера не удался: {e!r}", level="error")
+        new = [h for h in self.raw_clients(g) if h not in before]
+        done = set()
+        for h in new:
+            nm = nick_key(self.acc_name(g, h))
+            c = next((sl for n, sl in slots_by_nick.items() if nick_key(n) == nm), None)
+            if c is None and len(new) == 1 and len(slots_by_nick) == 1:
+                c = next(iter(slots_by_nick.values()))
+            if c is None:
+                continue
+            done.add(c)
+            self.run_client(g, h, c)
+        return [n for n, sl in slots_by_nick.items() if sl not in done]
 
     def launch_l2m_missing(self, miss, why, wait=60, catch=True):
         """Единственное место запуска недостающих L2M из шестерёнки Purple (полный цикл, проверка, запуск):

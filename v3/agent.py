@@ -39,6 +39,7 @@ from core.team import PcGuard, Secretary, digest_lines, pc_snapshot  # noqa: E40
 CFG_PATH = os.path.join(BASE, "config.ini")
 GAME_KINDS = {"full", "check", "rf", "vampir", "l2m", "diamonds", "collect", "collect_pick", "offline_send"}     # задачи, которые трогают окна игр
 PAUSE_KINDS = {"pause1": 1, "pause2": 2, "pause4": 4, "resume": 0}   # «я играю» из приложения
+TITLES_G = {"rf": "RF", "vampir": "Vampir", "l2m": "L2M"}
 KIND_TITLES = {"offline_send": "окна в офлайн", "collect": "сбор наград", "collect_pick": "прогон выбранных окон", "diamonds": "алмазы", "full": "полный цикл", "check": "проверка", "rf": "только RF", "vampir": "только Vampir", "l2m": "только Lineage2M"}
 
 
@@ -786,6 +787,27 @@ class Agent:
                         self.log(f"запуск окон: {n} был в офлайне - запускаю по вашей кнопке, офлайн снимаю")
                         self.registry.set_offline("l2m", n, None)
                 r.launch_l2m_missing(miss, "запуск из приложения")
+            # RF / Vampir: закрытое окно выбранного аккаунта - запускаем из лаунчера (даже если прогон за сутки был: окно
+            # закрыто, значит запускать нужно; сам сбор наград потом пропустит «уже прогнанных», если нет «Всё равно»)
+            for g in ("rf", "vampir"):
+                open_names = {nick_key(r.acc_name(g, h)) for h in r.raw_clients(g)}
+                want = {}
+                for gg, n in picks:
+                    if gg != g or nick_key(n) in open_names:
+                        continue
+                    sl = dict(self.registry.all_accounts(g)).get(n)
+                    if sl in (1, 2):
+                        want[n] = sl
+                    else:
+                        self.log(f"запуск окон: {TITLES_G.get(g, g)} {n} - профиль не 1/2 (открываю сам) - из лаунчера не запускаю")
+                if want:
+                    for n in want:
+                        if self.registry.is_off(g, n):
+                            self.log(f"запуск окон: {n} был в офлайне - запускаю по вашей кнопке, офлайн снимаю")
+                            self.registry.set_offline(g, n, None)
+                    failed = r.launch_closed(g, want, "запуск из приложения")
+                    if failed:
+                        self.notify(f"⚠️ {TITLES_G.get(g, g)}: окно не запустилось - {', '.join(failed)}")
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
@@ -1081,7 +1103,23 @@ class Agent:
             it("Выход", lambda icon: self._exit_now(icon)),
         )
         self.icon = pystray.Icon("games_v3", self.make_image(), "Игры v3: ожидание", menu)
+        threading.Thread(target=self._tray_menu_loop, daemon=True).start()
         self.icon.run()
+
+    def _tray_menu_loop(self):
+        """Списки окон в подменю трея pystray строит один раз и кэширует. Окна, которые вы открыли сами, в них не попадали
+        (01.12). Раз в 5 с сверяем набор окон игр и, если он изменился, пересобираем меню."""
+        last = None
+        while True:
+            time.sleep(5)
+            try:
+                sig = tuple((g, tuple(sorted(self.runner.raw_clients(g)))) for g in ("rf", "vampir", "l2m"))
+                if sig != last:
+                    if last is not None and self.icon:
+                        self.icon.update_menu()
+                    last = sig
+            except Exception:
+                pass
 
     # ---------- офлайн-кач: отправить окна в офлайн ----------
     def _open_accounts(self):
@@ -1094,7 +1132,11 @@ class Agent:
                     continue
                 h = None
                 if g == "rf":
-                    h = self.runner.map_window("rf", nick, self.runner.raw_clients(g))
+                    ws_ = self.runner.raw_clients(g)
+                    from core.cycle import nick_key as nk_
+                    # карта запуска знает только окна, открытые агентом; окно, открытое вами, опознаётся как в сборщике
+                    h = self.runner.map_window("rf", nick, ws_) or next(
+                        (w for w in ws_ if nk_(self.runner.acc_name(g, w)) == nk_(nick)), None)
                 else:
                     from core.cycle import nick_key
                     h = next((w for w in self.runner.raw_clients(g)
