@@ -72,7 +72,7 @@ class Runner:
         # запуск с оглядкой на видеопамять: следующее окно - только если свободно не меньше min_free_vram_mb
         from .resources import VramGate
         self.launch.vram_gate = VramGate(self.log, ctx.notify, cfg.getint("resources", "min_free_vram_mb", fallback=1500),
-                                         cfg.getint("resources", "vram_wait_sec", fallback=180))
+                                         cfg.getint("resources", "vram_wait_sec", fallback=180), park=self.park_idle)
         self.launch.accounts = lambda: (getattr(self, "registry_rows", lambda: [])() or [])
         self.maintenance = lambda g: None     # Разведчик подставляет сюда «идут ли сейчас техработы игры g»
         self.slots = lambda g: [1, 2]         # реестр аккаунтов: какие профили лаунчера (1, 2) включены
@@ -310,7 +310,10 @@ class Runner:
         """Окно на передний план и на место; спит (тёмный экран) - протяжка по центру и ждём картинку.
         Используют чтение алмазов, Сборщик и проверки."""
         from . import l2m_diamonds as L2
+        was_min = self.win.is_min(h)
         self.win.activate(h)
+        if was_min:
+            self.settle_restored(h)                  # окно было свёрнуто: ждём, пока перестанет лагать, и только потом работаем
         self.log.sleep(0.4)
         self.games[g].normalize(self.win, h)
         x, y, w, hh = self.win.rect(h)
@@ -330,17 +333,57 @@ class Runner:
         self.log.sleep(2.0 if force else 0.5)
         return True
 
-    def park_all(self):
-        """После прогона - свернуть окна игр из [windows] minimize (свёрнутое окно игра не рисует -> меньше нагрузка).
-        Перед любым действием агент окно и так разворачивает (win.activate). Одно место, вызывается после каждого прогона."""
-        games = [x.strip() for x in self.cfg.get("windows", "minimize", fallback="").split(",") if x.strip()]
+    def park_games(self):
+        """Игры, чьи окна сворачиваем после работы ([windows] minimize в config.ini)."""
+        return {x.strip() for x in self.cfg.get("windows", "minimize", fallback="").split(",") if x.strip()}
+
+    def park(self, g, h):
+        """Свернуть окно, которое прошло все навыки и ушло в сон (в панель задач): свёрнутое окно не занимает видеопамять и
+        не нагружает видеокарту. Фокус не отбираем (SW_SHOWMINNOACTIVE). Развернёт wake() с ожиданием спокойной картинки.
+        True - свернули."""
+        if g not in self.park_games() or not self.win.exists(h) or self.win.is_min(h):
+            return False
+        self.win.minimize(h)
+        return True
+
+    def park_idle(self):
+        """Освободить видеопамять перед запуском следующего окна: свернуть те окна, что уже отработали (прошли run_client),
+        но были развёрнуты для проверки/алмазов. Окна, которые ещё грузятся, не трогаем. -> сколько свернули."""
         n = 0
-        for g in games:
+        for h in list(getattr(self, "_done_wins", ())):
+            g = next((gg for gg in self.games if h in self.raw_clients(gg)), None)
+            if g and self.park(g, h):
+                n += 1
+        if n:
+            self.log(f"окна: свернул {n} отработавших - освобождаю видеопамять")
+            self.log.sleep(3)                        # драйверу нужно время отдать память
+        return n
+
+    def settle_restored(self, h):
+        """Только что развёрнутое окно ~1-3 с рисует старое/чёрное и лагает: ждём спокойную картинку (дольше, если игра
+        тормозит), чтобы не кликать по недорисованному экрану."""
+        t0 = time.time()
+        pace = getattr(self.ctx, "pace", None)
+        if pace:
+            limit = min(12.0, 5.0 * pace.factor(h))
+            while time.time() - t0 < limit:          # stable ограничен 2 с - после разворачивания ждём дольше, кругами
+                if pace.stable(self.win.rect(h), h, timeout=2.0):
+                    break
+        else:
+            self.log.sleep(2.0)
+        dt = time.time() - t0
+        if dt > 3:
+            self.log(f"окно {h}: после разворачивания успокоилось за {dt:.0f} с")
+
+    def park_all(self):
+        """После прогона - свернуть окна игр из [windows] minimize. Перед любым действием агент окно разворачивает (wake /
+        win.activate). Одно место, вызывается после каждого прогона."""
+        n = 0
+        for g in self.park_games():
             if g not in self.games:
                 continue
             for h in self.raw_clients(g):
-                if not self.win.is_min(h):
-                    self.win.minimize(h)
+                if self.park(g, h):
                     n += 1
         if n:
             self.log(f"окна игр свёрнуты ({n}) - меньше нагрузка на видеокарту")
@@ -354,6 +397,9 @@ class Runner:
                 self.diamond_inline(g, h)            # полный цикл: окно бодрствует - алмазы читаем сразу
             if ok and g == "l2m":
                 self.l2m_sleep_if_awake(h)
+            if ok:
+                self.__dict__.setdefault("_done_wins", set()).add(h)
+                self.park(g, h)                      # прошёл навыки и спит - сворачиваем (видеопамять для следующих окон)
             return ok, r
         finally:
             self.log.ctx = {}

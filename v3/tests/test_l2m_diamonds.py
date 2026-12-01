@@ -57,7 +57,7 @@ def test_runner_reads_wakes_and_sends(tmp_path):
     r.base = str(tmp_path / "v3")
     r.log = type("L", (), {"__call__": lambda s, *a, **k: calls.append(("log", a[0])), "sleep": lambda s, x: None})()
     r.games = {"l2m": type("G", (), {"normalize": lambda s, w, h: None})()}
-    r.win = type("W", (), {"activate": staticmethod(lambda h: None), "rect": staticmethod(lambda h: (0, 0, 1920, 1080))})()
+    r.win = type("W", (), {"activate": staticmethod(lambda h: None), "is_min": staticmethod(lambda h: False), "rect": staticmethod(lambda h: (0, 0, 1920, 1080))})()
     inp = type("I", (), {"swipe": staticmethod(lambda *a, **k: (calls.append(("swipe",)), state.update(img=awake)))})()
     r.ctx = type("C", (), {"grab": staticmethod(lambda: Screen(state["img"])), "inp": inp})()
     r._v1_settings = lambda: {"DiamondsDryRun": "0", "DiamondsToken": "x"}

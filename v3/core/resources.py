@@ -73,9 +73,10 @@ class Priorities:
 
 
 class VramGate:
-    def __init__(self, log, say, min_free=1500, wait_sec=180, probe=vram_free_mb):
+    def __init__(self, log, say, min_free=1500, wait_sec=180, probe=vram_free_mb, park=None):
         self.log, self.say = log, say
         self.min_free, self.wait_sec, self.probe = min_free, wait_sec, probe
+        self.park = park                 # свернуть отработавшие окна (освободить видеопамять), прежде чем ждать
 
     def ok(self, what):
         """Можно ли запускать следующее окно игры. Ждёт до wait_sec, пока освободится видеопамять."""
@@ -93,6 +94,8 @@ class VramGate:
                 said = True
                 self.log(f"ресурсы: свободно видеопамяти {free} МБ (нужно {self.min_free}) - жду, пока окна уснут, "
                          f"перед запуском {what}", level="warn")
+                if self.park and self.park():            # сначала сворачиваем отработавшие окна - память может освободиться сразу
+                    continue
             if time.time() - t0 >= self.wait_sec:
                 self.log(f"ресурсы: видеопамять не освободилась за {self.wait_sec // 60} мин - {what} НЕ запускаю, "
                          "чтобы не уронить работающие окна", level="warn")
