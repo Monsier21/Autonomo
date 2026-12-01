@@ -488,6 +488,7 @@ class Agent:
                     self.last_full = time.time()
                     self.last_check = time.time()
                     if kind == "full":
+                        self.restore_unopened_offline()
                         self._set_state(ready, total)
                         # алмазы уже прочитаны во время цикла (окно бодрствовало) - здесь только недочитанные
                         dr, dt, _ = self.runner.read_diamonds(from_app=False, pre=getattr(self.runner, "_dia_done", {}))
@@ -949,6 +950,8 @@ class Agent:
         try:
             for g, nick, _slot in list(self.offline.accounts()):
                 if self.registry.is_off(g, nick):
+                    until = self.registry.offline(g).get(nick) or 0       # запомнить срок: не откроется окно - вернём офлайн
+                    self.__dict__.setdefault("_woken", {})[(g, nick)] = until
                     self.registry.set_offline(g, nick, None)
                     self.offline.seen.pop((g, nick), None)
                     names.append(f"{g} {nick}")
@@ -959,6 +962,24 @@ class Agent:
             self.log(f"офлайн-кач: {why} - снимаю офлайн у {n}: " + ", ".join(names))
             self.notify(f"☀️ Офлайн-кач снят ({why}): {n} акк. - открою окна и доведу до фарма")
         return n
+
+    def restore_unopened_offline(self):
+        """После полного цикла: у кого окно так и не открылось (например, не хватило видеопамяти), игровой офлайн продолжает
+        идти - возвращаем отметку в приложении на остаток срока, а не оставляем «офлайн кончился». 01.12 утром так потерялись
+        L2M Thyone, Hanniba, Brinisbar."""
+        woken = self.__dict__.pop("_woken", {})
+        now = time.time()
+        slots = {(g, n): sl for g, n, sl in self.offline.accounts()}
+        back = []
+        for (g, nick), until in woken.items():
+            if until - now < 600 or self.offline.present(g, nick, slots.get((g, nick))) is True:
+                continue
+            self.registry.set_offline(g, nick, (until - now) / 3600, "окно не открылось - офлайн в игре идёт")
+            back.append(f"{g} {nick}")
+        if back:
+            self.log("офлайн-кач: окно не открылось, офлайн в игре идёт - возвращаю отметку: " + ", ".join(back), level="warn")
+            self.notify("💤 Окна не открылись (не хватило ресурсов), они остались в офлайне до конца срока:\n" + "\n".join(back))
+        return back
 
     # ---------- трей ----------
     def make_image(self):
