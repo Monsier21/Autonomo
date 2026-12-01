@@ -32,7 +32,17 @@ class L2MMixin:
                 break
             self._word_empty = False
             n = self._open_word(h, nick, word, what)
-            if n is None:                                   # поиск не ввёлся - дальше не идём
+            if n is None:
+                # 01.12 08:30: после «Сезонного пропуска» раздел остался открытым, значок сумки не сработал и «Карта» печаталась
+                # в пустоту. Один повтор: закрыть разделы, нажать значок сумки ещё раз (только после настоящей неудачи - счётчик
+                # мест читается не всегда, по нему «сумка не открылась» не решаем)
+                self.log(f"сборщик: L2M {nick} - «{word}» не ввелось: закрываю разделы и открываю сумку заново (одна попытка)",
+                         level="warn")
+                self.back(g, h, 3)
+                self.click(*self._at(h, L2M_BAG["icon"]), f"L2M {nick}: сумка (значок вверху, повтор)", g, h, where0, "сумка", "nav")
+                self.log.sleep(1.0)
+                n = self._open_word(h, nick, word, what)
+            if n is None:                                   # поиск не ввёлся и со второго раза - дальше не идём
                 break
             empties += 1 if self._word_empty else 0
             total += n
