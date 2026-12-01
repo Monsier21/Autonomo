@@ -349,6 +349,8 @@ class Runner:
     def park_idle(self):
         """Освободить видеопамять перед запуском следующего окна: свернуть те окна, что уже отработали (прошли run_client),
         но были развёрнуты для проверки/алмазов. Окна, которые ещё грузятся, не трогаем. -> сколько свернули."""
+        from .resources import vram_free_mb
+        before = vram_free_mb()
         n = 0
         for g in self.park_games():            # окно, которое ещё грузится, на этот момент не существует: запуск идёт по одному
             if g not in self.games:
@@ -359,6 +361,9 @@ class Runner:
         if n:
             self.log(f"окна: свернул {n} отработавших - освобождаю видеопамять")
             self.log.sleep(3)                        # драйверу нужно время отдать память
+            after = vram_free_mb()
+            if before is not None and after is not None:      # замер: отдаёт ли свёрнутое окно видеопамять на самом деле
+                self.log(f"окна: видеопамять свободно {before} -> {after} МБ после сворачивания ({after - before:+d})")
         return n
 
     def settle_restored(self, h):
