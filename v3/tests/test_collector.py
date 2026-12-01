@@ -838,3 +838,20 @@ def test_noreact_frame_saved_once_per_press_and_capped(monkeypatch):
     for i in range(20):
         c._trace_noreact(f"нажатие {i}")
     assert len(saved) == 12                                   # суточный потолок
+
+
+def test_alchemy_name_peek_is_not_reported_as_no_reaction():
+    """01.12: клик «смотрю название предмета» показывает подсказку, гаснущую быстрее секунды - детектор реакции её не видит;
+    ложное «не отреагировала» было хроническим (5 из 8 прогонов). Такой клик - короткая проверка без предупреждения."""
+    import types
+    c = _c([W("x", 0, 0)])
+    seen = {}
+    pace = types.SimpleNamespace(click=lambda h, rect, do, retries=0, why="", quick=False: seen.setdefault("quick", quick) or False,
+                                 last_miss={"diff": 1, "thr": 9, "base": 0, "wait": 1})
+    c.ctx = types.SimpleNamespace(pace=pace, inp=types.SimpleNamespace(click=lambda *a, **k: None))
+    c.rect = lambda h: (0, 0, 100, 100)
+    import contextlib
+    c.log.phase = lambda *a, **k: contextlib.nullcontext()
+    Collector.click(c, 5, 5, "алхимия: смотрю название предмета", None, 1)
+    assert seen["quick"] is True
+    assert not any("не отреагировала" in str(m) for m in getattr(c.log, "msgs", []))

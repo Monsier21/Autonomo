@@ -440,7 +440,9 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         # переключатели (≡ открывает и закрывает меню), и запоздавшее первое нажатие + повтор = снова закрыто.
         # Нужно ли нажать ещё раз, решает следующий шаг по свежему (спокойному) снимку экрана.
         # переходы (меню, раздел): нужный экран дальше ждёт сам вызывающий - здесь только короткая проверка
-        quick = kind == "nav" and "меню" not in why
+        quick = (kind == "nav" and "меню" not in why) or "смотрю название предмета" in why
+        # «смотрю название»: подсказка гаснет быстрее секунды, детектор реакции её не ловит -
+        # 01.12 хроническое ложное «не отреагировала» (5 из 8 прогонов) и лишние 1.7 с на каждую клетку
         with self.log.phase("проверка нажатия (ждём реакцию)"):
             ok = pace.click(h, self.rect(h), lambda: self.ctx.inp.click(int(x), int(y), hover=True, after=0.08, quick_hover=True),
                             retries=0, why=why, quick=quick)
@@ -1559,7 +1561,12 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             return
         if self.asleep_text(g, h):
             shot = self.log.shot(self.ctx.grab(), f"collector_wake_{g}")
-            self.log(f"сборщик: {TITLE[g]} окно не просыпается - снимок", level="warn", shot=shot)
+            try:                                            # для разбора: окно свёрнуто/не на переднем плане? (01.12 Отто после сворачивания)
+                st = (f"свёрнуто={self.win.is_min(h)}, на переднем плане={self.win.foreground() == h}, "
+                      f"игра в списке сворачиваемых={g in self.r.park_games()}")
+            except (OSError, AttributeError, TypeError, ValueError):
+                st = "состояние окна не прочитано"
+            self.log(f"сборщик: {TITLE[g]} окно не просыпается ({st}) - снимок", level="warn", shot=shot)
 
     def _diamonds_after(self, g, h, nick):
         """Конец сбора по окну: прочитать алмазы и отправить число в приложение (как «Обновить алмазы»). Не вышло -
