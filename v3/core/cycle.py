@@ -350,10 +350,12 @@ class Runner:
         """Освободить видеопамять перед запуском следующего окна: свернуть те окна, что уже отработали (прошли run_client),
         но были развёрнуты для проверки/алмазов. Окна, которые ещё грузятся, не трогаем. -> сколько свернули."""
         n = 0
-        for h in list(getattr(self, "_done_wins", ())):
-            g = next((gg for gg in self.games if h in self.raw_clients(gg)), None)
-            if g and self.park(g, h):
-                n += 1
+        for g in self.park_games():            # окно, которое ещё грузится, на этот момент не существует: запуск идёт по одному
+            if g not in self.games:
+                continue
+            for h in self.raw_clients(g):
+                if self.park(g, h):
+                    n += 1
         if n:
             self.log(f"окна: свернул {n} отработавших - освобождаю видеопамять")
             self.log.sleep(3)                        # драйверу нужно время отдать память

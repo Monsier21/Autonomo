@@ -60,11 +60,13 @@ def test_park_only_configured_games_and_only_visible_windows():
     assert _runner("").park("rf", 1) is False       # пусто = выключено (как раньше)
 
 
-def test_park_idle_minimizes_only_finished_windows():
-    r = _runner("rf")
-    r._done_wins = {1}                              # окно 1 прошло навыки, окно 2 ещё грузится
-    assert r.park_idle() == 1
-    assert r.win.min[1] and not r.win.min[2]
+def test_park_idle_parks_all_windows_of_park_games_even_after_agent_restart():
+    r = _runner("rf")                               # после перезапуска агента список «отработавших» пуст - всё равно сворачиваем
+    r._done_wins = set()
+    assert r.park_idle() == 3 and all(r.win.min.get(h) for h in (1, 2, 3))
+    assert r.park_idle() == 0                       # повтор - ничего лишнего
+    r2 = _runner("")
+    assert r2.park_idle() == 0                      # игра не в списке - не трогаем
 
 
 def test_wake_waits_for_calm_only_if_window_was_minimized(monkeypatch):
