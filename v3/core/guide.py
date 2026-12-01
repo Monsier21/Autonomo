@@ -20,7 +20,7 @@ def _load():
     if _IDX is None:
         _IDX = {}
         try:
-            p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dataset", "l2m_guide.json")
+            p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core", "data", "l2m_guide.json")
             with open(p, encoding="utf-8") as f:
                 d = json.load(f)
             for cat in "jasw":

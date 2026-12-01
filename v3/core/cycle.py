@@ -1033,6 +1033,12 @@ class Runner:
                             d = DO.parse_value_only(txt2)
                             if d:
                                 break
+                        if not d:
+                            # OCR движка число не отдаёт совсем - читаем цифры по эталонам шрифта (core/vdigits.py)
+                            from . import vdigits
+                            t_ = vdigits.read(b)
+                            raws.append("tpl:" + (t_ or "-"))
+                            d = t_ if DO.valid(t_) else ""
                 if not d:
                     continue
                 if not first:

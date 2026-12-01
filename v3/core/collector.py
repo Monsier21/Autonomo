@@ -1606,8 +1606,9 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 got += self.claim_all_button(g, h, f"{TITLE[g]} «{label}»", "почта")
             else:
                 got += self.crawl(g, h, f"{TITLE[g]} «{label}»")
-            if got > before:
-                self.packs_touch()                       # что-то получили (почта, пропуск, бонусы...) - там могли быть карты/души
+            if got > before and g == "l2m" and label in ("бонусы", "почта"):
+                self.packs_touch()                       # ваше правило 01.12: пометка «карты/души открыты» сбрасывается только
+                                                         # если сработали навыки «бонусы» или «почта» (там приходят карты/души)
             if got == before and not getattr(self, "_bag_full", False):   # места нет - это не «игра изменилась»
                 self.zero_in_dotted(g, h, nick, label)
         return got
@@ -1744,8 +1745,6 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             return False
         try:
             rec = self._packs_load().get(nick, {})
-            if time.time() - (rec.get("done") or 0) > TUNING["packs_ttl_h"] * 3600:
-                return False                       # метка устарела: новые карты/души падают во время кача
             return self._packs_fresh(rec) and {w.lower() for w in words} <= set(rec.get("words", []))
         except Exception:
             return False

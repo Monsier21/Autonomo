@@ -855,3 +855,19 @@ def test_alchemy_name_peek_is_not_reported_as_no_reaction():
     Collector.click(c, 5, 5, "алхимия: смотрю название предмета", None, 1)
     assert seen["quick"] is True
     assert not any("не отреагировала" in str(m) for m in getattr(c.log, "msgs", []))
+
+
+def test_packs_memory_lasts_until_day_reset(tmp_path):
+    """01.12 (ваше правило): «карты/души открыты» помнится до обновления суток, а не 4 часа."""
+    import time
+    c = _c([W("x", 0, 0)])
+    c.mem_path = str(tmp_path / "collector_memory.json")
+    c._shop_reset_ts = lambda: time.time() - 20 * 3600
+    c._nick = "Ник"
+    c._packs_dirty = False
+    c.packs_mark("Ник", ("карта", "душа"))
+    d = c._packs_load()
+    d["Ник"]["done"] = time.time() - 10 * 3600           # 10 часов назад, но после обновления суток
+    import json
+    open(c._packs_path(), "w", encoding="utf-8").write(json.dumps(d))
+    assert c.packs_clean("Ник", ("карта", "душа"))

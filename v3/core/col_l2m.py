@@ -1284,7 +1284,6 @@ class L2MMixin:
         self._shop_complete = False
         n = self._l2m_shop(h, nick)
         if n:
-            self.packs_touch()                               # магазин продаёт карты - купили, значит есть что открывать
         if self._shop_complete:
             self.shop_mark(nick, n)
             try:                                             # наблюдение для сверщика: товар был (купили) / всё уже продано
