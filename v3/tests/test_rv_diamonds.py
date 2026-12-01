@@ -41,7 +41,7 @@ def _runner(tmp_path, kind, crop, at, ocr_text=None):
     shutil.copy(TPL, tmp_path / "rf_digits.txt")
     r.log = type("L", (), {"__call__": lambda s, *a, **k: calls.append(("log", a[0])), "sleep": lambda s, x: None})()
     r.games = {kind: type("G", (), {"normalize": lambda s, w, h: None})()}
-    r.win = type("W", (), {"activate": staticmethod(lambda h: None),
+    r.win = type("W", (), {"activate": staticmethod(lambda h: None), "is_min": staticmethod(lambda h: False),
                            "rect": staticmethod(lambda h: (0, 0, 2576, 1408))})()
     inp = type("I", (), {"swipe": staticmethod(lambda *a, **k: calls.append(("swipe",))),
                          "click": staticmethod(lambda x, y: calls.append(("click", x, y)))})()
@@ -65,3 +65,25 @@ def test_vampir_opens_list_and_reads(tmp_path):
     line = r.read_rv_diamond(3, "Vampir", "Brinisbar", "vampir", 1)
     assert line.startswith("алмазы Vampir / Brinisbar: отправлено: 360"), line
     assert ("click", 1486, 80) in calls
+
+
+def test_vampir_label_only_then_value_from_right_crop(tmp_path):
+    """01.12 13:57 Hanniba: «Обычный алмаз 1 871» - OCR всей строки отдаёт только подпись; число читается из правой вырезки."""
+    r, calls = _runner(tmp_path, "vampir", os.path.join(D, "vampir_360.png"), (1060, 288), "Обычный алмаз")
+    seen = []
+
+    def read(pil):
+        seen.append(pil.size)
+        # широкая вырезка (вся строка) - только подпись; узкая правая (число) - «1 871»
+        return [{"text": "Обычный алмаз"}] if pil.size[0] > 1000 else [{"text": "1 871"}]
+    r.ctx.ocr.read = staticmethod(read)
+    line = r.read_rv_diamond(3, "Vampir", "Hanniba", "vampir", 1)
+    assert line.startswith("алмазы Vampir / Hanniba: отправлено: 1871"), line
+    assert ("PUT", "/api/diamonds", {"game": "Vampir", "nickname": "Hanniba", "amount": 1871}) in calls
+
+
+def test_vampir_label_only_and_no_value_still_fails_not_guesses(tmp_path):
+    r, calls = _runner(tmp_path, "vampir", os.path.join(D, "vampir_360.png"), (1060, 288), "Обычный алмаз")
+    r.ctx.ocr.read = staticmethod(lambda pil: [{"text": "Обычный алмаз"}] if pil.size[0] > 1000 else [])
+    line = r.read_rv_diamond(3, "Vampir", "Hanniba", "vampir", 1)
+    assert "НЕ РАСПОЗНАНО" in line

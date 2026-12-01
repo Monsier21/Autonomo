@@ -907,7 +907,7 @@ class Runner:
                "rects": [[923, 88, 175, 45], [923, 37, 175, 45], [923, 55, 175, 45], [923, 19, 175, 45],
                          [923, 108, 175, 45], [923, 126, 175, 45]],
                "alt": {"open": [1603, 57], "rect": [1440, 100, 520, 60], "opts": [[4, 190], [3, 190], [2, 160]]}},
-        "vampir": {"ww": 2576, "wh": 1408, "rect": [1060, 288, 520, 60], "open": [1486, 80],
+        "vampir": {"ww": 2576, "wh": 1408, "rect": [1060, 288, 520, 60], "rect_val": [1380, 288, 200, 60], "open": [1486, 80],
                    "opts": [[4, 190], [3, 190], [2, 160]]},
     }
 
@@ -1020,6 +1020,14 @@ class Runner:
                 txt = self._ocr_text(DO.binarize(a, thr=thr, scale=sc))
                 raws.append(txt.replace("\n", " ")[:40] or "-")
                 d = DO.parse_digits_row(txt)
+                if not d and DO.row_has_label(txt):
+                    # 01.12 13:57 Hanniba (1 871): подпись читается, число - нет (большой разрыв, тысячи с пробелом): читаем
+                    # правую часть строки отдельно и склеиваем цифры. Дальше действует та же сверка двух проходов
+                    b = crop(K["rect_val"])
+                    if b is not None:
+                        txt2 = self._ocr_text(DO.binarize(b, thr=thr, scale=sc))
+                        raws.append("v:" + txt2.replace("\n", " ")[:20] or "-")
+                        d = DO.parse_value_only(txt2)
                 if not d:
                     continue
                 if not first:

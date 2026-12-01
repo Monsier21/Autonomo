@@ -169,6 +169,25 @@ def parse_digits_row(text):
     return ""
 
 
+def row_has_label(text):
+    """В тексте есть подпись строки «Обычный алмаз» (нечётко) - панель открыта, а число могло не прочитаться."""
+    import difflib
+    for ln in (text or "").splitlines():
+        label = "".join(c for c in ln.lower() if c.isalpha())
+        if "фарм" in label or "успешно" in label:
+            continue
+        if "обычн" in label or difflib.SequenceMatcher(None, label, "обычныйалмаз").ratio() >= 0.7:
+            return True
+    return False
+
+
+def parse_value_only(text):
+    """Vampir, запасной путь: вырезано ТОЛЬКО число справа от подписи. Тысячи с пробелом («1 871») OCR отдаёт как «1 871»
+    или как две строки «1» / «871» - склеиваем все цифры (в вырезке других строк нет). Пусто, если цифр нет."""
+    d = "".join(c for ln in (text or "").splitlines() for c in ln if c.isdigit())
+    return d if valid(d) else ""
+
+
 def alt_digits_line(text):
     """Строка «Алмазы» списка i (RF на арене): последняя строка, состоящая только из цифр."""
     out = ""
