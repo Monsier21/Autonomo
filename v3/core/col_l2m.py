@@ -1283,7 +1283,6 @@ class L2MMixin:
             return 0
         self._shop_complete = False
         n = self._l2m_shop(h, nick)
-        if n:
         if self._shop_complete:
             self.shop_mark(nick, n)
             try:                                             # наблюдение для сверщика: товар был (купили) / всё уже продано
