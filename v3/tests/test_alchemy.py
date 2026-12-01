@@ -184,10 +184,25 @@ def test_books_ok_scrolls_not():
     assert c._alch_kind("+1 бирюзовое ожерелье", [], []) == "j"
 
 
+def test_slots_345_only_plus0_rule():
+    c = C.Collector.__new__(C.Collector)
+    assert c._alch_kind("+3 плащ", [], []) is None and c._alch_kind("+4 сапоги", [], []) is None   # 01.12: в 3-5 только +0
+    assert c._alch_kind("+1 меч ветра", [], []) is None
+    assert c._alch_kind("+3 бирюзовое кольцо", [], []) is None
+    assert c._alch_kind("+7 меч ветра", [], []) == "a" and c._alch_kind("+1 элдарейк", [], []) == "j"
+    assert c._alch_kind("+1 символ тайн", [], []) == "j"
+
+
+def test_guide_kind_and_rank():
+    from core import guide
+    assert guide.lookup("Символ тайн")[0] == "s"
+    assert guide.lookup("+5 Диадема тайн")[0] == "a"
+    assert guide.lookup("совсем неизвестная вещь") is None
+
+
 def test_spare_up_to_4_lowest_first_no_jewel():
     c = C.Collector.__new__(C.Collector)
-    assert c._alch_kind("+3 плащ", [], []) == "f" and c._alch_kind("+4 сапоги", [], []) == "f"
-    assert c._alch_kind("+5 сапоги", [], []) == "a"                          # вещь +5 - замена бижутерии (кроме 3-5 запаса)
+    assert c._alch_kind("+5 сапоги", [], []) == "a"                          # вещь +5 - замена бижутерии
     assert c._alch_kind("+6 сапоги", [], []) is None
     assert c._alch_kind("+2 бирюзовое ожерелье", [], []) is None              # точёная бижу в 3-5 - никогда
     assert c._alch_kind("+1 кольцо силы", [1, 2], []) is None                # лишняя бижу +1 - нельзя
@@ -200,7 +215,7 @@ def test_plan_spare_when_no_plain():
     c, asked = mk(names)
     plan = c._alch_plan(1, "X")
     got = [n for _, _, n in plan] if plan else []
-    assert "+1 Меч Ветра" in got[2:] and "Плащ Святого Духа" in got[2:]
+    assert not any("Меч Ветра" in n for n in got[2:])        # 01.12: +1 оружие в 3-5 - никогда (нужны только +0)
 
 
 def test_locked_cells_detected():
@@ -225,7 +240,7 @@ def test_tip_two_lines_keeps_enchant():
     c.words = lambda g, h, region=None, scale=None, fast=False: lines
     n = c._alch_cell_name(1, 1585, 516)
     assert n == "+4 перчатки правосудия (привяз.)"
-    assert c._alch_kind(n, [], []) == "f"                 # запас, не «без заточки»
+    assert c._alch_kind(n, [], []) is None                # 01.12: в 3-5 только +0, +4 - никогда
 
 
 def test_only_blue_rank():
@@ -553,3 +568,22 @@ def test_start_without_confirm_dialog_keeps_golden_set(monkeypatch):
     assert c._alch_start(1, "X") is False
     assert c._alch_keep is True and not esc
     assert len(clicks) == 2 and "ещё раз" in clicks[1]
+
+
+def test_alch_result_read_and_tally():
+    """01.12: результат алхимии -> «Название +N🟦» по справочнику; не прочитали - None, не выдумываем."""
+    c = C.Collector.__new__(C.Collector)
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None,
+                           "shot": lambda s, *a, **k: None})()
+    c.stats = {}
+    c.ctx = type("X", (), {"grab": lambda s: None})()
+    W = lambda t: {"t": t, "x": 0, "y": 0, "w": 10, "h": 10}
+    c.words = lambda g, h, region=None, scale=None, fast=False: [("+8 Символ тайн", [W("+8")]), ("Подтвердить", [W("x")])]
+    c._alch_read_won(1, "X")
+    c._alch_tally("X")
+    assert c.stats["alch"]["X"]["tries"] == 1
+    assert c.stats["alch"]["X"]["won"][0].startswith("Символ тайн +8")
+    c.words = lambda g, h, region=None, scale=None, fast=False: []
+    c._alch_read_won(1, "X")
+    c._alch_tally("X")
+    assert c.stats["alch"]["X"]["tries"] == 2 and c.stats["alch"]["X"]["won"][1] is None

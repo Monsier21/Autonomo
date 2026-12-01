@@ -2295,13 +2295,20 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             s = self.stats.get(g)
             if s:
                 lines.append(f"{'✅' if s['ok'] == s['all'] else '❌'} {TITLE[g]} {s['ok']}/{s['all']} · забрано {s['got']}")
-        paid = self.stats.get("paid", [])
+        paid = [re.sub(r"\s*\(цена не прочитана\)", "", x) for x in self.stats.get("paid", [])
+                if "алхимия (предметы исчезнут)" not in x]      # алхимия - в своём блоке ниже
+        alch = self.stats.get("alch", {})
+        alch_lines = []
+        for nk, d in alch.items():
+            res = "; ".join(f"{i + 1}) {w or 'результат не прочитан'}" for i, w in enumerate(d["won"]))
+            alch_lines.append(f"⚗ {nk}: круток алхимии: {d['tries']}, получили: {res}")
         notes = self.stats.get("notes", [])
         ansc = self.stats.get("answers", {})
         if ansc:
             notes = [", ".join(f"{self.ANS_TEXT.get(k, k)} {v}" for k, v in ansc.items()) + " - ваши ответы"] + notes
         text = (f"🎁 Сбор наград · {secs // 60} мин {secs % 60:02d} с\n\n" + "\n".join(lines)
-                + ("\n\n💰 " + "\n💰 ".join(paid) if paid else "") + ("\n\n⚠️ " + "\n⚠️ ".join(notes) if notes else ""))
+                + ("\n\n" + "\n".join(alch_lines) if alch_lines else "")
+                + ("\n\n💰 Покупки за адены:\n💰 " + "\n💰 ".join(paid) if paid else "") + ("\n\n⚠️ " + "\n⚠️ ".join(notes) if notes else ""))
         if picks and getattr(self, "unattended", False) and not lines and not paid and not ansc:
             self.log("сборщик: ничего не прогонялось - в Telegram не пишу")      # без спама от умной очереди
         else:

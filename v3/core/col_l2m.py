@@ -367,7 +367,7 @@ class L2MMixin:
                     return 0
             else:
                 done += 1
-                self.stats.setdefault("notes", []).append(f"⚗ L2M {nick}: алхимия {done} - готово (продолжил прошлый прогноз)")
+                self._alch_tally(nick)
         for _ in range(20):
             self.log.check_stop()
             if getattr(self, "_bag_full", False):
@@ -392,7 +392,7 @@ class L2MMixin:
                     self._alch_clear(h, nick)             # золотой набор (_alch_keep) не убираем: «Начать» в следующий заход
                 break
             done += 1
-            self.stats.setdefault("notes", []).append(f"⚗ L2M {nick}: алхимия {done} - готово")
+            self._alch_tally(nick)
         self.back(g, h, 3)
         if done:
             self.log(f"сборщик: L2M {nick} - алхимий: {done}")
@@ -401,6 +401,51 @@ class L2MMixin:
         else:
             self._alch_short_clear(nick)
         return done
+    def _alch_tally(self, nick):
+        """Итог по аккаунту для отчёта: stats["alch"][nick] = {"tries": N, "won": [что выиграли в каждой крутке или None]}."""
+        won = (getattr(self, "_alch_won", {}) or {}).get(nick, [])
+        d = self.stats.setdefault("alch", {}).setdefault(nick, {"tries": 0, "won": []})
+        d["tries"] += 1
+        d["won"].append(won[-1] if won else None)
+    RANK_EMOJI = {"blue": "🟦", "red": "🟥", "purple": "🟪", "green": "🟩", "white": "⬜"}
+    def _alch_read_won(self, h, nick):
+        """Экран результата (перед «Подтвердить»): что выиграли. Кадр сохраняем всегда (shots/alch_result_*), чтобы
+        уточнять чтение; не прочитали - пишем «результат не прочитан», а не гадаем. Итог -> self._alch_won[nick]."""
+        g = "l2m"
+        won = None
+        try:
+            from . import guide
+            from .itemcat import norm_name
+            try:
+                self.log.shot(self.ctx.grab(), "alch_result")
+            except Exception:
+                pass
+            lines = self.words(g, h, region=(0.15, 0.12, 0.85, 0.80), fast=True)
+            skip = re.compile(r"результат|подтвердить|коснитесь|алхими|прогноз|слот|получен|ингредиент|предмет|отмена|"
+                              r"сбросить|начать|шанс|^\d+$")
+            found = []
+            for t, _ws in lines:
+                t = re.sub(r"\s+", " ", (t or "").strip())
+                if len(t) < 4 or skip.search(t.lower()):
+                    continue
+                m = re.match(r"^\+(\d+)\s+(.+)$", t)
+                plus, name = (int(m.group(1)), m.group(2)) if m else (0, t)
+                gd = guide.lookup(name)
+                if not (m or gd):
+                    continue                                     # без «+N» и не из справочника - не предмет
+                rk = gd[1] if gd else None
+                if not rk:
+                    try:
+                        rk = self._itemcat().rank(norm_name(name))
+                    except Exception:
+                        rk = None
+                found.append((plus, name.strip(), rk))
+            if found:
+                won = ", ".join(f"{n} +{p}" + self.RANK_EMOJI.get(r or "", "") for p, n, r in found[:3])
+        except Exception as e:
+            self.log(f"сборщик: L2M {nick} - результат алхимии не разобран: {e}", level="warn")
+        self.log(f"сборщик: L2M {nick} - результат алхимии: {won or 'не прочитан'}")
+        self.__dict__.setdefault("_alch_won", {}).setdefault(nick, []).append(won)
     def _alch_result(self, h, nick):
         """Экран результата алхимии: тапаем, пока не появится «Подтвердить», и жмём её. True - готово."""
         g = "l2m"
@@ -416,6 +461,7 @@ class L2MMixin:
                 lines = self.words(g, h, region=(0.25, 0.75, 0.75, 1.0), fast=True)
                 c = self.phrase(lines, ("подтвердить",), exact=True)
                 if c:
+                    self._alch_read_won(h, nick)
                     self.click(c[0][1], c[0][2], f"L2M {nick}: алхимия - «Подтвердить» (предмет получен)")
                     self.nap(1.0)
                     return True
@@ -571,41 +617,53 @@ class L2MMixin:
             self._cat = ItemCatalog(os.path.dirname(self.mem_path), "l2m")
         return self._cat
     @staticmethod
+    def _alch_cat(low):
+        """Вид предмета: 'j' бижутерия/символ, 'w' оружие, 'a' броня, 'n' не вещь. Справочник - главнее регулярок."""
+        from . import guide
+        g = guide.lookup(low)
+        if g:
+            return "j" if g[0] in ("j", "s") else g[0]
+        if NOT_GEAR_RX.search(low):
+            return "n"
+        if JEWEL_RX.search(low):
+            return "j"
+        if WEAPON_RX.search(low):
+            return "w"
+        return "a"
+    @staticmethod
     def _alch_sub_rank(base, plus):
-        """Замена бижутерии +1 в кругах 1-2: 0 - +6 сапоги Кронвиста/плащ Гермункуса, 1 - вещь +5 (не бижу, не оружие,
-        не книга/свиток), 2 - оружие +7. Иначе None."""
+        """Замена бижутерии +1 в кругах 1-2: 0 - +6 сапоги Кронвиста/плащ Гермункуса, 1 - броня +5, 2 - оружие +7.
+        Символ/бижутерия +1 - это 'j', не замена. Иначе None."""
         low = base.lower()
         if plus == 6 and any(low.startswith(x) for x in ALCH_PLUS6_AS_JEWEL):
             return 0
-        if plus == 5 and not JEWEL_RX.search(low) and not WEAPON_RX.search(low) and not NOT_GEAR_RX.search(low):
+        c = L2MMixin._alch_cat(low)
+        if plus == 5 and c == "a":
             return 1
-        if plus == 7 and WEAPON_RX.search(low) and not NOT_GEAR_RX.search(low):
+        if plus == 7 and c == "w":
             return 2
         return None
     def _alch_kind(self, name, jewel, gear, plus=0):
-        """Куда предмет (ваши правила 29.11):
-        'j' - бижутерия +1 (круги 1-2);
-        'a' - сапоги Кронвиста / плащ Гермункуса +6: вместо бижутерии +1, если её нет (круги 1-2);
-        'g' - вещь или книга без заточки (3-5, в первую очередь);
-        'f' - запас для 3-5, если 'g' не хватает (ваши правила 29.11): сначала бижутерия/пояс +0, потом вещи
-              +1..+4 (меньшая заточка первой); бижутерия с заточкой в 3-5 - никогда;
-        None - не берём (+5 и выше, +8 - никогда; бижутерия сверх двух; свитки, карты, материалы)."""
+        """Куда предмет (ваши правила 01.12; только синий ранг - его проверяют выше):
+        круги 1-2: 'j' - бижутерия/символ +1; 'a' - броня +5 / оружие +7 / сапоги Кронвиста и плащ Гермункуса +6;
+        круги 3-5: 'g' - броня/оружие/книга +0; 'f' - запас: бижутерия +0, если 'g' не хватает;
+        None - всё остальное (бижутерия и вещи +2..+4 в 3-5 - НИКОГДА; +5 и выше не по правилу; свитки, материалы)."""
         m = re.match(r"^\+(\d+)\s", name)
         np_ = max(int(m.group(1)) if m else 0, plus or 0)
         low = name.lower()
-        if self._alch_sub_rank(re.sub(r"^\+\d+\s+", "", low), np_) is not None:
-            return "a"                                       # +6 сапоги/плащ, вещь +5, оружие +7 = бижутерия +1 (запасная)
-        if np_ >= 5:
+        low = re.sub(r"^\+\d+\s+", "", low)
+        if self._alch_sub_rank(low, np_) is not None:
+            return "a"
+        c = self._alch_cat(low)
+        if c == "n" or np_ >= 5:
             return None
-        if NOT_GEAR_RX.search(low):                         # книги («Записи Жреца…») - можно в 3-5 (ваш ответ 29.11)
-            return None
-        if JEWEL_RX.search(low):
-            if np_ == 1 and len(jewel) < 2:
-                return "j"
-            return "f" if np_ == 0 else None                 # 29.11 14:13: бижу/пояс +0 - запас для 3-5
+        if c == "j":
+            if np_ == 1:
+                return "j" if len(jewel) < 2 else None
+            return "f" if np_ == 0 else None
         if np_ == 0:
             return "g" if len(gear) < 3 else None
-        return "f"
+        return None
     @staticmethod
     def bag_grid(scr):
         """Сетка клеток сумки ПО КАДРУ (1920x1080): ((4 столбца), (6 строк)) в тех же координатах, что ALCH["cols"/"rows"],
@@ -781,7 +839,7 @@ class L2MMixin:
         R, G, B = c[..., 0], c[..., 1], c[..., 2]
         return float((((R - G) > 25) & ((R - B) > 15) & (R > 60))[m].mean()) > 0.2
     def _alch_plan(self, h, nick):
-        """2 бижутерии «+1» в круги 1-2; в 3-5 - вещи/книги без заточки, а если их меньше трёх - вещи до +4
+        """2 бижутерии «+1» в круги 1-2; в 3-5 - только вещи/книги +0 (запас - бижутерия +0)
         (меньшая заточка первой; не бижутерия, не с замком). Сначала - справочник значков (без щелчков);
         незнакомые - одиночным щелчком (подсказка), вразнобой и с паузами; точёные +2..+4 щёлкаем только если
         без них не хватает. None - не хватает предметов."""
@@ -821,6 +879,11 @@ class L2MMixin:
             if any(base.startswith(re.sub(r"^\+\d+\s+", "", t[1])) or re.sub(r"^\+\d+\s+", "", t[1]) in base
                    for t in ALCH_TARGETS):
                 self.log(f"сборщик: L2M {nick} - «{base}» - это цель прогноза (+8), в круги не кладу")
+                return
+            from . import guide
+            gd = guide.lookup(base)
+            if gd and gd[1] and gd[1] != "blue":              # официальный справочник: не синий - не берём никогда
+                self.log(f"сборщик: L2M {nick} - «{base}» по справочнику ранг {gd[1]}, не синий - пропускаю")
                 return
             k = self._alch_kind(base, jewel, gear, p)
             disp = f"+{p} {base}" if p else base
@@ -927,8 +990,6 @@ class L2MMixin:
             look(unknown, False)                         # сначала ищем полные 3 без заточки
         if jcount() < 2 and unknown_six:
             look(unknown_six, False)                     # бижутерии +1 нет - ищем среди +6 сапоги Кронвиста / плащ Гермункуса
-        if jcount() >= 2 and len(gear) + len(spare) < 3:
-            look(unknown_hi, True)
         spare.sort(key=lambda s_: s_[0])
         fill = gear[:3] + [(cx, cy, n) for _, cx, cy, n in spare][:3 - len(gear[:3])]
         ok = jcount() >= 2 and len(fill) >= 3
@@ -941,13 +1002,13 @@ class L2MMixin:
             pass
         if ok:
             if len(gear) < 3:
-                self.log(f"сборщик: L2M {nick} - без заточки только {len(gear)}, добираю точёными до +4: "
+                self.log(f"сборщик: L2M {nick} - вещей +0 только {len(gear)}, добираю бижутерией +0: "
                          + ", ".join(n for _, _, n in fill[len(gear):]))
             self._alch_cells, self._alch_meta = cells, meta
             return chosen
         self.log("сборщик: разбор сумки: " + "; ".join(trace))
         self.log(f"сборщик: L2M {nick} - для алхимии не хватает предметов (бижутерия +1: {len(jewel)}/2, "
-                 f"вещи/книги для 3-5 (до +4): {len(fill)}/3)")
+                 f"вещи/книги/бижутерия только +0 для 3-5: {len(fill)}/3)")
         self._alch_short = True
         return None
     def _alch_dump(self, scr, trace, chosen, jewel, gear, spare):
