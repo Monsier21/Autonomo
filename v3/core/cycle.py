@@ -1025,9 +1025,14 @@ class Runner:
                     # правую часть строки отдельно и склеиваем цифры. Дальше действует та же сверка двух проходов
                     b = crop(K["rect_val"])
                     if b is not None:
-                        txt2 = self._ocr_text(DO.binarize(b, thr=thr, scale=sc))
-                        raws.append("v:" + txt2.replace("\n", " ")[:20] or "-")
-                        d = DO.parse_value_only(txt2)
+                        # 01.12 15:01: русский OCR на узкой вырезке с числом отдаёт пустоту (на кадре число отлично читается
+                        # другим движком) - пробуем английский распознаватель цифр и большие поля вокруг числа
+                        for lg, pd in ((None, 12), ("en", 12), ("en", 50), (None, 50)):
+                            txt2 = self._ocr_text(DO.binarize(b, thr=thr, scale=sc, pad=pd), lg)
+                            raws.append(f"v{lg or 'ru'}{pd}:" + (txt2.replace("\n", " ")[:20] or "-"))
+                            d = DO.parse_value_only(txt2)
+                            if d:
+                                break
                 if not d:
                     continue
                 if not first:
