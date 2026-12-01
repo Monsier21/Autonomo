@@ -856,6 +856,7 @@ class Agent:
                     self.health = pc_snapshot(gw)
                     self.health["ai"] = self.ai.ensure_running(self.log, wait=20)[1]
                     self.health["team"] = self.team_status()
+                    self.health["windows"] = self.windows_state()
                     self.api.health(self.health)
                     found = self.guard.issues(self.health)
                     for key, urgent, text in found:
@@ -962,6 +963,16 @@ class Agent:
             self.log(f"офлайн-кач: {why} - снимаю офлайн у {n}: " + ", ".join(names))
             self.notify(f"☀️ Офлайн-кач снят ({why}): {n} акк. - открою окна и доведу до фарма")
         return n
+
+    def windows_state(self):
+        """{'игра|ник': открыто ли окно} по аккаунтам реестра (где это известно) - приложение показывает «окно закрыто»
+        вместо «фармит» (01.12: три L2M без окон выглядели как «все фармят»)."""
+        out = {}
+        for g, nick, slot in list(self.offline.accounts()):
+            p = self.offline.present(g, nick, slot)
+            if p is not None:
+                out[f"{g}|{nick}"] = bool(p)
+        return out
 
     def restore_unopened_offline(self):
         """После полного цикла: у кого окно так и не открылось (например, не хватило видеопамяти), игровой офлайн продолжает

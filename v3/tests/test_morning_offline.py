@@ -59,3 +59,15 @@ def test_unopened_accounts_get_offline_mark_back_after_cycle():
 def test_restore_without_wake_does_nothing():
     a = _agent(open_nicks=set())
     assert a.restore_unopened_offline() == [] and not a.registry.set_calls
+
+
+def test_windows_state_reports_open_and_closed_known_accounts():
+    src = open(PATH, encoding="utf-8").read()
+    cls = next(n for n in ast.parse(src).body if isinstance(n, ast.ClassDef) and n.name == "Agent")
+    body = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "windows_state"]
+    ns = {}
+    exec(compile(ast.fix_missing_locations(ast.Module([ast.ClassDef("A", [], [], body, [])], [])), PATH, "exec"), ns)
+    a = ns["A"]()
+    a.offline = types.SimpleNamespace(accounts=lambda: [("l2m", "A", 1), ("l2m", "B", 2), ("rf", "C", 1)],
+                                      present=lambda g, n, sl: {"A": True, "B": False, "C": None}[n])
+    assert a.windows_state() == {"l2m|A": True, "l2m|B": False}        # неизвестное (None) не сообщаем
