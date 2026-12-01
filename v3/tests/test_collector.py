@@ -486,6 +486,7 @@ def test_vampir_bag_dismantle_always():
     for text, expect_called in (("84.79% 139/168", True), ("97.53% 167/168", True), ("мусор", True)):
         c = _vc([[W(text, 2100, 1180)]], skills=("dismantle",))
         c.cfg = None
+        c.quick_world = lambda g, h: True               # мир виден - раздел закрывать не нужно (тест про разбор)
         called = []
         c._vamp_mass_dismantle = lambda *a, called=called: called.append(1) or 1
         c.vampir_bag(None, "Ник")
