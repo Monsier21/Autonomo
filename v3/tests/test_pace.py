@@ -85,3 +85,19 @@ def test_small_local_change_is_a_reaction():
         return a
     p, st = mk(f)
     assert p.click(1, (0, 0, 200, 120), lambda: st.__setitem__("clicks", 1), retries=0)
+
+
+def test_one_repaint_spike_does_not_inflate_noise_and_real_click_effect_is_seen():
+    # 01.12: один кадр посреди перерисовки давал «фон» ~100, порог 1.8 x фон > реакции клика (~40) -> «не отреагировала».
+    # Спокойный экран + один «всплеск» в одном из кадров измерения: фон должен остаться маленьким.
+    def frames(st):
+        n = st["n"]
+        if st["clicks"]:
+            return img(75)                           # клик меняет кадр на ~45
+        return img(200) if n == 2 else img(30)        # 2-й кадр - всплеск при перерисовке
+    p, st = mk(frames)
+    _, base = p.noise((0, 0, 200, 120))
+    assert base < 5, base                              # раньше (одна пара кадров) было > 100
+    p2, st2 = mk(frames)
+    ok = p2.click(1, (0, 0, 200, 120), lambda: st2.__setitem__("clicks", st2["clicks"] + 1))
+    assert ok and st2["clicks"] == 1                  # реакцию увидели с первого нажатия, без повтора

@@ -72,11 +72,17 @@ class Pace:
         except Exception:
             return None
 
-    def noise(self, rect, gap=0.12):
-        """Фоновое мерцание кадра (анимация мира): разница двух кадров подряд без нажатий (по участкам)."""
-        a = self.frame(rect)
-        self.sleep(gap)
-        return a, local_diff(a, self.frame(rect))
+    def noise(self, rect, gap=0.12, n=5):
+        """Фоновое мерцание кадра (анимация мира): разница соседних кадров без нажатий (по участкам). Берём нижнюю четверть
+        из нескольких пар (всплеск портит две соседние пары, остальные чистые): один кадр, пойманный посреди перерисовки, давал «фон» 90-120 при обычных 10-40 - порог
+        1.8 x фон взлетал выше настоящей реакции (клик меняет кадр на 20-45) и игра «не отреагировала» (01.12).
+        -> (последний кадр, фон)."""
+        frames = [self.frame(rect)]
+        for _ in range(n - 1):
+            self.sleep(gap)
+            frames.append(self.frame(rect))
+        ds = sorted(local_diff(a, b) for a, b in zip(frames, frames[1:]))
+        return frames[-1], ds[len(ds) // 4]
 
     def fresh(self, h, sec=None):
         """Экран только что успокоился после нажатия - повторно ждать не нужно."""
