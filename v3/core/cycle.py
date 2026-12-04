@@ -612,11 +612,13 @@ class Runner:
                                "(после окончания запущу проверку)")
                 total += len(want) + nwatch
                 continue
-            limit = 0
+            # лимит на игру, мин (config.ini [cycle] limit_rf / limit_vampir / limit_l2m; 0 - без лимита). По журналам
+            # 02-04.12: RF и Vampir в норме 1-3 мин (зависший Vampir 04.12 съел 20 мин), L2M с 9 окнами 20-23 мин
+            dflt = {"rf": 15, "vampir": 15, "l2m": 40}[g]
             try:
-                limit = int(self.cfg.get("cycle", "game_limit_min", fallback="30"))
+                limit = int(self.cfg.get("cycle", f"limit_{g}", fallback=str(dflt)))
             except (ValueError, TypeError, AttributeError):
-                limit = 30
+                limit = dflt
             self.log.deadline = time.time() + limit * 60 if limit > 0 else None      # лимит времени на игру
             try:
                 st, lf = self.game_full(g) if want else ({}, None)
