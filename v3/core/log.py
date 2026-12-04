@@ -73,7 +73,7 @@ class Log:
                 f.write(json.dumps(ev, ensure_ascii=False) + "\n")
             self.last_msg, self.last_tick = msg, time.time()
         if self.api and self.run_id:
-            self.api.event(self.run_id, ev, shot)
+            self.api.event(self.run_id, {**ev, "ts": now.astimezone().isoformat(timespec="seconds")}, shot)
 
     def shot(self, scr, tag, quality=70, crop=None):
         """Сохраняет снимок (весь экран или crop=(x,y,w,h)) в JPEG и возвращает путь."""

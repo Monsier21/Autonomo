@@ -523,11 +523,6 @@ class Agent:
                 self.log("ОШИБКА агента: " + traceback.format_exc(), level="error")
                 self._finish(rid, t_run, False, summary)
             finally:
-                if not self.paused() and self.q.empty():         # между прогонами окна игр свёрнуты ([windows])
-                    try:
-                        self.runner.park_all()
-                    except Exception as e:
-                        self.log(f"окна: не свернул ({e!r})", level="warn")
                 if getattr(self.runner, "launch_lost", False):     # закрытие лаунчера уронило окна - поднимаем
                     self.runner.launch_lost = False
                     self.submit("check", "после закрытия лаунчера")
@@ -538,6 +533,11 @@ class Agent:
                     self.api.command_done(cid, ok, summary)
                 self.busy = ""
                 self.update_icon()
+                if not self.paused() and self.q.empty():         # между прогонами окна игр свёрнуты ([windows])
+                    try:
+                        self.runner.park_all()
+                    except Exception as e:
+                        self.log(f"окна: не свернул ({e!r})", level="warn")
                 threading.Thread(target=self._push_team, daemon=True).start()
                 # Разбор сбоев - в фоне, не задерживая следующие команды
                 threading.Thread(target=self.analyst.after_run, args=(KIND_TITLES.get(kind, kind), t_run, ok),
