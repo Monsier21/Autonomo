@@ -15,7 +15,7 @@ from .launchers import NETMARBLE_EXE, Launchers
 GAMES = ["rf", "vampir", "l2m"]
 
 from .shared import nick_key, _LOOK   # noqa: F401  (одно определение для всех прогонов - core/shared.py)
-from .errors import Stopped
+from .errors import GameTimeout, Stopped
 
 
 class Context:
@@ -612,13 +612,27 @@ class Runner:
                                "(после окончания запущу проверку)")
                 total += len(want) + nwatch
                 continue
+            limit = 0
+            try:
+                limit = int(self.cfg.get("cycle", "game_limit_min", fallback="30"))
+            except (ValueError, TypeError, AttributeError):
+                limit = 30
+            self.log.deadline = time.time() + limit * 60 if limit > 0 else None      # лимит времени на игру
             try:
                 st, lf = self.game_full(g) if want else ({}, None)
+            except GameTimeout:
+                self.log(f"{self.games[g].title}: не уложилась в {limit} мин - пропускаю, остальные игры идут дальше",
+                         level="error")
+                st, lf = {c: False for c in want}, None
+                self.info[g] = {c: (self.slot_name(g, c) or f"клиент {c}", False, limit * 60, 3,
+                                    f"лимит времени {limit} мин") for c in want}
             except Exception as e:
                 if isinstance(e, Stopped):
                     raise
                 self.log(f"ОШИБКА в игре {g}: {e!r}", level="error")
                 st, lf = {c: False for c in want}, None
+            finally:
+                self.log.deadline = None
             total += len(want)
             ready += sum(1 for v in st.values() if v)
             parts, n_ok, n_all = [], 0, 0

@@ -27,9 +27,14 @@ class Log:
         self.tm = {}             # категория -> [секунд ожидания, сколько раз]
 
     # --- остановка
+    deadline = None          # unix-время: игра в полном цикле должна закончить до него (core/cycle.py), иначе GameTimeout
+
     def check_stop(self):
         if self.stop_flag.is_set():
             raise Stopped()
+        if self.deadline and time.time() > self.deadline:
+            from .errors import GameTimeout
+            raise GameTimeout()
 
     def sleep(self, sec):
         t0 = time.time()
