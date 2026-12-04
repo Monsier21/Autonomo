@@ -595,6 +595,10 @@ class Runner:
         for g in GAMES:
             if only and only != g:
                 continue
+            if g in getattr(self, "skip_games", ()):
+                self.log(f"{self.games[g].title}: выключена в конструкторе сценариев («Утро») - пропускаю")
+                summary.append(f"⏸ {self.SHORT[g]}: выключена в сценарии")
+                continue
             want = list(self.slots(g))
             nwatch = len(list(self.watch(g)))
             if not want and not nwatch:

@@ -36,3 +36,4 @@ def test_launch_only_closed_account_with_other_open():
 def test_reports_account_whose_window_did_not_appear():
     r = mk([11], {11: "Hanniba", 77: "Hanniba"})            # новое окно опознано как ДРУГОЙ аккаунт - не наше
     assert r.launch_closed("rf", {"Brinisbar": 1, "Vampirx": 2}, "тест") == ["Brinisbar", "Vampirx"]
+

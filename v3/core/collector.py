@@ -43,6 +43,25 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         if isinstance(r, dict):
             self.enabled = r
 
+    def load_scenarios(self):
+        """Конструктор сценариев (приложение → «Сценарии»): выключенные игры и навыки для режимов morning / collect."""
+        if not self.api:
+            return
+        r = self.api._req("GET", "/api/agent/scenarios")
+        if isinstance(r, dict):
+            self.scen = r
+
+    def scen_mode(self):
+        """Какой набор действует: запуск по расписанию (без вас, утро и умная очередь) - morning, ручной сбор - collect."""
+        return "morning" if getattr(self, "unattended", False) else "collect"
+
+    def scen_off(self, g, skill):
+        """Выключено в конструкторе для текущего режима: игра целиком или конкретный навык."""
+        if getattr(self, "only", None):
+            return False                          # проверка навыка / утренний прогон одного окна из трея - вы выбрали сами
+        cfg = (getattr(self, "scen", None) or {}).get(self.scen_mode()) or {}
+        return g in (cfg.get("games_off") or []) or f"{g}.{skill}" in (cfg.get("skills_off") or [])
+
     def on(self, g, skill):
         """Навык включён: галочка в приложении; по умолчанию - всё, что не требует записи."""
         sk = next((x for x in SKILLS if x["game"] == g and x["id"] == skill), None)
@@ -53,6 +72,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             return (g, skill) == only[:2] and sk["status"] != "record"
         # only[1] == "morning": утренний прогон одного окна - ВСЕ навыки, как в обычном сборе (по галочкам в приложении)
         if sk["status"] == "record":
+            return False
+        if self.scen_off(g, skill):
             return False
         m = self.skill_mode(g, skill)
         return m == "auto" if getattr(self, "unattended", False) else m != "off"      # по расписанию - только «Сам»
@@ -2208,6 +2229,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         self.only = only
         pick_set = {(g_, n_) for g_, n_ in picks} if picks else None
         skipped = []
+        self.load_scenarios()
         lvls = self.game_levels()
         if all(v == "off" for v in lvls.values()):
             self.log("Сборщик наград: нет навыков для запуска (все выключены или не в режиме «Сам» для запуска по расписанию)")

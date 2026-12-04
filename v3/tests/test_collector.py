@@ -871,3 +871,18 @@ def test_packs_memory_lasts_until_day_reset(tmp_path):
     import json
     open(c._packs_path(), "w", encoding="utf-8").write(json.dumps(d))
     assert c.packs_clean("Ник", ("карта", "душа"))
+
+
+def test_scenario_constructor_turns_off_game_and_skill():
+    """Конструктор сценариев: выключенная игра/навык для режима не запускается; для ручного сбора - свой набор."""
+    c = _c([W("x", 0, 0)])
+    c.enabled = {"vampir.mail": "auto", "vampir.market": "auto", "rf.mail": "auto"}
+    c.only = None
+    c.scen = {"morning": {"games_off": ["vampir"], "skills_off": ["rf.mail"]},
+              "collect": {"games_off": [], "skills_off": ["vampir.market"]}}
+    c.unattended = True                                   # по расписанию - набор «morning»
+    assert not c.on("vampir", "mail") and not c.on("rf", "mail")
+    c.unattended = False                                  # ручной сбор - набор «collect»
+    assert c.on("vampir", "mail") and not c.on("vampir", "market") and c.on("rf", "mail")
+    c.only = ("rf", "mail", "Ник")                        # проверка из трея - сценарии не мешают
+    assert c.on("rf", "mail")
