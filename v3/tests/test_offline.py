@@ -69,7 +69,7 @@ def _watch(tmp_path, titles, idle=5, busy=""):
     return w, r, sent, subs
 
 
-def test_user_closes_window_goes_offline_and_asks(tmp_path):
+def test_user_closes_window_goes_offline_without_question(tmp_path):
     titles = {1: ("l2m", "Лушпайка"), 2: ("l2m", "Мұха"), 3: ("vampir", "Vk")}
     w, r, sent, _ = _watch(tmp_path, titles)
     w.busy_end = time.time() - 600
@@ -77,7 +77,7 @@ def test_user_closes_window_goes_offline_and_asks(tmp_path):
     del titles[1]                                           # вы закрыли окно
     w.tick()
     assert r.is_off("l2m", "Лушпайка") and not r.is_off("l2m", "Муха")
-    assert any("Лушпайка" in t for t in sent) and w.pending
+    assert any("Лушпайка" in t for t in sent) and not w.pending      # вопрос в приложении не создаётся
 
 
 def test_window_gone_while_user_away_is_crash_not_offline(tmp_path):

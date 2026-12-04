@@ -229,7 +229,6 @@ class OfflineWatch:
                     off_now.add((g, nick))
                     self.notify(f"💤 {GAME_TITLES[g]} {nick} · офлайн до {self.until_text(u)}\n"
                                 "вы закрыли окно; если это вылет - «Открыть снова» в приложении")
-                    self.ask(g, nick, u)
                 else:
                     self.log(f"офлайн-кач: {GAME_TITLES[g]} {nick} - окно пропало, пока вас не было за ПК (вылет?)",
                              level="warn")
