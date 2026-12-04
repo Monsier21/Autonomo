@@ -886,3 +886,15 @@ def test_scenario_constructor_turns_off_game_and_skill():
     assert c.on("vampir", "mail") and not c.on("vampir", "market") and c.on("rf", "mail")
     c.only = ("rf", "mail", "Ник")                        # проверка из трея - сценарии не мешают
     assert c.on("rf", "mail")
+
+
+def test_scenario_game_order():
+    """Конструктор сценариев: L2M можно поставить первым; недостающие игры - в конце, лишнее игнорируется."""
+    c = _c([W("x", 0, 0)])
+    c.only = None
+    c.unattended = True
+    assert c.scen_order() == ["rf", "vampir", "l2m"]
+    c.scen = {"morning": {"game_order": ["l2m", "xxx"]}}
+    assert c.scen_order() == ["l2m", "rf", "vampir"]
+    c.unattended = False                                  # у ручного сбора свой порядок (не задан - обычный)
+    assert c.scen_order() == ["rf", "vampir", "l2m"]

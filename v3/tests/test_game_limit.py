@@ -44,3 +44,11 @@ def test_stop_flag_still_wins():
     lg.stop_flag.set()
     with pytest.raises(Stopped):
         lg.check_stop()
+
+
+def test_cycle_games_sequence_follows_scenario():
+    from core import cycle as CY
+    r = CY.Runner.__new__(CY.Runner)
+    assert r.games_sequence() == ["rf", "vampir", "l2m"]
+    r.order_games = ["l2m", "bad"]
+    assert r.games_sequence() == ["l2m", "rf", "vampir"]

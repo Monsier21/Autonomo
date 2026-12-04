@@ -485,11 +485,14 @@ class Agent:
                     # алмазы после полного цикла - тем же путём, что кнопка «Обновить алмазы»: числа и итоги в Telegram,
                     # а разбуженные чтением окна возвращаются в энергосбережение (раньше первая версия запускалась «вслепую»)
                     self.runner.skip_games = set()
+                    self.runner.order_games = []
                     if kind == "full" and source.startswith("утренний"):
                         try:                                # конструктор сценариев: игры, выключенные для утра
                             self.collector.load_scenarios()
                             self.runner.skip_games = set(((getattr(self.collector, "scen", {}) or {}).get("morning") or {})
                                                          .get("games_off") or [])
+                            self.runner.order_games = list(((getattr(self.collector, "scen", {}) or {}).get("morning") or {})
+                                                           .get("game_order") or [])
                         except Exception as e:
                             self.log(f"сценарии: не прочитал ({e!r}) - иду по умолчанию", level="warn")
                     ready, total, summary = self.runner.full_cycle(only=None if kind == "full" else kind, source=source,

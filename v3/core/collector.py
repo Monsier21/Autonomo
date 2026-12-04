@@ -55,6 +55,12 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         """Какой набор действует: запуск по расписанию (без вас, утро и умная очередь) - morning, ручной сбор - collect."""
         return "morning" if getattr(self, "unattended", False) else "collect"
 
+    def scen_order(self):
+        """Порядок игр в сборе: из конструктора сценариев для текущего режима, иначе RF, Vampir, Lineage2M."""
+        cfg = (getattr(self, "scen", None) or {}).get(self.scen_mode()) or {}
+        o = [g for g in (cfg.get("game_order") or []) if g in GAMES_ORDER]
+        return o + [g for g in GAMES_ORDER if g not in o]
+
     def scen_off(self, g, skill):
         """Выключено в конструкторе для текущего режима: игра целиком или конкретный навык."""
         if getattr(self, "only", None):
@@ -2243,7 +2249,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         if self.mode == "learn":
             self.notify("🎁 Сборщик наград: режим обучения - вопросы приходят в приложение (ПК → Пульт). "
                         "Выученное (2 ваших «да») дальше делает сам.")
-        for g in GAMES_ORDER:
+        for g in self.scen_order():
             if not any(self.on(g, sk["id"]) for sk in SKILLS if sk["game"] == g and not sk.get("system")):
                 self.log(f"сборщик: {TITLE[g]} - все навыки выключены в приложении, пропускаю")
                 continue

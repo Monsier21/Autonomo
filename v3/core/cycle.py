@@ -580,6 +580,11 @@ class Runner:
         return status, last_fail
 
     # ---------- полный цикл трёх игр ----------
+    def games_sequence(self):
+        """Порядок игр в полном цикле: из конструктора сценариев («Утро»), иначе RF, Vampir, Lineage2M; недостающие - в конце."""
+        order = [g for g in (getattr(self, "order_games", None) or []) if g in GAMES]
+        return order + [g for g in GAMES if g not in order]
+
     def full_cycle(self, only=None, source="вручную", diamonds=True):
         self.log.cleanup()
         t_all = time.time()
@@ -592,7 +597,7 @@ class Runner:
             except Exception as e:
                 self.log(f"алмазы во время цикла выключены ({e!r}) - прочитаю после", level="warn")
         summary, ready, total, fails = [], 0, 0, []
-        for g in GAMES:
+        for g in self.games_sequence():
             if only and only != g:
                 continue
             if g in getattr(self, "skip_games", ()):
