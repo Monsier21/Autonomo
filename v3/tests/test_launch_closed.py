@@ -71,3 +71,10 @@ def test_vampir_does_not_launch_wrong_profile():
     L = _launcher(["brinisbar"], True)                                   # нужный профиль не выбирается
     L._launch_vampir_named(1, lambda: list(L.ws), lambda *a: None, [2], 1, {2: "Hanniba"})
     assert (265, 891) not in L.events                         # чужой аккаунт не запускаем
+
+
+def test_vampir_profile1_click_is_on_left_icon():
+    """Профиль 1 в лаунчере - значок слева; клик по (383,799) выбирал бы только профиль 2."""
+    L = _launcher(["hanniba", "hanniba", "brinisbar", "brinisbar"], True)
+    L._launch_vampir_named(1, lambda: list(L.ws), lambda *a: None, [1], 2, {1: "Brinisbar"})
+    assert L.events[0] == (58, 799) and (383, 799) not in L.events
