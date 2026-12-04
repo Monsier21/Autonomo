@@ -198,3 +198,38 @@ def test_window_parked_right_after_it_sleeps():
     c.day_mark = lambda *a: None
     c.one("l2m", 5, "Thyone")
     assert ev == [("sleep", 5), ("park", "l2m", 5)]
+
+
+def _wl(*texts):
+    """строки как у words(): (текст, [слова с рамками])"""
+    return [(t, [{"t": w, "x": 10 + 60 * i, "y": 10 + 20 * k, "w": 50, "h": 12} for i, w in enumerate(t.split())])
+            for k, t in enumerate(texts)]
+
+
+def test_drop_reason_kick_and_char_select():
+    """05.12: окно «Не удалось переместиться… перезапустите клиент» и выбор персонажа Vampir - вылет клиента."""
+    c = C.Collector.__new__(C.Collector)
+    ln = _wl
+    assert c.drop_reason("vampir", ln("не удалось переместиться в другой мир.", "сеанс будет завершен.", "подтвердить"))
+    assert c.drop_reason("vampir", ln("выбор персонажа", "создать персонажа", "brinisbar"))
+    assert not c.drop_reason("l2m", ln("выбор персонажа", "создать персонажа"))         # только для Vampir
+    assert not c.drop_reason("vampir", ln("сумка", "магазин", "подтвердить"))
+
+
+def test_dropped_client_skips_account_and_is_queued():
+    c = C.Collector.__new__(C.Collector)
+    ev = []
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: ev.append(a[0]), "sleep": lambda s, t: None, "check_stop": lambda s: None})()
+    c.stats, c.only, c.mode, c.enabled, c.dropped = {}, None, "auto", {}, []
+    c.r = type("R", (), {"settle_window": lambda s, g, h: ev.append("settle"), "park": lambda s, g, h: ev.append("park")})()
+    c.on = lambda g, sk: True
+    c.wake = lambda *a: None
+    c.close_menu = lambda *a: ev.append("close_menu")
+    c.back = lambda g, h, n=3, **k: c.check_dropped(g, h, _wl("не удалось переместиться", "перезапустите клиент", "подтвердить"))
+    c.click = lambda x, y, why, *a, **k: ev.append("click:" + why) or True
+    c.day_mark = lambda *a: ev.append("day_mark")
+    c.one("vampir", 9, "Hanniba")
+    assert c.dropped == [("vampir", "Hanniba")]
+    assert any(e.startswith("click:") and "Подтвердить" in e for e in ev)
+    assert "settle" not in ev and "park" not in ev and "day_mark" not in ev       # клиента выбило: ничего не укладываем
+    assert any("вылет клиента" in n for n in c.stats["notes"])

@@ -236,7 +236,7 @@ class Agent:
     AWAY_SEC = 180
 
     AUTO_SRC = ("сторож", "после техработ", "предсказатель", "после закрытия лаунчера", "(вы отошли)", "после паузы",
-                "умная очередь", "утренний автозапуск")        # запуски без вас: после Pause/F12 30 минут не стартуют
+                "умная очередь", "утренний автозапуск", "вылет окна")        # запуски без вас: после Pause/F12 30 минут не стартуют
 
     HOLD_FILE = os.path.join(BASE, "stop_hold.json")
 
@@ -466,6 +466,7 @@ class Agent:
                         ready, total, summary = self.collector.run(picks=job.get("picks") or [], force=bool(job.get("force")))
                     finally:
                         self.collector.unattended = False
+                        self._after_drops()
                 elif kind == "collect":
                     only, self.collect_only = getattr(self, "collect_only", None), None
                     self.collector.unattended = bool(getattr(self, "collect_scheduled", False)) and not only
@@ -475,6 +476,7 @@ class Agent:
                         ready, total, summary = self.collector.run(only=only)
                     finally:
                         self.collector.unattended = False
+                        self._after_drops()
                     if not only and not simulated:        # имитация не отмечает день как собранный
                         self._collect_mark()
                 elif kind == "check":
@@ -616,6 +618,17 @@ class Agent:
     # ---------- Сторож ПК и Секретарь (не трогают игры) ----------
     HEALTH_KEYS = {"gpu_hot": "Температура видеокарты", "gpu_stuck": "Видеокарта", "vram": "Видеопамять",
                    "ram": "Оперативная память", "disk": "Системный диск"}
+
+    def _after_drops(self):
+        """Сборщик нашёл вылетевшие клиенты (окно «не удалось переместиться», выбор персонажа) - проверка поднимет окна.
+        Офлайн-кач, который вы поставили сами, проверка не открывает."""
+        d = list(getattr(self.collector, "dropped", None) or [])
+        if not d:
+            return
+        names = ", ".join(f"{g} {n}" for g, n in d)
+        self.log(f"сборщик: вылетели клиенты ({names}) - после прогона запускаю проверку, она поднимет окна", level="warn")
+        self.notify(f"⚠️ Вылет клиента: {names}\nпосле прогона поднимаю окна")
+        self.submit("check", "вылет окна")
 
     def _push_team(self):
         try:

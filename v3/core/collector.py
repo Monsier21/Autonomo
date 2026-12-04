@@ -13,6 +13,7 @@
 Каждое нажатие пишется в журнал прогона; непонятный экран - снимок и переход к следующему разделу.
 """
 from .collector_common import (ALCH, ALCH_PLUS6_AS_JEWEL, ALCH_RESET_LEFTOVER, ALCH_TARGETS, BLOCK, CANCEL, CLAIM, CONFIRM, DOT_BOX, EXIT_BTN, EXIT_Q, EXTRA_LABELS, GAMES_ORDER, ICON_DY, JEWEL_RX, L2M_BAG, L2M_EXIT, L2M_SHOP_ICON, L2M_SHOP_SUBS, MENU_BTN, MENU_REGION, MENU_WORDS, NOT_GEAR_RX, NickMap, OCR_SCALE, PAID, RB, RF_BOARD, RF_EVENT_CLOSE, RF_EVENT_DOT, RF_EVENT_ICON, SAFE_QUESTIONS, SKILLS, SectionStop, Stopped, TAP_CLOSE, TITLE, TUNING, VB, VISIT, WEAPON_RX, WORLD, _n, _num, ctypes, is_sleep_text, json, merge_rows, nick_key, np, os, re, reddots, time)  # noqa: F401  имена остаются доступными как collector.X
+from .errors import ClientDropped
 from .col_rf import RFMixin, rf_auc_dots, rf_auc_active  # noqa: F401
 from .col_vampir import VampirMixin
 from .col_l2m import L2MMixin
@@ -1100,6 +1101,34 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         n, _ = gd.detect(scr, self.win, h, names) if names else (None, 0)
         return bool(n)
 
+    DROP_KICK = ("не удалось переместиться", "сеанс будет завершен", "перезапустите клиент")
+
+    def drop_reason(self, g, lines):
+        """Почему клиент выбило ('' - не выбило). Окно игры «Не удалось переместиться… перезапустите клиент» (2 из 3
+        фраз) или экран выбора персонажа Vampir (05.12: агент 2 минуты жал кнопку выхода по пустому экрану)."""
+        txt = self.full_text(lines)
+        if sum(1 for k in self.DROP_KICK if k in txt) >= 2:
+            return "игра завершила сеанс («не удалось переместиться, перезапустите клиент»)"
+        if g == "vampir" and "выбор персонажа" in txt and "создать персонажа" in txt:
+            return "клиент выбило на экран выбора персонажа"
+        return ""
+
+    def check_dropped(self, g, h, lines):
+        why = self.drop_reason(g, lines)
+        if not why:
+            return
+        nick = getattr(self, "_nick", "") or "?"
+        conf = self.phrase(lines, CONFIRM, exact=True) if "сеанс" in why else None
+        if conf:
+            self.click(conf[0][1], conf[0][2], f"{TITLE[g]}: сеанс завершён - «Подтвердить»")
+        self.log(f"сборщик: {TITLE[g]} {nick} - вылет клиента: {why}; аккаунт пропускаю, окно подниму после прогона",
+                 level="warn")
+        d = self.__dict__.setdefault("dropped", [])
+        if (g, nick) not in d:
+            d.append((g, nick))
+        self._dropped_now = True
+        raise ClientDropped(why)
+
     def back(self, g, h, n=3, to_menu=False):
         """Закрыть окна раздела. Esc - по одному и с проверкой: в мире (или в меню, если to_menu) - стоп.
         Так «выйти из игры?» больше не открывается; если всё же открылось - «Отмена» и стоп."""
@@ -1107,6 +1136,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             if not to_menu and not getattr(self, "_menu_up", False) and self.quick_world(g, h):
                 return                                      # уже в мире - текст не читаем
             lines = self.words(g, h)
+            self.check_dropped(g, h, lines)                 # 05.12: клиент выбило - дальше навыки бессмысленны
             if self.phrase(lines, EXIT_Q):
                 c = self.phrase(lines, CANCEL, exact=True)
                 if c:
@@ -1832,6 +1862,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
 
     def one(self, g, h, nick):
         self.cur_h = h                                 # для нажатий без явного окна (закрыть, ОК)
+        self._dropped_now = False
         self._bag_full, self._nick = False, nick
         self._packs_dirty = False
         self._bag_free = None                          # свободных клеток по последнему чтению сумки (None - не знаем)
@@ -2012,6 +2043,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             if not getattr(self, "only", None) or self.only[1] == "morning":
                 self.day_mark(g, nick)                      # окно прогнано в эти игровые сутки
             self.log(f"сборщик: {TITLE[g]} {nick} - готово, нажато «получить/забрать»: {got}")
+        except ClientDropped:
+            self.stats.setdefault("notes", []).append(f"{TITLE[g]} {nick}: вылет клиента - окно поднимется само")
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
@@ -2019,20 +2052,23 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             self.log(f"сборщик: {TITLE[g]} {nick} - ошибка {e!r}", level="error", shot=shot)
             self.stats.setdefault("notes", []).append(f"{TITLE[g]} {nick}: ошибка, снимок в журнале")
         finally:
-            self.close_menu(g, h)
-            self.back(g, h, 4)
-            only_ = getattr(self, "only", None)
-            if not (only_ and only_[1] != "morning"):    # проверка одного навыка из трея: окно оставляем как есть (30.11)
-                try:
-                    if g == "l2m":
-                        self.r.l2m_sleep_if_awake(h)     # L2M: сразу режим экономии энергии (проверка темноты внутри)
-                    else:
-                        self.r.settle_window(g, h)       # RF/Vampir: обычным путём агента - расписание/поддержка + сон
-                    self.r.park(g, h)                    # 05.12: окно отработало и спит - сразу сворачиваем (раньше все висели развёрнутыми до конца прогона и лагали)
-                except Exception as e:
-                    if isinstance(e, Stopped):
-                        raise
-                    self.log(f"сборщик: окно {h} не уложено ({e!r})", level="warn")
+            if getattr(self, "_dropped_now", False):
+                self._dropped_now = False         # клиента выбило: закрывать/укладывать нечего
+            else:
+                self.close_menu(g, h)
+                self.back(g, h, 4)
+                only_ = getattr(self, "only", None)
+                if not (only_ and only_[1] != "morning"):    # проверка одного навыка из трея: окно оставляем как есть (30.11)
+                    try:
+                        if g == "l2m":
+                            self.r.l2m_sleep_if_awake(h)     # L2M: сразу режим экономии энергии (проверка темноты внутри)
+                        else:
+                            self.r.settle_window(g, h)       # RF/Vampir: обычным путём агента - расписание/поддержка + сон
+                        self.r.park(g, h)                    # 05.12: окно отработало и спит - сразу сворачиваем (раньше все висели развёрнутыми до конца прогона и лагали)
+                    except Exception as e:
+                        if isinstance(e, Stopped):
+                            raise
+                        self.log(f"сборщик: окно {h} не уложено ({e!r})", level="warn")
 
     # ---------- Офлайн-кач: отправить окна в офлайн самому (кнопки - по вашим скриншотам) ----------
     # RF: меню ≡ -> «Вне сети» -> окно «Выйти из игры?» (время «Время режима вне игры 12:56:24») -> «Режим вне игры»
@@ -2233,6 +2269,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         t0 = time.time()
         self.log.tm = {}
         self.stats = {}
+        self.dropped = []                            # вылетевшие за прогон окна: [(игра, ник)] - поднимет проверка
         self.only = only
         pick_set = {(g_, n_) for g_, n_ in picks} if picks else None
         skipped = []
