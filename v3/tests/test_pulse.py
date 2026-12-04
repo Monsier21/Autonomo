@@ -94,3 +94,16 @@ def test_tester_rehearsals_run(tmp_path, monkeypatch):
     t.check_rehearsals("тест")
     st = json.load(open(t.state_path, encoding="utf-8"))
     assert st["reh_total"] >= 5 and st["reh_bad"] == 0, msgs
+
+
+def test_check_launches_only_profiles_without_window():
+    """05.12: у Vampir открыт Brinisbar, нет Hanniba - из лаунчера запускаем только профиль 2 (раньше жали «Запустить» первому)."""
+    r = Runner.__new__(Runner)
+    titles = {7: "VAMPIR - Brinisbar"}
+    r.win = type("W", (), {"title": staticmethod(lambda h: titles[h])})()
+    r.slot_name = lambda g, sl: {1: "Brinisbar", 2: "Hanniba"}.get(sl)
+    assert r.closed_profile_slots("vampir", [1, 2], [7], 1)[0] == [2]
+    r.slot_name = lambda g, sl: {1: "Brinisbar", 2: None}.get(sl)                    # ник второго профиля неизвестен
+    assert r.closed_profile_slots("vampir", [1, 2], [7], 1)[0] == []                 # - по-старому, по числу окон
+    r.slot_name = lambda g, sl: {1: "Brinisbar", 2: "Hanniba"}.get(sl)
+    assert r.closed_profile_slots("vampir", [1, 2], [7], 2)[0] == []                 # число не сошлось - по-старому

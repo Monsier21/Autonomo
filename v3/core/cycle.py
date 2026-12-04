@@ -286,6 +286,16 @@ class Runner:
                      for n in [self.slot_name(g, 1), self.slot_name(g, 2)] if n and not self.is_off(g, n))
         return ok
 
+    def closed_profile_slots(self, g, want, ws, missing):
+        """Какие из профилей want (слоты) без окна: по нику профиля и заголовкам открытых окон ws. -> ([слоты], {слот: ник});
+        пусто, если ники не определились или число не сошлось с missing (тогда запуск идёт по-старому, по числу окон)."""
+        open_keys = {nick_key(self.acc_name(g, h)) for h in ws}
+        names = {sl: self.slot_name(g, sl) for sl in want}
+        miss = [sl for sl in want if names[sl] and nick_key(names[sl]) not in open_keys]
+        if all(names.values()) and len(miss) == missing:
+            return miss, names
+        return [], names
+
     def launch_closed(self, g, slots_by_nick, why):
         """RF / Vampir: дозапуск ЗАКРЫТЫХ аккаунтов из лаунчера по команде (приложение, трей); открытые окна не трогаем.
         slots_by_nick: {ник: профиль 1|2}. Новое окно сразу доводится до фарма (как в полном цикле). Возвращает ники,
@@ -1688,8 +1698,17 @@ class Runner:
             if missing > 0:
                 self.log(f"проверка: {gd.title} - окон {len(ws)} из 2, запускаю недостающие")
                 before = set(ws)
+                lg_want, lg_need = want, None
+                if g in ("rf", "vampir"):
+                    # 05.12: раньше лаунчер жал «Запустить игру» первому профилю, даже если его окно уже открыто (дубль, 45 с
+                    # впустую, дальше переключение профиля не срабатывало): запускаем только профили без окна
+                    miss_slots, names = self.closed_profile_slots(g, want, ws, missing)
+                    if miss_slots:
+                        lg_want, lg_need = miss_slots, len(ws) + len(miss_slots)
+                        self.log(f"проверка: {gd.title} - нет окон у {', '.join(names[sl] for sl in miss_slots)}, "
+                                 "запускаю только их")
                 try:
-                    self.launch_game(g, want)
+                    self.launch_game(g, lg_want, need=lg_need)
                 except Exception as e:
                     if isinstance(e, Stopped):
                         raise
