@@ -173,3 +173,28 @@ def test_buy_button_greyed_means_everything_bought():
     assert not c._buy_disabled("l2m", 1)
     c.words = lambda *a, **k: [("купить все", [dict(t="купить", x=1, y=1, w=9, h=9), dict(t="все", x=9, y=1, w=9, h=9)])]
     assert not c._buy_disabled("l2m", 1)             # «Купить все» на странице за окном - не кнопка окна
+
+
+def test_window_parked_right_after_it_sleeps():
+    """05.12: сборщик сворачивает окно сразу после укладки в сон, а не держит все развёрнутыми до конца прогона."""
+    c = C.Collector.__new__(C.Collector)
+    ev = []
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None, "check_stop": lambda s: None})()
+    c.stats, c.only, c.mode, c.enabled = {}, None, "auto", {}
+    c.r = type("R", (), {"l2m_sleep_if_awake": lambda s, h: ev.append(("sleep", h)),
+                         "park": lambda s, g, h: ev.append(("park", g, h))})()
+    c.on = lambda g, sk: False
+    c.wake = lambda *a: None
+    c.back = lambda *a, **k: None
+    c._alch_stuck = lambda h: False
+    c.close_menu = lambda *a: None
+    c._open_packs = lambda *a: 0
+    c.open_menu = lambda g, h: [("x", [])]
+    c.menu_open = lambda g, h: [("x", [])]
+    c.dotted = lambda g, h, lines: []
+    c.zero_in_dotted = lambda *a: None
+    c._bag_state_put = lambda *a, **k: None
+    c._diamonds_after = lambda *a: None
+    c.day_mark = lambda *a: None
+    c.one("l2m", 5, "Thyone")
+    assert ev == [("sleep", 5), ("park", "l2m", 5)]

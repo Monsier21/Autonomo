@@ -2028,6 +2028,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                         self.r.l2m_sleep_if_awake(h)     # L2M: сразу режим экономии энергии (проверка темноты внутри)
                     else:
                         self.r.settle_window(g, h)       # RF/Vampir: обычным путём агента - расписание/поддержка + сон
+                    self.r.park(g, h)                    # 05.12: окно отработало и спит - сразу сворачиваем (раньше все висели развёрнутыми до конца прогона и лагали)
                 except Exception as e:
                     if isinstance(e, Stopped):
                         raise
