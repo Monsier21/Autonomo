@@ -16,7 +16,7 @@ def mk(open_ws, names):
     r.acc_name = lambda g, h: names[h]
     r.calls = []
 
-    def launch_game(g, want=(1, 2), need=None):
+    def launch_game(g, want=(1, 2), need=None, names=None):
         r.calls.append((g, tuple(want), need))
         r._ws.append(77)                                    # лаунчер открыл новое окно
         return True
@@ -37,3 +37,37 @@ def test_reports_account_whose_window_did_not_appear():
     r = mk([11], {11: "Hanniba", 77: "Hanniba"})            # новое окно опознано как ДРУГОЙ аккаунт - не наше
     assert r.launch_closed("rf", {"Brinisbar": 1, "Vampirx": 2}, "тест") == ["Brinisbar", "Vampirx"]
 
+
+
+def _launcher(seq, clients_after):
+    """Launchers с подставным лаунчером: seq - что читается как текущий профиль по очереди кадров."""
+    from core.launchers import Launchers
+    L = Launchers.__new__(Launchers)
+    L.events, L.reads, L.ws = [], list(seq), [11]
+    L.log = type("Lg", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None})()
+    L.win = type("W", (), {"activate": lambda s, h: None})()
+    L.dismiss_dialog = lambda *a, **k: None
+    L.vram_ok = lambda *a: True
+    L.cur_acc_vampir = lambda: (L.reads.pop(0) if len(L.reads) > 1 else L.reads[0])
+    def lclick(lh, x, y):
+        L.events.append((x, y))
+        if (x, y) == (265, 891) and clients_after:
+            L.ws.append(99)
+    L.lclick = lclick
+    return L
+
+
+def test_vampir_launches_only_the_named_profile():
+    """05.12: профиль выбираем по нику: '' -> brinisbar -> hanniba, «Запустить» один раз и только для Hanniba."""
+    L = _launcher(["", "brinisbar", "brinisbar", "hanniba", "hanniba"], True)
+    saved = []
+    ok = L._launch_vampir_named(1, lambda: list(L.ws), lambda g, k, w: saved.append(k), [2], 2, {2: "Hanniba"})
+    assert ok and L.events.count((265, 891)) == 1
+    assert L.events.index((265, 891)) > L.events.index((383, 799))      # сначала переключение, потом запуск
+    assert saved == ["hanniba"]
+
+
+def test_vampir_does_not_launch_wrong_profile():
+    L = _launcher(["brinisbar"], True)                                   # нужный профиль не выбирается
+    L._launch_vampir_named(1, lambda: list(L.ws), lambda *a: None, [2], 1, {2: "Hanniba"})
+    assert (265, 891) not in L.events                         # чужой аккаунт не запускаем

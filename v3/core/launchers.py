@@ -309,7 +309,7 @@ class Launchers:
         return False
 
     # ---------- Netmarble: Vampir ----------
-    def launch_vampir(self, clients, save_map, want=(1, 2), need=None):
+    def launch_vampir(self, clients, save_map, want=(1, 2), need=None, names=None):
         need = need or len(want)
         if len(clients()) >= need:
             self.log("запуск: нужные клиенты Vampir уже открыты")
@@ -330,6 +330,8 @@ class Launchers:
         t3 = time.time()
         while time.time() - t3 < 30 and not self.cur_acc_vampir():
             self.log.sleep(0.7)
+        if names:
+            return self._launch_vampir_named(lh, clients, save_map, want, need, names)
         done = set()
         for idx in (1, 2):
             cur = self.cur_acc_vampir()
@@ -360,6 +362,62 @@ class Launchers:
                 break
             if idx == 1 and not self.switch_account(lh, cur, (383, 799), self.cur_acc_vampir):
                 break
+        t2 = time.time()
+        while time.time() - t2 < 60 and len(clients()) < need:
+            self.dismiss_dialog("финал")
+            self.log.sleep(1)
+        self.log(f"запуск: итого клиентов {len(clients())}")
+        return len(clients()) >= need
+
+    def _launch_vampir_named(self, lh, clients, save_map, want, need, names):
+        """05.12: запуск Vampir по НИКУ профиля. Раньше профиль определялся порядком (первый/второй), и когда якорь ника в
+        лаунчере не опознавался, агент переключался «вслепую» и запускал не тот аккаунт (Brinisbar вместо Hanniba).
+        Здесь «Запустить игру» жмём, только когда в лаунчере опознан именно нужный ник; не вышло - не запускаем."""
+        from .cycle import nick_key
+        for slot in sorted(want):
+            nick = names.get(slot) or ""
+            tkey = nick_key(nick)
+            ok = False
+            for att in range(1, 4):
+                cur = self.cur_acc_vampir()
+                if cur and nick_key(cur) == tkey:
+                    ok = True
+                    break
+                self.log(f"запуск: в лаунчере '{cur or 'не опознан'}', нужен '{nick}' - переключаю профиль (попытка {att})")
+                self.dismiss_dialog("перед переключением")
+                self.win.activate(lh)
+                self.lclick(lh, 383, 799)
+                t5 = time.time()
+                while time.time() - t5 < 7:
+                    self.log.sleep(0.3)
+                    now = self.cur_acc_vampir()
+                    if now and now != cur:
+                        break
+                self.log.sleep(0.8)
+                self.dismiss_dialog("после переключения")
+            if not ok:
+                self.log(f"запуск: в лаунчере не удалось выбрать профиль '{nick}' - не запускаю (чтобы не открыть чужой аккаунт)",
+                         level="warn")
+                continue
+            if not self.vram_ok(f"Vampir {nick}"):
+                break
+            before = len(clients())
+            prev = set(clients())
+            self.dismiss_dialog("перед запуском " + nick)
+            self.win.activate(lh)
+            self.lclick(lh, 265, 891)
+            self.log(f"запуск: нажал 'Запустить игру' для '{nick}'")
+            self.log.sleep(2.5)
+            self.dismiss_dialog("после запуска " + nick)
+            t1 = time.time()
+            while time.time() - t1 < 45 and len(clients()) <= before:
+                self.dismiss_dialog("ожидание окна " + nick)
+                self.log.sleep(1)
+            for w in clients():
+                if w not in prev:
+                    save_map("vampir", cur, w)
+                    break
+            self.log(f"запуск: клиентов открыто {len(clients())}")
         t2 = time.time()
         while time.time() - t2 < 60 and len(clients()) < need:
             self.dismiss_dialog("финал")

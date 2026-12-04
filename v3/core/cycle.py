@@ -249,13 +249,13 @@ class Runner:
             else:
                 self.log(f"лаунчер {key} закрыт, окна игр на месте")
 
-    def launch_game(self, g, want=(1, 2), need=None):
+    def launch_game(self, g, want=(1, 2), need=None, names=None):
         self.launched = True
         cl = lambda: self.clients(g)
         if g == "rf":
             return self.launch.launch_rf(cl, self.save_map, want, need)
         if g == "vampir":
-            return self.launch.launch_vampir(cl, self.save_map, want, need)
+            return self.launch.launch_vampir(cl, self.save_map, want, need, names)
         rows = getattr(self.launch, "rows_mode", False)
         if rows:
             # окна без ника в заголовке (игра ещё не вошла в мир - например, упёрлась в выбор персонажа под нагрузкой)
@@ -304,7 +304,8 @@ class Runner:
         want = sorted(set(slots_by_nick.values()))
         self.log(f"{self.games[g].title} ({why}): запускаю закрытые аккаунты {', '.join(slots_by_nick)} из лаунчера")
         try:
-            self.launch_game(g, want, need=len(self.clients(g)) + len(want))
+            self.launch_game(g, want, need=len(self.clients(g)) + len(want),
+                             names={sl: n for n, sl in slots_by_nick.items()})
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
@@ -1698,17 +1699,18 @@ class Runner:
             if missing > 0:
                 self.log(f"проверка: {gd.title} - окон {len(ws)} из 2, запускаю недостающие")
                 before = set(ws)
-                lg_want, lg_need = want, None
+                lg_want, lg_need, lg_names = want, None, None
                 if g in ("rf", "vampir"):
                     # 05.12: раньше лаунчер жал «Запустить игру» первому профилю, даже если его окно уже открыто (дубль, 45 с
                     # впустую, дальше переключение профиля не срабатывало): запускаем только профили без окна
                     miss_slots, names = self.closed_profile_slots(g, want, ws, missing)
                     if miss_slots:
                         lg_want, lg_need = miss_slots, len(ws) + len(miss_slots)
+                        lg_names = {sl: names[sl] for sl in miss_slots}
                         self.log(f"проверка: {gd.title} - нет окон у {', '.join(names[sl] for sl in miss_slots)}, "
                                  "запускаю только их")
                 try:
-                    self.launch_game(g, lg_want, need=lg_need)
+                    self.launch_game(g, lg_want, need=lg_need, names=lg_names)
                 except Exception as e:
                     if isinstance(e, Stopped):
                         raise
