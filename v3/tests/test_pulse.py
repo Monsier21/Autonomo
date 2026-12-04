@@ -1,6 +1,8 @@
 """Против халтуры: сомнительные алмазы, растущие проверки Тестировщика, репетиции в Тестировщике."""
 import json
 
+import pytest
+
 from core.cycle import Runner
 
 
@@ -11,29 +13,73 @@ def test_diamond_suspicious():
     assert f(60, "100") == "" and f(5, "12") == "" and f(500, "400") == ""
 
 
-def _runner(last, sent):
+def _runner(last, sent, app=None, asked=None, sale=None):
+    """app - сколько записано в приложении (None - приложение не отвечает)."""
     r = Runner.__new__(Runner)
     r._last_rw = lambda idx, v=None: last if v is None else None
     r._v1_settings = lambda: {"DiamondsDryRun": "0"}
-    r._diamond_http = lambda m, p, b: (sent.append((p, b)) or (200, "ok"))
+
+    def http(method, path, body):
+        if method == "GET":
+            return (0, "нет связи") if app is None else (200, json.dumps({"amount": app, "last_sale": sale}))
+        sent.append((path, body))
+        return 200, "ok"
+
+    r._diamond_http = http
     r._diamond_shot = lambda img, tag: None
     r.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None})()
+    r.ctx = type("C", (), {"notify": lambda s, text, photo=None: (asked if asked is not None else []).append(text)})()
     return r
 
 
-def test_suspicious_reread_mismatch_not_sent():
+def test_suspicious_drop_reread_mismatch_not_sent():
     sent = []
-    out = _runner("300", sent)._diamond_send(1, "L2m", "X", 0, reread=lambda: 300)
+    out = _runner("300", sent)._diamond_send(1, "L2m", "X", 40, reread=lambda: 300)
     assert "не отправлено" in out and sent[0][0] == "/api/diamonds/fail"
 
 
-def test_suspicious_confirmed_sent_with_flag():
+def test_suspicious_drop_confirmed_in_next_run():
     sent = []
     rn = _runner("300", sent)
-    out = rn._diamond_send(1, "L2m", "X", 0, reread=lambda: 0)
+    out = rn._diamond_send(1, "L2m", "X", 40, reread=lambda: 40)
     assert "не отправлено до подтверждения" in out and not sent          # первое такое чтение держим (LESSONS R4)
-    out = rn._diamond_send(1, "L2m", "X", 0, reread=lambda: 0)            # то же число в следующем прогоне - отправляем с флагом
-    assert out.startswith("алмазы L2m / X: отправлено: 0 ⚠️ проверьте") and sent[0][0] == "/api/diamonds"
+    out = rn._diamond_send(1, "L2m", "X", 40, reread=lambda: 40)
+    assert out.startswith("алмазы L2m / X: отправлено: 40 ⚠️ проверьте") and sent[0][0] == "/api/diamonds"
+
+
+@pytest.mark.parametrize("sale", ["2026-12-04T10:00:00Z", None], ids=["после продажи", "ручная правка или уже принят"])
+def test_zero_accepted_at_once_when_app_has_zero(sale):
+    sent, asked, rereads = [], [], []
+    rn = _runner("500", sent, app=0, asked=asked, sale=sale)
+    out = rn._diamond_send(1, "L2m", "X", 0, reread=lambda: rereads.append(1) or 0)
+    assert out.startswith("алмазы L2m / X: отправлено: 0") and "проверьте" not in out
+    assert sent == [("/api/diamonds", {"game": "L2m", "nickname": "X", "amount": 0})]
+    assert not rereads and not asked
+
+
+def test_zero_unexplained_not_sent_and_asked_once():
+    """Продажи нет или она частичная / отменена: в приложении больше 0."""
+    sent, asked, rereads = [], [], []
+    rn = _runner("0", sent, app=500, asked=asked)
+    for _ in range(2):
+        out = rn._diamond_send(1, "L2m", "X", 0, reread=lambda: rereads.append(1) or 0)
+        assert "подозрительный 0" in out and "не отправлен" in out
+    assert len(rereads) == 2 * Runner.ZERO_REREADS
+    assert {p for p, _ in sent} == {"/api/diamonds/fail"}
+    assert len(asked) == 1 and "500" in asked[0]
+
+
+def test_zero_misread_not_sent_not_asked():
+    sent, asked = [], []
+    out = _runner("500", sent, app=500, asked=asked)._diamond_send(1, "L2m", "X", 0, reread=lambda: 500)
+    assert "не отправлен" in out and not asked and sent[0][0] == "/api/diamonds/fail"
+
+
+def test_zero_not_sent_when_app_silent():
+    sent, asked = [], []
+    out = _runner("0", sent, app=None, asked=asked)._diamond_send(1, "L2m", "X", 0, reread=lambda: 0)
+    assert "приложение не ответило" in out and not asked
+    assert {p for p, _ in sent} == {"/api/diamonds/fail"}
 
 
 def test_tester_rehearsals_run(tmp_path, monkeypatch):

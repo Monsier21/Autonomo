@@ -3,6 +3,7 @@ import configparser
 import json
 import re
 import os
+from urllib.parse import urlencode
 
 import numpy as np
 import subprocess
@@ -1161,10 +1162,66 @@ class Runner:
             return f"упало с {lv} до {amount}"
         return ""
 
+    ZERO_REREADS = 5
+
+    def _app_amount(self, game, nick):
+        """(сколько сейчас записано в приложении, дата последней продажи). Не узнали - (None, None)."""
+        query = urlencode({"game": game, "nickname": nick})
+        code, text = self._diamond_http("GET", "/api/agent/diamonds/current?" + query, {})
+        if code != 200:
+            return None, None
+        try:
+            data = json.loads(text)
+            return float(data["amount"]), data.get("last_sale")
+        except (ValueError, KeyError, TypeError):
+            return None, None
+
+    def _diamond_zero_unexplained(self, idx, game, nick, current, reread, shot):
+        """Прочитан 0, а продажи или правки в приложении нет: перечитываем, не отправляем, спрашиваем в Telegram."""
+        tag = f"алмазы {game} / {nick}: "
+        reads = []
+        for _ in range(self.ZERO_REREADS if reread else 0):
+            self.log.sleep(1.0)
+            try:
+                reads.append(reread())
+            except (OSError, ValueError, TypeError, AttributeError):
+                reads.append(None)
+        other = [v for v in reads if v not in (None, 0)]
+        confirmed = not other and reads.count(0) >= 2
+        if current is None:
+            why = "приложение не ответило"
+        else:
+            why = f"в приложении {current:g}"
+        if other:
+            why += f"; при перечитывании {other[-1]}"
+        elif not confirmed:
+            why += "; перечитать не удалось"
+        img = shot() if shot else None
+        sh = self._diamond_shot(img, game.lower()[:3]) if img is not None else None
+        self.log(f"{tag}подозрительный 0 ({why}) чтения {reads} - НЕ отправляю", level="warn", shot=sh)
+        self._diamond_http("PUT", "/api/diamonds/fail",
+                           {"game": game, "nickname": nick, "reason": f"подозрительный 0: {why}"})
+        if confirmed and current is not None:
+            asked = self.__dict__.setdefault("_zero_asked", {})
+            day = time.strftime("%Y-%m-%d")
+            if asked.get(idx) != day:
+                asked[idx] = day
+                self.ctx.notify(f"❓ {game} / {nick}: в игре читается 0 алмазов, а в приложении {current:g}. "
+                                "Продажи или правки на 0 нет. Если 0 верный - оформите продажу или поставьте 0 "
+                                "в приложении, и агент его примет.", sh)
+        return tag + f"⚠️ подозрительный 0 ({why}) - не отправлен"
+
     def _diamond_send(self, idx, game, nick, amount, reread=None, shot=None):
         tag = f"алмазы {game} / {nick}: "
         last = self._last_rw(idx)
         sus = self.diamond_suspicious(amount, last)
+        if amount == 0:
+            # ноль судим не по своему прошлому чтению, а по приложению: там 0 после продажи или вашей правки
+            current, last_sale = self._app_amount(game, nick)
+            if current != 0:
+                return self._diamond_zero_unexplained(idx, game, nick, current, reread, shot)
+            sus = ""
+            self.log(f"{tag}0 объясним: в приложении уже 0" + (f" (последняя продажа {last_sale[:10]})" if last_sale else ""))
         if sus and reread:
             # сомнительное число - перечитать ещё раз через секунду; не совпало - не отправляем вовсе
             self.log.sleep(1.0)
