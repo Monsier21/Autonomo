@@ -513,6 +513,12 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         self.log("сборщик: Esc не нажимаю (в ваших записях его нет) - закрываю кнопками")
 
     # ---------- окна-вопросы и «коснитесь, чтобы закрыть» ----------
+    @staticmethod
+    def _is_button(text):
+        """Строка - подпись кнопки (все слова из «Отмена/Подтвердить…»), а не слово внутри фразы: «Нет смертей» - не кнопка «Нет»."""
+        ws = [w.strip(".,!?:;«»()") for w in str(text).lower().split()]
+        return bool(ws) and all(w in CANCEL or w in CONFIRM for w in ws)
+
     def handle_popup(self, g, h, lines, paid_ok=False, einhasad_ok=True):
         """True - что-то нажали. Вопрос: безопасный - «Подтвердить», иначе «Отмена». Платные - только в сценариях."""
         txt = self.full_text(lines)
@@ -520,8 +526,15 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         if tap:
             self.click(tap[0][1], tap[0][2], "закрываю окно наград («коснитесь, чтобы закрыть»)")
             return True
-        cancel = self.phrase(lines, CANCEL, exact=True)
-        conf = self.phrase(lines, CONFIRM, exact=True)
+        if g == "rf" and "итоги расписания" in txt:
+            # 05.12: окно итогов расписания развед. (как у лаунчера - кнопка «Проверка», она же закрывает). Раньше «Нет» из
+            # надписи «Нет смертей» принималось за кнопку и жалось 7 раз впустую
+            chk = self.phrase(lines, ("проверка",), exact=True)
+            if chk:
+                self.click(chk[0][1], chk[0][2], "RF: окно итогов расписания - «Проверка»")
+                return True
+        cancel = [c for c in self.phrase(lines, CANCEL, exact=True) if self._is_button(c[0])]
+        conf = [c for c in self.phrase(lines, CONFIRM, exact=True) if self._is_button(c[0])]
         if not (cancel and conf):
             return False
         if "эйнхасад" in txt and einhasad_ok:      # 29.11 22:43 (ваше правило): почту и бонусы забираем ВСЕ - «ОК» всегда

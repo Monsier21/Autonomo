@@ -202,6 +202,7 @@ def test_window_parked_right_after_it_sleeps():
 
 def _wl(*texts):
     """строки как у words(): (текст, [слова с рамками])"""
+    texts = [t.lower() for t in texts]                 # words() отдаёт нижний регистр
     return [(t, [{"t": w, "x": 10 + 60 * i, "y": 10 + 20 * k, "w": 50, "h": 12} for i, w in enumerate(t.split())])
             for k, t in enumerate(texts)]
 
@@ -233,3 +234,23 @@ def test_dropped_client_skips_account_and_is_queued():
     assert any(e.startswith("click:") and "Подтвердить" in e for e in ev)
     assert "settle" not in ev and "park" not in ev and "day_mark" not in ev       # клиента выбило: ничего не укладываем
     assert any("вылет клиента" in n for n in c.stats["notes"])
+
+
+def test_rf_schedule_results_window_closed_by_check_button():
+    """05.12: «Нет смертей» принималось за кнопку «Нет» (7 нажатий впустую). Окно итогов закрываем кнопкой «Проверка»."""
+    c = C.Collector.__new__(C.Collector)
+    clicks = []
+    c.click = lambda x, y, why, *a, **k: clicks.append(why) or True
+    c.stats = {}
+    lines = _wl("Итоги расписания развед.", "Инфо о смерти", "Нет смертей", "Проверка")
+    assert c.handle_popup("rf", 1, lines) is True
+    assert clicks == ["RF: окно итогов расписания - «Проверка»"]
+
+
+def test_word_inside_phrase_is_not_a_button():
+    c = C.Collector.__new__(C.Collector)
+    clicks = []
+    c.click = lambda x, y, why, *a, **k: clicks.append(why) or True
+    c.stats = {}
+    assert c.handle_popup("l2m", 1, _wl("Нет смертей", "Проверка")) is False and not clicks   # «Нет» - часть фразы
+    assert c.handle_popup("l2m", 1, _wl("Продолжить?", "Отмена", "ОК")) is True and clicks     # настоящие кнопки
