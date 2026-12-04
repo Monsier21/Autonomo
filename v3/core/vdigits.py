@@ -50,11 +50,11 @@ def load():
     return _T
 
 
-def read(rgb, max_dist=3.2):
+def read(rgb, max_dist=3.2, max_len=7):
     """Число из вырезки с одним значением (цифры, пробелы-тысячи). '' если знак не узнан / вырезка не та."""
     t = load()
     gs = [g for g in glyphs(mask(rgb)) if g.shape[0] >= 9 and g.shape[1] >= 3]
-    if not t or not 2 <= len(gs) <= 7:
+    if not t or not 1 <= len(gs) <= max_len:
         return ""
     out = ""
     for g in gs:
@@ -65,7 +65,7 @@ def read(rgb, max_dist=3.2):
                 dist = float(np.linalg.norm(f - v))
                 if dist < bd:
                     best, bd = d, dist
-        if best is None or bd > max_dist:
-            return ""
+        if best is None or bd > (max_dist if len(gs) > 1 else min(max_dist, 1.5)):
+            return ""                    # одиночный знак (например «0») - только почти точное совпадение: шум не должен читаться как цифра
         out += best
     return out

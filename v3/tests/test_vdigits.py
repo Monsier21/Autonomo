@@ -27,3 +27,22 @@ def test_other_row_not_in_training():
 
 def test_blank_region_is_empty_not_guess():
     assert V.read(_crop(_frame("150123"), (1100, 380, 200, 50))) == ""
+
+
+def _img(name):
+    return np.asarray(Image.open(os.path.join(BASE, "tests", "data", name)).convert("RGB"))
+
+
+def test_digits_6_and_9_are_read():
+    """05.12: в шаблонах не было 6 и 9 - число с ними не читалось (Hanniba на 79 вот-вот перейдёт на 90+)."""
+    assert V.read(_img("vampir_gold_62710379.png"), max_len=8) == "62710379"
+
+
+def test_single_zero_is_read():
+    """05.12: «Обычный алмаз 0» (Brinisbar) не читался: требовалось минимум 2 знака."""
+    assert V.read(_img("vampir_zero.png")) == "0"
+
+
+def test_single_noise_glyph_is_not_a_digit():
+    blank = np.zeros((50, 200, 3), dtype=np.uint8)
+    assert V.read(blank) == ""

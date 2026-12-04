@@ -24,5 +24,10 @@ for st, r, truth in SRC:
         print("пропуск", st, r, len(gs), truth); continue
     for g, d in zip(gs, truth):
         T.setdefault(d, []).append(V.feat(g)[0].round(3).tolist())
+# 05.12: цифры 6 и 9 - из строки золота «62 710 379» (кадр 20261203-070836, вырезка в tests/data)
+g_ = np.asarray(Image.open(os.path.join(os.path.dirname(base), "tests", "data", "vampir_gold_62710379.png")).convert("RGB"))
+gs_ = [g for g in V.glyphs(V.mask(g_)) if g.shape[0] >= 9 and g.shape[1] >= 3]
+for g, d in zip(gs_, "62710379"):
+    T.setdefault(d, []).append(V.feat(g)[0].round(3).tolist())
 json.dump(T, open(V.PATH, "w"))
 print({k: len(v) for k, v in sorted(T.items())})
