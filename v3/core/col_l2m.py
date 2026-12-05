@@ -450,27 +450,35 @@ class L2MMixin:
                 self.log.shot(self.ctx.grab(), "alch_result")
             except Exception:
                 pass
-            lines = self.words(g, h, region=(0.15, 0.12, 0.85, 0.80), fast=True)
             skip = re.compile(r"результат|подтвердить|коснитесь|алхими|прогноз|слот|получен|ингредиент|предмет|отмена|"
                               r"сбросить|начать|шанс|^\d+$")
             found = []
-            for t, _ws in lines:
-                t = re.sub(r"\s+", " ", (t or "").strip())
-                t = re.sub(r"^[^\w+]+|[^\w)]+$", "", t)           # «• +8 Кожаные Перчатки Молнии •» - без точек по краям
-                if len(t) < 4 or skip.search(t.lower()):
-                    continue
-                m = re.match(r"^\+(\d+)\s+(.+)$", t)
-                plus, name = (int(m.group(1)), m.group(2)) if m else (0, t)
-                gd = guide.lookup(name)
-                if not (m or gd):
-                    continue                                     # без «+N» и не из справочника - не предмет
-                rk = gd[1] if gd else None
-                if not rk:
-                    try:
-                        rk = self._itemcat().rank(norm_name(name))
-                    except Exception:
-                        rk = None
-                found.append((plus, name.strip(), rk))
+            for att in range(4):
+                # 05.12 Thyone: «Подтвердить» уже есть, а выигранный ромб ещё вспыхивает и название не нарисовано -
+                # читаем до 4 раз с паузой, пока название не появится
+                if att:
+                    self.log.sleep(1.3)
+                lines = self.words(g, h, region=(0.15, 0.12, 0.85, 0.80), fast=True)
+                found = []
+                for t, _ws in lines:
+                    t = re.sub(r"\s+", " ", (t or "").strip())
+                    t = re.sub(r"^[^\w+]+|[^\w)]+$", "", t)           # «• +8 Кожаные Перчатки Молнии •» - без точек по краям
+                    if len(t) < 4 or skip.search(t.lower()):
+                        continue
+                    m = re.match(r"^\+(\d+)\s+(.+)$", t)
+                    plus, name = (int(m.group(1)), m.group(2)) if m else (0, t)
+                    gd = guide.lookup(name)
+                    if not (m or gd):
+                        continue                                     # без «+N» и не из справочника - не предмет
+                    rk = gd[1] if gd else None
+                    if not rk:
+                        try:
+                            rk = self._itemcat().rank(norm_name(name))
+                        except Exception:
+                            rk = None
+                    found.append((plus, name.strip(), rk))
+                if found:
+                    break
             if found:
                 won = ", ".join(f"{n} +{p}" + self.RANK_EMOJI.get(r or "", "") for p, n, r in found[:3])
         except Exception as e:
