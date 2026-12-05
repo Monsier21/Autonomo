@@ -846,7 +846,7 @@ def test_alchemy_name_peek_is_not_reported_as_no_reaction():
     import types
     c = _c([W("x", 0, 0)])
     seen = {}
-    pace = types.SimpleNamespace(click=lambda h, rect, do, retries=0, why="", quick=False: seen.setdefault("quick", quick) or False,
+    pace = types.SimpleNamespace(click=lambda h, rect, do, retries=0, why="", quick=False, pos=None: seen.setdefault("quick", quick) or False,
                                  last_miss={"diff": 1, "thr": 9, "base": 0, "wait": 1})
     c.ctx = types.SimpleNamespace(pace=pace, inp=types.SimpleNamespace(click=lambda *a, **k: None))
     c.rect = lambda h: (0, 0, 100, 100)

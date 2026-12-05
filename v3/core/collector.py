@@ -2385,6 +2385,12 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         picks = [(игра, ник), ...] - прогон выбранных окон из приложения, по порядку «Очереди»; окно, уже прогнанное в эти
         игровые сутки, пропускается, если не force («Всё равно» в приложении)."""
         t0 = time.time()
+        try:
+            from .sampler import RunSampler
+            self.sampler = RunSampler()
+            self.sampler.start()
+        except Exception:
+            self.sampler = None
         self.log.tm = {}
         self.stats = {}
         self.dropped = []                            # вылетевшие за прогон окна: [(игра, ник)] - поднимет проверка
@@ -2458,6 +2464,10 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             parts = [f"{k} {v[0]:.0f} с ({v[1]})" for k, v in sorted(tm.items(), key=lambda kv: -kv[1][0])]
             other = max(0.0, (time.time() - t0) - sum(v[0] for v in tm.values()))
             self.log(f"сборщик: тайминг прогона {secs} с: " + "; ".join(parts) + f"; снимки/расчёты/прочее {other:.0f} с")
+            rep = self.sampler.stop() if getattr(self, 'sampler', None) else None
+            if rep:
+                self.log("сборщик: профиль прогона, строки (где стоял поток): " + rep[0])
+                self.log("сборщик: профиль прогона, функции (доля времени внутри): " + rep[1])
         except Exception:
             pass
         try:                                                 # сравнение с прошлыми прогонами: стало хуже после правки?
