@@ -60,7 +60,13 @@ class RunSampler:
             if fr is None:
                 continue
             self.n += 1
-            self.self_c[f"{self._short(fr)}:{fr.f_lineno}"] += 1
+            leaf = f"{self._short(fr)}:{fr.f_lineno}"
+            if fr.f_code.co_name == "sleep" and fr.f_back is not None:      # кто именно спит: строка вызова sleep
+                up = fr.f_back
+                leaf += " <- " + f"{self._short(up)}:{up.f_lineno}"
+                if up.f_back is not None:
+                    leaf += " <- " + f"{self._short(up.f_back)}:{up.f_back.f_lineno}"
+            self.self_c[leaf] += 1
             seen = set()
             while fr is not None:
                 k = self._short(fr)
@@ -78,7 +84,7 @@ class RunSampler:
         if quiet or not self.n:
             return None
         n = self.n
-        top_self = "; ".join(f"{k} {c * self.interval:.0f} с ({100 * c // n}%)" for k, c in self.self_c.most_common(14))
+        top_self = "; ".join(f"{k} {c * self.interval:.0f} с ({100 * c // n}%)" for k, c in self.self_c.most_common(22))
         skip = ("threading.py", "agent.py:", "collector.py:run", "collector.py:collect")
         top_incl = "; ".join(f"{k} {100 * c // n}%" for k, c in self.incl_c.most_common(40)
                              if not any(s in k for s in skip))[:1800]

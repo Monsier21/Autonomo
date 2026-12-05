@@ -883,7 +883,7 @@ class Runner:
         last = 0, ""
         for att in range(3):
             try:
-                r = requests.request(method, st.get("DiamondsUrl", "http://localhost:4000").rstrip("/") + path,
+                r = requests.request(method, st.get("DiamondsUrl", "http://localhost:4000").replace("//localhost", "//127.0.0.1").rstrip("/") + path,
                                      data=json.dumps(body, ensure_ascii=False).encode("utf-8"), timeout=25,
                                      headers={"X-Diamonds-Token": tok, "Content-Type": "application/json"})
                 return r.status_code, r.text[:200]
