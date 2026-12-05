@@ -237,8 +237,10 @@ class VampirMixin:
             if self.tab(g, h, "продать"):
                 c = self.phrase(self.words(g, h), ("забрать всю выручку",))
                 if c:
-                    if self.click(c[0][1], c[0][2], f"Vampir {nick} рынок: «Забрать всю выручку»", g, h, "рынок", "забрать всю выручку", "claim"):
-                        self.handle_popup(g, h, self.words(g, h))
+                    # 05.12: «не отреагировала» бывает ложным (окно подтверждения приходит позже кадра проверки) - окно ищем всегда
+                    self.click(c[0][1], c[0][2], f"Vampir {nick} рынок: «Забрать всю выручку»", g, h, "рынок", "забрать всю выручку", "claim")
+                    self.log.sleep(0.8)
+                    self.handle_popup(g, h, self.words(g, h))
             self.back(g, h, 2)
         if self.on(g, "clan") and only in (None, "клан") and self.go(g, h, "клан", lines=lines if only else None):
             c = self.phrase(self.words(g, h), ("пожертвовать",), exact=True)
