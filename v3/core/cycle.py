@@ -529,6 +529,22 @@ class Runner:
         finally:
             st["busy"] = False
 
+    def l2m_schedule_lost(self, h, asleep):
+        """Расписание L2M кончилось: на экране экономии (asleep) «Идет автоохота» без «Автоматическое расписание в
+        процессе»; в бодрствующем мире - та же надпись «Идет автоохота». Не прочитали - считаем, что всё в порядке."""
+        try:
+            if not (getattr(self.ctx, "ocr", None) and self.ctx.ocr.available):
+                return False
+            x, y, w, hh = self.win.rect(h)
+            txt = vision.norm_text(" ".join(l["text"] for l in self.ctx.ocr.read(self.ctx.grab().pil(x, y, w, hh))))
+            if asleep:
+                return self.l2m_idle_eco(txt)
+            return "идет автоохот" in txt and "расписание в процессе" not in txt
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
+            return False
+
     def l2m_sleep_if_awake(self, h):
         """L2M дошёл до охоты по расписанию, но окно не спит (рисует мир, грузит видеокарту) - сразу включаем
         экономию энергии, до перехода к следующему окну. Уже спящее (почти чёрное) окно не трогаем."""
@@ -536,7 +552,16 @@ class Runner:
         try:
             x, y, w, hh = self.win.rect(h)
             a = self.ctx.grab().crop(x, y, w, hh)
-            if a is not None and L2.asleep(a):
+            asleep = a is not None and L2.asleep(a)
+            if not getattr(self, "_resched", False) and self.l2m_schedule_lost(h, asleep):
+                # 05.12: расписание кончилось (на экране «Идет автоохота.») - перед сном запускаем его заново
+                self.log(f"Lineage2M окно {h}: расписание кончилось (на экране «Идет автоохота») - запускаю заново")
+                self._resched = True
+                try:
+                    return bool(self.run_client("l2m", h, 1)[0])
+                finally:
+                    self._resched = False
+            if asleep:
                 return True
             return self.l2m_to_sleep(h)
         except Exception as e:
