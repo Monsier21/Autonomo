@@ -253,7 +253,9 @@ class RFMixin:
                  f"обычный аукцион={'да' if usual else 'нет'}")
         for sec, has in (("мировой рынок", worlds), ("обычный аукцион", usual)):
             self.log.check_stop()
-            if not has:
+            # 05.12: точка «обычного аукциона» в шапке тусклая и не находилась (обычный=нет при точке в меню) - раздел
+            # пропускали. Заходим в него всегда: нет точки на вкладке «Оплата» - _rf_auction_pay_tab вернётся сразу
+            if not has and sec != "обычный аукцион":
                 continue
             if sec == "обычный аукцион" and not self._rf_auc_open_usual(h, nick):
                 self.log(f"сборщик: RF {nick} - раздел «{sec}» в аукционе не открылся", level="warn")
@@ -334,9 +336,11 @@ class RFMixin:
             if not hits:
                 break
             c = hits[0]
-            if not self.click(c[1], c[2], f"RF {nick} аукцион ({sec}): «Оплатить»", g, h, "аукцион", "оплатить", "claim"):
-                break
+            ok = self.click(c[1], c[2], f"RF {nick} аукцион ({sec}): «Оплатить»", g, h, "аукцион", "оплатить", "claim")
             n += 1
+            if not ok:                                   # 05.12: «не отреагировала» - ложное (хроника); нажато было, перечитываем экран
+                self.log.sleep(1.0)
+                continue
             self.log.sleep(1.5)
         return n
     def _rf_header(self, h, scale=3, fast=True):

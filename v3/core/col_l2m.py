@@ -347,6 +347,10 @@ class L2MMixin:
         # 29.11: алхимия может открыться с уже положенными предметами и готовым прогнозом (прошлый заход).
         # Ваше правило: в 3-м (верхнем) круге нужная +8 на золотом - «Начать», иначе - «Автоматический прогноз».
         left = self._alch_leftover(h, nick)
+        if left == "unknown":
+            self._alch_keep = True
+            self.back(g, h, 3)
+            return 0
         if left == "prog" and ALCH_RESET_LEFTOVER:
             # прошлый набор не на цели - не продолжаем, сбрасываем и собираем свой. Набор на золотой цели ("start")
             # УДАЧНЫЙ - его не трогаем, жмём «Начать» (29.11 22:28: сброс удачного набора - ошибка)
@@ -530,18 +534,27 @@ class L2MMixin:
         if not self.phrase(self.words(g, h, region=(0.0, 0.85, 0.6, 1.0)), ("повторить прогноз",)):
             return None
         gf = self._alch_gold(h)
-        name = ""
+        name, hit = "", None
         if gf >= 0.2:
-            self.click(*self._at(h, ALCH["top"]), "алхимия: смотрю, что выпало в 3-м круге")   # только подсказка
-            self.log.sleep(0.25)
-            name = self.full_text(self.words(g, h, region=(0.30, 0.05, 0.70, 0.45), fast=True)).lower()
-            self.click(*self._at(h, ALCH["tap"]), "алхимия: убираю подсказку")
-            self.log.sleep(0.5)
-        hit = next((n for _, n in ALCH_TARGETS if n in name or " ".join(n.split()[:3]) in name), None)
+            # 05.12: под нагрузкой щелчок-подсказка не отрабатывал, название не читалось -> «не на цели» -> сброс УДАЧНОГО
+            # набора (в кругах оставалось только «Начать»). Читаем до 3 раз; не прочиталось совсем - набор НЕ трогаем
+            for att in range(3):
+                self.click(*self._at(h, ALCH["top"]), "алхимия: смотрю, что выпало в 3-м круге")   # только подсказка
+                self.log.sleep(0.25 + 0.4 * att)
+                name = self.full_text(self.words(g, h, region=(0.30, 0.05, 0.70, 0.45), fast=True)).lower()
+                self.click(*self._at(h, ALCH["tap"]), "алхимия: убираю подсказку")
+                self.log.sleep(0.5)
+                hit = next((n for _, n in ALCH_TARGETS if n in name or " ".join(n.split()[:3]) in name), None)
+                if hit or len(re.sub(r"[^а-яa-z]", "", name)) >= 6:
+                    break
         if hit:
             self.log(f"сборщик: L2M {nick} - алхимия: прошлый прогноз уже на цели «{hit}» (золото {gf:.2f}) - «Начать»")
             return "start"
-        self.log(f"сборщик: L2M {nick} - алхимия: прошлый прогноз не на цели (золото {gf:.2f}) - «Автоматический прогноз»")
+        if gf >= 0.2 and len(re.sub(r"[^а-яa-z]", "", name)) < 6:
+            self.log(f"сборщик: L2M {nick} - алхимия: золотой набор в кругах, но название 3-го круга не прочиталось "
+                     f"(золото {gf:.2f}, текст «{name[:40]}») - набор не трогаю, вернусь в следующий заход", level="warn")
+            return "unknown"
+        self.log(f"сборщик: L2M {nick} - алхимия: прошлый прогноз не на цели (золото {gf:.2f}, «{name[:40]}») - «Автоматический прогноз»")
         return "prog"
     def _alch_cell_name(self, h, cx, cy):
         """Одиночный щелчок по клетке - только подсказка с названием (ваш ответ 29.11). Берём ОДНУ строку-название

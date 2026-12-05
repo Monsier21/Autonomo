@@ -165,6 +165,12 @@ def test_leftover_not_gold_or_wrong_item_reprognosis():
     assert c._alch_leftover(1, "X") == "prog"
 
 
+def test_leftover_gold_name_unreadable_keeps_set():
+    c, clicks = _left("Повторить прогноз", 0.3, "")
+    assert c._alch_leftover(1, "X") == "unknown"
+    assert len([k for k in clicks if k == (960, 225)]) == 3          # 3 попытки прочитать, сброса нет
+
+
 def test_stuck_on_result_confirms_only_lone_button():
     c, clicks = _left("x", 0, "x")
     W = lambda t, x, y: (t, [{"t": q, "x": x + i * 80, "y": y, "w": 70, "h": 20} for i, q in enumerate(t.split())])

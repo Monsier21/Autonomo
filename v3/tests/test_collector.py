@@ -582,6 +582,8 @@ def test_rf_auction_pay_stops_when_nothing_to_pay():
     c.log.check_stop = lambda: None
     c._rf_auc_dots = lambda h, a, b: [(0.22, 0.04)] if b < 0.1 else [(0.8, 0.1)]
     c.rect = lambda h: (0, 0, 2560, 1440)
+    c._rf_auc_open_usual = lambda h, n: True            # 05.12: обычный аукцион проверяем всегда, даже без точки в шапке
+    c.nap = lambda *a, **k: None
     assert c._rf_auction_pay(None, "Ник") == 0 and not c.clicks
 
 
