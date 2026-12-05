@@ -25,6 +25,8 @@ class Log:
         self.ctx = {}            # game / client для событий
         self.cat = "паузы"       # на что сейчас ждём (для замера времени прогона)
         self.tm = {}             # категория -> [секунд ожидания, сколько раз]
+        self.last_thread = None  # поток, писавший в журнал последним (его и разглядывает сторож тишины)
+        self._silence_started = False
 
     # --- остановка
     deadline = None          # unix-время: игра в полном цикле должна закончить до него (core/cycle.py), иначе GameTimeout
@@ -72,8 +74,58 @@ class Log:
             with open(os.path.join(self.logdir, now.strftime("%Y-%m-%d") + ".jsonl"), "a", encoding="utf-8") as f:
                 f.write(json.dumps(ev, ensure_ascii=False) + "\n")
             self.last_msg, self.last_tick = msg, time.time()
+            self.last_thread = threading.get_ident()
+        self.start_silence_watch()
         if self.api and self.run_id:
             self.api.event(self.run_id, {**ev, "ts": now.astimezone().isoformat(timespec="seconds")}, shot)
+
+    # --- сторож тишины: прогон идёт, а в журнале долго пусто - пишем, где именно застряли (05.12: «огромные задержки»
+    # без единой строки в журнале, причину приходилось гадать)
+    SILENCE_STEPS = (30, 60, 120, 240, 480, 900)
+    SILENCE_POLL = 5
+
+    def start_silence_watch(self):
+        if self._silence_started:
+            return
+        self._silence_started = True
+        threading.Thread(target=self._silence_loop, daemon=True, name="silence-watch").start()
+
+    def _where(self, tid):
+        import sys
+        import traceback
+        fr = sys._current_frames().get(tid)
+        if fr is None:
+            return "?"
+        st = traceback.extract_stack(fr)
+        keep = [f for f in st if os.sep + "core" + os.sep in f.filename or f.filename.endswith("agent.py")] or st[-2:]
+        return " <- ".join(f"{os.path.basename(f.filename)}:{f.lineno} {f.name}" for f in reversed(keep[-3:])) or "?"
+
+    def _silence_loop(self):
+        told, tick = 0, None
+        while True:
+            time.sleep(self.SILENCE_POLL)
+            try:
+                if not self.run_id or not self.last_thread:
+                    told, tick = 0, None
+                    continue
+                if tick != self.last_tick:
+                    told, tick = 0, self.last_tick
+                gap = time.time() - self.last_tick
+                if told < len(self.SILENCE_STEPS) and gap >= self.SILENCE_STEPS[told]:
+                    told += 1
+                    where = self._where(self.last_thread)
+                    now = dt.datetime.now()
+                    ev = {"ts": now.astimezone().isoformat(timespec="seconds"), "level": "warn",
+                          "msg": f"тишина {int(gap)} с, идёт «{self.cat}»: {where}", **self.ctx}
+                    with self.lock:
+                        with open(os.path.join(self.base, "v3_log.txt"), "a", encoding="utf-8") as f:
+                            f.write(now.strftime("%Y-%m-%d %H:%M:%S") + "  " + ev["msg"] + "\n")
+                        with open(os.path.join(self.logdir, now.strftime("%Y-%m-%d") + ".jsonl"), "a", encoding="utf-8") as f:
+                            f.write(json.dumps({**ev, "ts": now.isoformat(timespec="seconds")}, ensure_ascii=False) + "\n")
+                    if self.api and self.run_id:
+                        self.api.event(self.run_id, ev, None)
+            except Exception:
+                pass
 
     def shot(self, scr, tag, quality=70, crop=None):
         """Сохраняет снимок (весь экран или crop=(x,y,w,h)) в JPEG и возвращает путь."""
