@@ -2483,8 +2483,10 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         alch = self.stats.get("alch", {})
         alch_lines = []
         for nk, d in alch.items():
-            res = "; ".join(f"{i + 1}) {w or 'результат не прочитан'}" for i, w in enumerate(d["won"]))
-            alch_lines.append(f"⚗ {nk}: круток алхимии: {d['tries']}, получили: {res}")
+            sl = d.get("slots") or []
+            res = "; ".join(f"{i + 1}) {w or 'название не прочитано'}" for i, w in enumerate(d["won"]))
+            slots = ", ".join(str(x or "?") for x in sl)
+            alch_lines.append(f"⚗ {nk}: круток {d['tries']}" + (f", слоты {slots}" if sl else "") + f" - {res}")
         notes = self.stats.get("notes", [])
         ansc = self.stats.get("answers", {})
         if ansc:

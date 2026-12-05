@@ -404,9 +404,35 @@ class L2MMixin:
     def _alch_tally(self, nick):
         """Итог по аккаунту для отчёта: stats["alch"][nick] = {"tries": N, "won": [что выиграли в каждой крутке или None]}."""
         won = (getattr(self, "_alch_won", {}) or {}).get(nick, [])
-        d = self.stats.setdefault("alch", {}).setdefault(nick, {"tries": 0, "won": []})
+        slots = (getattr(self, "_alch_slots", {}) or {}).get(nick, [])
+        d = self.stats.setdefault("alch", {}).setdefault(nick, {"tries": 0, "won": [], "slots": []})
         d["tries"] += 1
         d["won"].append(won[-1] if won else None)
+        d.setdefault("slots", []).append(slots[-1] if slots else None)
+    @staticmethod
+    def alch_slot_from(rgb):
+        """Экран результата алхимии: номер (1-5) слота, который выпал (его ромб обведён голубым). rgb - картинка окна игры
+        (H x W x 3). Пять ромбов стоят с шагом 0,16 ширины, средний (3-й) - по центру. None - рамка не найдена."""
+        import numpy as np
+        a = np.asarray(rgb).astype(int)
+        h, w = a.shape[:2]
+        sub = a[int(h * 0.38):int(h * 0.66)]
+        r, g, b = sub[..., 0], sub[..., 1], sub[..., 2]
+        m = (r < 150) & (g > 190) & (b > 210) & (b - r > 80)
+        if m.sum() < 80:
+            return None
+        cx = np.nonzero(m)[1].mean() / w
+        slot = int(round((cx - 0.479) / 0.16)) + 3
+        return slot if 1 <= slot <= 5 else None
+
+    def _alch_slot(self, h):
+        try:
+            x, y, w, hh = self.rect(h)
+            return self.alch_slot_from(self.ctx.grab().crop(int(x), int(y), int(w), int(hh)))
+        except Exception as e:
+            self.log(f"сборщик: слот результата алхимии не определён: {e}", level="warn")
+            return None
+
     RANK_EMOJI = {"blue": "🟦", "red": "🟥", "purple": "🟪", "green": "🟩", "white": "⬜"}
     def _alch_read_won(self, h, nick):
         """Экран результата (перед «Подтвердить»): что выиграли. Кадр сохраняем всегда (shots/alch_result_*), чтобы
@@ -426,6 +452,7 @@ class L2MMixin:
             found = []
             for t, _ws in lines:
                 t = re.sub(r"\s+", " ", (t or "").strip())
+                t = re.sub(r"^[^\w+]+|[^\w)]+$", "", t)           # «• +8 Кожаные Перчатки Молнии •» - без точек по краям
                 if len(t) < 4 or skip.search(t.lower()):
                     continue
                 m = re.match(r"^\+(\d+)\s+(.+)$", t)
@@ -444,8 +471,10 @@ class L2MMixin:
                 won = ", ".join(f"{n} +{p}" + self.RANK_EMOJI.get(r or "", "") for p, n, r in found[:3])
         except Exception as e:
             self.log(f"сборщик: L2M {nick} - результат алхимии не разобран: {e}", level="warn")
-        self.log(f"сборщик: L2M {nick} - результат алхимии: {won or 'не прочитан'}")
+        slot = self._alch_slot(h)
+        self.log(f"сборщик: L2M {nick} - результат алхимии: {won or 'не прочитан'}, слот {slot or '?'}")
         self.__dict__.setdefault("_alch_won", {}).setdefault(nick, []).append(won)
+        self.__dict__.setdefault("_alch_slots", {}).setdefault(nick, []).append(slot)
     def _alch_result(self, h, nick):
         """Экран результата алхимии: тапаем, пока не появится «Подтвердить», и жмём её. True - готово."""
         g = "l2m"

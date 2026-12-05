@@ -317,3 +317,17 @@ def test_morning_read_left_vampir_and_rf():
     assert n == 2 and saved == {("vampir", "Brinisbar"): 432, ("rf", "Hanniba"): 330}
     assert any("«Отмена»" in e for e in ev if e.startswith("click:"))
     assert not any("Выйти" in e or "Режим вне игры»" in e for e in ev if e.startswith("click:"))
+
+
+def test_alch_result_slot_detected_from_frames():
+    """05.12: в отчёт - слот, который выпал в алхимии (ромб обведён голубым): кадры результата 04.12."""
+    import os
+
+    import numpy as np
+    from PIL import Image
+    d = os.path.join(os.path.dirname(__file__), "data")
+    for name, want in (("alch_result_slot1.jpg", 1), ("alch_result_slot3.jpg", 3)):
+        a = np.array(Image.open(os.path.join(d, name)).convert("RGB"))
+        x, y, w, h = [int(v * 1.28) for v in (250, 110, 1543, 875)]       # окно эмулятора в кадре
+        assert C.Collector.alch_slot_from(a[y:y + h, x:x + w]) == want
+    assert C.Collector.alch_slot_from(np.zeros((100, 100, 3), np.uint8)) is None
