@@ -47,3 +47,14 @@ def test_normal_start_still_clicks_start_and_menu():
     assert c.clicks[-1] == (2356, 639)
     _step(c, "rf_sched")
     assert c.clicks[-1] == (2263, 1310)
+
+
+def test_red_warning_with_time_left_is_not_nolimit():
+    """05.12: «Время доб. | Нельзя установить расписание» при «Осталось 10:00:00» - расписание запускается."""
+    import re
+    ov = ST["rf_sched"]["text_override"]
+    nolimit = next(o["re"] for o in ov if o["state"] == "rf_sched_nolimit")
+    assert not re.search(nolimit, "время доб. нельзя установить расписание | осталось | 10:00:00 | начать развед.")
+    assert not re.search(nolimit, "осталось 10:00:00 | время доб. нельзя установить расписание")
+    assert re.search(nolimit, "время доб. нельзя установить расписание | осталось | 00:00:00")
+    assert re.search(nolimit, "недостаточно времени | осталось 10:00:00")
