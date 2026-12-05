@@ -2117,7 +2117,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                                     if isinstance(e_, Stopped):
                                         raise
                                     self.log(f"сборщик: L2M {nick} - расписание не запущено: {e_!r}", level="warn")
-                            self.r.l2m_sleep_if_awake(h)     # L2M: сразу режим экономии энергии (проверка темноты внутри)
+                            self.r.l2m_sleep_if_awake(h, resched=lambda: self.l2m_restart_schedule(h, nick))     # L2M: сразу режим экономии энергии (проверка темноты внутри)
                         else:
                             self.r.settle_window(g, h)       # RF/Vampir: обычным путём агента - расписание/поддержка + сон
                         self.r.park(g, h)                    # 05.12: окно отработало и спит - сразу сворачиваем (раньше все висели развёрнутыми до конца прогона и лагали)

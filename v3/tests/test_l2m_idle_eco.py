@@ -115,3 +115,20 @@ def test_restart_schedule_does_not_click_if_schedule_screen_not_open():
 def test_restart_schedule_fails_without_confirmation_text():
     c = _coll(text_after="идет автоохота")
     assert c.l2m_restart_schedule(1, "06aHa") is False
+
+
+def test_resched_callback_used_instead_of_engine_after_sleep():
+    """16:52: расписание кончилось увидели после сна - будим и запускаем из сборщика, движок (run_client) не трогаем."""
+    import core.l2m_diamonds as L2
+    r = _runner("Режим экономии энергии Идет автоохота.", None)
+    ev = []
+    r.run_client = lambda g, h, c: ev.append("engine") or (True, None)
+    r.l2m_to_sleep = lambda h: ev.append("sleep") or True
+    r.wake = lambda g, h, force=False: ev.append("wake") or True
+    old = L2.asleep
+    L2.asleep = lambda a: False
+    try:
+        assert r.l2m_sleep_if_awake(7, resched=lambda: ev.append("resched") or True) is True
+    finally:
+        L2.asleep = old
+    assert "engine" not in ev and ev.index("wake") < ev.index("resched") < len(ev) - 1 and ev[-1] == "sleep"

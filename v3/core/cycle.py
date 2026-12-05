@@ -557,7 +557,7 @@ class Runner:
                 raise
             return False
 
-    def l2m_sleep_if_awake(self, h):
+    def l2m_sleep_if_awake(self, h, resched=None):
         """L2M дошёл до охоты по расписанию, но окно не спит (рисует мир, грузит видеокарту) - сразу включаем
         экономию энергии, до перехода к следующему окну. Уже спящее (почти чёрное) окно не трогаем."""
         from . import l2m_diamonds as L2
@@ -581,6 +581,14 @@ class Runner:
                          + (" прямо из бодрствующего окна" if known else ""))
                 self._resched = True
                 try:
+                    if resched is not None:
+                        # 05.12 16:52: движок запуска (run_client) зацикливался на ≡ - запускаем из сборщика через меню
+                        if asleep or not known:
+                            self.wake("l2m", h, force=True)      # окно на экране экономии - будим
+                            self.__dict__.setdefault("_l2m_lost", {}).pop(h, None)
+                        okr = bool(resched())
+                        self.l2m_to_sleep(h)
+                        return okr
                     return bool(self.run_client("l2m", h, 1)[0])
                 finally:
                     self._resched = False

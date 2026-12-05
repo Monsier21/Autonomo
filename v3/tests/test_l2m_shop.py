@@ -47,7 +47,7 @@ def test_cards_after_bonuses_and_season():
     order = []
     c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None, "check_stop": lambda s: None})()
     c.stats, c.only, c.mode, c.enabled = {}, None, "auto", {}
-    c.r = type("R", (), {"l2m_sleep_if_awake": lambda s, h: None})()
+    c.r = type("R", (), {"l2m_sleep_if_awake": lambda s, h, resched=None: None})()
     c.on = lambda g, sk: sk in ("shop", "cards", "souls", "bonuses", "season")
     c.wake = lambda *a: None
     c.back = lambda *a, **k: None
@@ -181,7 +181,7 @@ def test_window_parked_right_after_it_sleeps():
     ev = []
     c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None, "check_stop": lambda s: None})()
     c.stats, c.only, c.mode, c.enabled = {}, None, "auto", {}
-    c.r = type("R", (), {"l2m_sleep_if_awake": lambda s, h: ev.append(("sleep", h)),
+    c.r = type("R", (), {"l2m_sleep_if_awake": lambda s, h, resched=None: ev.append(("sleep", h)),
                          "park": lambda s, g, h: ev.append(("park", g, h))})()
     c.on = lambda g, sk: False
     c.wake = lambda *a: None
