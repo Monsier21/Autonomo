@@ -41,6 +41,19 @@ def local_diff(a, b, n=6):
                      for j in range(0, d.shape[1] - ws + 1, ws)))
 
 
+def cell_diffs(a, b, n=6):
+    """Среднее изменение по каждому участку сетки n x n (массив n x n); None - кадры несравнимы."""
+    if a is None or b is None or a.shape != b.shape:
+        return None
+    d = np.abs(a - b)
+    hs, ws = max(1, d.shape[0] // n), max(1, d.shape[1] // n)
+    out = np.zeros((n, n))
+    for i in range(n):
+        for j in range(n):
+            out[i, j] = d[i * hs:(i + 1) * hs if i < n - 1 else d.shape[0], j * ws:(j + 1) * ws if j < n - 1 else d.shape[1]].mean()
+    return out
+
+
 class Pace:
     def __init__(self, grab, log=None, sleep=time.sleep):
         self.grab, self.log, self.sleep = grab, log, sleep
@@ -48,6 +61,7 @@ class Pace:
         self.told = {}
         self._noise = {}                  # окно -> (когда, фоновое мерцание)
         self.settled = {}                 # окно -> когда экран последний раз успокоился (после нажатия)
+        self._cells = {}                  # окно -> фон по участкам сетки 6 x 6 (для проверки реакции у места нажатия)
 
     # ---------- отклик окна ----------
     def note(self, h, secs):
@@ -82,6 +96,8 @@ class Pace:
             self.sleep(gap)
             frames.append(self.frame(rect))
         ds = sorted(local_diff(a, b) for a, b in zip(frames, frames[1:]))
+        cds = [c for c in (cell_diffs(a, b) for a, b in zip(frames, frames[1:])) if c is not None]
+        self._cells_now = np.quantile(np.stack(cds), 0.25, axis=0) if cds else None      # фон по участкам
         return frames[-1], ds[len(ds) // 4]
 
     def fresh(self, h, sec=None):
@@ -109,7 +125,20 @@ class Pace:
             prev, last = cur, d
         return False
 
-    def after_click(self, h, rect, before, base, quick=False):
+    @staticmethod
+    def near_cells(rect, pos, cells, n=6):
+        """Участки сетки вокруг места нажатия (3 x 3) и их фон -> (срез строк, срез столбцов, фон) или None."""
+        if pos is None or cells is None:
+            return None
+        x, y, w, hh = rect
+        if w <= 0 or hh <= 0:
+            return None
+        ci = min(n - 1, max(0, int((pos[1] - y) / hh * n)))
+        cj = min(n - 1, max(0, int((pos[0] - x) / w * n)))
+        rs, cs = slice(max(0, ci - 1), min(n, ci + 2)), slice(max(0, cj - 1), min(n, cj + 2))
+        return rs, cs, cells[rs, cs]
+
+    def after_click(self, h, rect, before, base, quick=False, near=None):
         """После нажатия: дождаться изменения картинки и её успокоения. Возвращает секунды отклика или None.
         quick - вызывающий сам ждёт нужный экран (переход в меню/раздел): здесь только короткая проверка."""
         t0 = time.time()
@@ -117,7 +146,16 @@ class Pace:
         timeout = 1.0 if quick else self.timeout(h)
         while time.time() - t0 < timeout:
             self.sleep(0.12)
-            if local_diff(before, self.frame(rect)) > thr:
+            cur = self.frame(rect)
+            hit = local_diff(before, cur) > thr
+            if not hit and near is not None:
+                # реакция у места нажатия: кнопка/маленькое окно меняют кусочек кадра, а мир игры шумит так, что общий порог
+                # выше этого изменения (05.12: 20+ ложных «не отреагировала» за сбор). Сравниваем с фоном ТЕХ ЖЕ участков.
+                cd = cell_diffs(before, cur)
+                if cd is not None:
+                    rs, cs, ref = near
+                    hit = bool((cd[rs, cs] > np.maximum(7.0, 2.5 * ref + 4.0)).any())
+            if hit:
                 secs = time.time() - t0
                 self.note(h, secs)
                 if not quick:
@@ -131,7 +169,7 @@ class Pace:
                           "base": round(base, 1), "wait": round(time.time() - t0, 1)}
         return None
 
-    def click(self, h, rect, do_click, still_there=None, retries=2, why="", quick=False):
+    def click(self, h, rect, do_click, still_there=None, retries=2, why="", quick=False, pos=None):
         """Нажать и убедиться: картинка изменилась. Не изменилась и цель всё ещё на месте (still_there) -
         нажать ещё раз (до retries). True - реакция была; False - не было (решает вызывающий)."""
         # мерцание кадра почти не меняется: считаем раз в 20 с на окно, иначе - только свежий кадр «до»
@@ -141,9 +179,11 @@ class Pace:
         else:
             before, base = self.noise(rect)
             self._noise[h] = (time.time(), base)
+            self._cells[h] = getattr(self, "_cells_now", None)
+        near = self.near_cells(rect, pos, self._cells.get(h))
         for i in range(retries + 1):
             do_click()
-            if self.after_click(h, rect, before, base, quick) is not None:
+            if self.after_click(h, rect, before, base, quick, near) is not None:
                 return True
             if i == retries or (still_there is not None and not still_there()):
                 break

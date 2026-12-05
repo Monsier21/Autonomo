@@ -101,3 +101,34 @@ def test_one_repaint_spike_does_not_inflate_noise_and_real_click_effect_is_seen(
     p2, st2 = mk(frames)
     ok = p2.click(1, (0, 0, 200, 120), lambda: st2.__setitem__("clicks", st2["clicks"] + 1))
     assert ok and st2["clicks"] == 1                  # реакцию увидели с первого нажатия, без повтора
+
+
+def _noisy_world(st, patch):
+    """Верх экрана шумит как анимированный мир, низ статичен; после нажатия у места клика меняется кусочек кадра."""
+    rng = np.random.default_rng(st["n"])
+    a = np.full((120, 200, 3), 60, np.uint8)
+    a[:60] = rng.integers(0, 255, (60, 200, 3), dtype=np.uint8)
+    if patch and st["clicks"]:
+        a[100:120, 128:160] = 100
+    return a
+
+
+def test_small_change_near_click_is_reaction_despite_world_noise():
+    """05.12: кнопка меняет маленький участок, а общий порог поднят шумом мира - раньше «игра не отреагировала»."""
+    p, st = mk(lambda st: _noisy_world(st, True))
+    ok = p.click(1, (0, 0, 200, 120), lambda: st.__setitem__("clicks", 1), retries=0, pos=(150, 105))
+    assert ok
+
+
+def test_no_change_near_click_is_still_miss():
+    p, st = mk(lambda st: _noisy_world(st, False))
+    p.timeout = lambda h: 0.0
+    ok = p.click(1, (0, 0, 200, 120), lambda: st.__setitem__("clicks", 1), retries=0, pos=(150, 105))
+    assert not ok
+
+
+def test_without_pos_old_behavior_keeps():
+    p, st = mk(lambda st: _noisy_world(st, True))
+    p.timeout = lambda h: 0.0
+    ok = p.click(1, (0, 0, 200, 120), lambda: st.__setitem__("clicks", 1), retries=0)
+    assert not ok                                         # без места нажатия - как раньше (общий порог)

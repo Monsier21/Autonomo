@@ -473,7 +473,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         # 01.12 хроническое ложное «не отреагировала» (5 из 8 прогонов) и лишние 1.7 с на каждую клетку
         with self.log.phase("проверка нажатия (ждём реакцию)"):
             ok = pace.click(h, self.rect(h), lambda: self.ctx.inp.click(int(x), int(y), hover=True, after=0.08, quick_hover=True),
-                            retries=0, why=why, quick=quick)
+                            retries=0, why=why, quick=quick, pos=(x, y))
         self._last_react = ok
         if ok and btn_case:
             self._btn_case_save(btn_case)
