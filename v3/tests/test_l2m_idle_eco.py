@@ -35,7 +35,7 @@ def test_schedule_lost_awake_world_and_eco():
 
 def test_sleep_if_awake_restarts_schedule_once():
     import types
-    r = _runner("Идёт автоохота.", None)
+    r = _runner("Режим экономии энергии. Идёт автоохота.", None)
     calls = []
     r.run_client = lambda g, h, c: calls.append((g, h)) or (True, None)
     r.l2m_to_sleep = lambda h: True
@@ -65,3 +65,20 @@ def test_sleep_if_awake_checks_eco_screen_after_going_to_sleep():
     finally:
         L2.asleep = old
     assert calls == [7]
+
+
+def test_wake_remembers_lost_schedule_and_end_restarts_without_extra_sleep():
+    """Пробуждение видит экран экономии с «Идет автоохота» -> в конце запуск расписания сразу, без перехода в сон."""
+    import core.l2m_diamonds as L2
+    r = _runner("Режим экономии энергии Идет автоохота.", None)
+    r._l2m_lost = {7: True}
+    calls, slept = [], []
+    r.run_client = lambda g, h, c: calls.append(h) or (True, None)
+    r.l2m_to_sleep = lambda h: slept.append(h) or True
+    old = L2.asleep
+    L2.asleep = lambda a: False
+    try:
+        assert r.l2m_sleep_if_awake(7) is True
+    finally:
+        L2.asleep = old
+    assert calls == [7] and slept == [] and r._l2m_lost == {}

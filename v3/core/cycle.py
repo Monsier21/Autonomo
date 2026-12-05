@@ -358,6 +358,18 @@ class Runner:
         a = self.ctx.grab().crop(x, y, w, hh)
         if not force and (a is None or not L2.asleep(a)):
             return False
+        if g == "l2m":
+            # 05.12: окно спит - на экране экономии сразу видно, шло ли расписание. Запоминаем: в конце аккаунта окно не
+            # усыпляем и не будим заново, а сразу запускаем расписание из бодрствующего мира (экономим цикл сон/пробуждение)
+            try:
+                lost = self.l2m_schedule_lost(h, True)
+            except Exception as e:
+                if isinstance(e, Stopped):
+                    raise
+                lost = False
+            self.__dict__.setdefault("_l2m_lost", {})[h] = lost
+            if lost:
+                self.log(f"Lineage2M окно {h}: на экране экономии «Идет автоохота» - расписание кончилось, запущу в конце захода")
         cx, cy = x + w // 2, y + hh // 2
         self.ctx.inp.swipe(cx, cy, cx + int(w * self.WAKE_SWIPE.get(g, 0.25)), cy, steps=30, dur=0.45)
         t0 = time.time()
@@ -553,19 +565,20 @@ class Runner:
             x, y, w, hh = self.win.rect(h)
             a = self.ctx.grab().crop(x, y, w, hh)
             asleep = a is not None and L2.asleep(a)
-            if not getattr(self, "_resched", False) and self.l2m_schedule_lost(h, asleep):
-                # 05.12: расписание кончилось (на экране «Идет автоохота.») - перед сном запускаем его заново
-                self.log(f"Lineage2M окно {h}: расписание кончилось (на экране «Идет автоохота») - запускаю заново")
-                self._resched = True
-                try:
-                    return bool(self.run_client("l2m", h, 1)[0])
-                finally:
-                    self._resched = False
-            ok = True if asleep else self.l2m_to_sleep(h)
-            # 05.12 16:44: в бодрствующем мире надписи «Идет автоохота» нет - она только на экране экономии. Поэтому после
-            # перехода в экономию (или если окно уже спало) читаем экран экономии ещё раз
-            if ok and not getattr(self, "_resched", False) and self.l2m_schedule_lost(h, True):
-                self.log(f"Lineage2M окно {h}: на экране экономии «Идет автоохота» - расписание кончилось, запускаю заново")
+            guard = getattr(self, "_resched", False)
+            known = self.__dict__.setdefault("_l2m_lost", {}).pop(h, False)     # узнали при пробуждении окна (wake)
+            lost = known
+            ok = True
+            if not (lost and not guard):
+                ok = True if asleep else self.l2m_to_sleep(h)
+                # 05.12 16:44: в бодрствующем мире надписи «Идет автоохота» нет - она только на экране экономии: после
+                # перехода в экономию (или если окно уже спало) читаем этот экран
+                lost = bool(ok) and not guard and self.l2m_schedule_lost(h, True)
+            if lost and not guard:
+                # расписание кончилось: запускаем заново. Если это стало известно при пробуждении - прямо из бодрствующего
+                # окна, без лишнего цикла «сон - пробуждение»
+                self.log(f"Lineage2M окно {h}: расписание кончилось (на экране экономии было «Идет автоохота») - запускаю заново"
+                         + (" прямо из бодрствующего окна" if known else ""))
                 self._resched = True
                 try:
                     return bool(self.run_client("l2m", h, 1)[0])
