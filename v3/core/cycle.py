@@ -460,6 +460,13 @@ class Runner:
     def run_client(self, g, h, c):
         self.log.ctx = {"game": g, "client": c}
         try:
+            if g == "l2m":
+                try:
+                    self.wake(g, h)                  # окно спит (экран экономии, расписание кончилось) - протяжка по центру
+                except Exception as e:
+                    if isinstance(e, Stopped):
+                        raise
+                    self.log(f"Lineage2M окно {h}: разбудить перед запуском не удалось ({e!r})", level="warn")
             r = ClientRun(self.games[g], h, c, self.ctx)
             ok = r.run()
             if ok:
@@ -1373,6 +1380,12 @@ class Runner:
     GOOD_TEXT = {"rf": ["режима энергосбережения"], "vampir": ["спящего режима"],
                  "l2m": ["автоматическое расписание в процессе", "режим экономии энергии"]}
 
+    @staticmethod
+    def l2m_idle_eco(txt):
+        """Экран экономии энергии L2M без идущего расписания: «Режим экономии энергии» + «Идет автоохота», но нет
+        «Автоматическое расписание в процессе» (txt - уже нормализованный текст окна)."""
+        return ("эконом" in txt and "автоохот" in txt and "расписание в процессе" not in txt)
+
     def client_state(self, g, h):
         gd = self.games[g]
         self.win.activate(h)
@@ -1390,6 +1403,10 @@ class Runner:
         if self.ctx.ocr and self.ctx.ocr.available:
             x, y, w, hh = self.win.rect(h)
             txt = vision.norm_text(" ".join(l["text"] for l in self.ctx.ocr.read(scr.pil(x, y, w, hh))))
+            if g == "l2m" and self.l2m_idle_eco(txt):
+                # 05.12: расписание кончилось - на экране экономии «Идет автоохота.» вместо «Автоматическое расписание в
+                # процессе...». Это не «всё работает»: расписание надо запустить заново
+                return "bad", "текст: идет автоохота (расписание кончилось)"
             for t in self.GOOD_TEXT[g]:
                 if t in txt:
                     return "ok", "текст: " + t
