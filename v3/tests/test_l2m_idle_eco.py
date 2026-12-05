@@ -114,8 +114,14 @@ def test_restart_schedule_does_not_click_if_schedule_screen_not_open():
 
 
 def test_restart_schedule_fails_without_confirmation_text():
-    c = _coll(text_after="идет автоохота")
+    c = _coll(text_after="Расписание Начало расписания Сброс")     # экран расписания так и остался открытым
     assert c.l2m_restart_schedule(1, "06aHa") is False
+    assert len(c.clicks) == 2                                          # «Начать» нажали ещё раз
+
+
+def test_restart_schedule_ok_when_schedule_screen_closed_but_toast_missed():
+    c = _coll(text_after="идет автоохота")
+    assert c.l2m_restart_schedule(1, "06aHa") is True
 
 
 def test_resched_callback_used_instead_of_engine_after_sleep():

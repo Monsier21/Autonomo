@@ -1473,12 +1473,23 @@ class L2MMixin:
         if not self.click(bx, by, f"L2M {nick}: расписание - «Начать»", g, h, "расписание", "начать", "nav"):
             return False
         t0 = time.time()
-        while time.time() - t0 < min(15.0, 8.0 * self._k(h)):
+        reclicked = False
+        # 05.12 17:13: в полном прогоне (≈13 окон, OCR 3+ с) надпись «расписание в процессе» мелькает и её не успевают
+        # прочитать. Успех = надпись ИЛИ экран расписания закрылся; окончательно подтверждает экран экономии (проверка
+        # после сна читает «Идет автоохота» и при неудаче запускает ещё раз). Не закрылся - жмём «Начать» ещё раз.
+        while time.time() - t0 < min(20.0, 10.0 * self._k(h)):
             self.log.sleep(1.2)
-            txt = self.full_text(self.words(g, h, fast=True)).lower()
+            txt = self.full_text(self.words(g, h, fast=True)).lower().replace("ё", "е")
             if "расписание в процессе" in txt:
                 self.log(f"сборщик: L2M {nick} - расписание запущено заново")
                 return True
-        self.log(f"сборщик: L2M {nick} - после «Начать» надпись «расписание в процессе» не появилась", level="warn")
+            still = "начало расписания" in txt or "настройки зоны охоты" in txt or "добавьте желаемую зону" in txt
+            if not still and time.time() - t0 > 2.0:
+                self.log(f"сборщик: L2M {nick} - экран расписания закрылся после «Начать», расписание пошло (подтвердит экран экономии)")
+                return True
+            if still and not reclicked and time.time() - t0 > 5.0:
+                reclicked = True
+                self.click(bx, by, f"L2M {nick}: расписание - «Начать» (ещё раз)", g, h, "расписание", "начать", "nav")
+        self.log(f"сборщик: L2M {nick} - после «Начать» экран расписания не закрылся", level="warn")
         self.back(g, h, 2)                                   # не оставляем экран расписания открытым - иначе сон жмёт по нему
         return False
