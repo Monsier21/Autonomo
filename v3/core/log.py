@@ -100,6 +100,22 @@ class Log:
         keep = [f for f in st if os.sep + "core" + os.sep in f.filename or f.filename.endswith("agent.py")] or st[-2:]
         return " <- ".join(f"{os.path.basename(f.filename)}:{f.lineno} {f.name}" for f in reversed(keep[-3:])) or "?"
 
+    def _all_threads(self):
+        """Что делают ВСЕ потоки агента (кроме сторожа): помощники (Разведчик, Тестировщик, Аналитик) в фоне забирают
+        распознавание текста у сборщика - по этой строке видно, кто именно работал в тишину."""
+        import sys
+        import traceback
+        names = {t.ident: t.name for t in threading.enumerate()}
+        out = []
+        for tid, fr in sys._current_frames().items():
+            if tid == threading.get_ident() or names.get(tid) == "silence-watch":
+                continue
+            st = [f for f in traceback.extract_stack(fr) if os.sep + "core" + os.sep in f.filename or f.filename.endswith("agent.py")]
+            if st:
+                out.append(f"{names.get(tid, tid)}: " + " <- ".join(f"{os.path.basename(f.filename)}:{f.lineno} {f.name}"
+                                                               for f in reversed(st[-3:])))
+        return " | ".join(out[:6])
+
     def _silence_loop(self):
         told, tick = 0, None
         while True:
@@ -113,7 +129,7 @@ class Log:
                 gap = time.time() - self.last_tick
                 if told < len(self.SILENCE_STEPS) and gap >= self.SILENCE_STEPS[told]:
                     told += 1
-                    where = self._where(self.last_thread)
+                    where = self._all_threads() or self._where(self.last_thread)
                     now = dt.datetime.now()
                     ev = {"ts": now.astimezone().isoformat(timespec="seconds"), "level": "warn",
                           "msg": f"тишина {int(gap)} с, идёт «{self.cat}»: {where}", **self.ctx}
