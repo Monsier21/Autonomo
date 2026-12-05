@@ -132,3 +132,12 @@ def test_resched_callback_used_instead_of_engine_after_sleep():
     finally:
         L2.asleep = old
     assert "engine" not in ev and ev.index("wake") < ev.index("resched") < len(ev) - 1 and ev[-1] == "sleep"
+
+
+def test_gate_allows_l2m_schedule_start_in_auto_mode():
+    from core.collector import Collector
+    c = Collector.__new__(Collector)
+    c.mode = "auto"
+    c.mem = lambda: {}
+    for k in ("l2m|меню|расписание", "l2m|расписание|начать"):
+        assert c.gate("l2m", 1, 0, 0, "x", k, "nav") is True

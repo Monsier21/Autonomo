@@ -187,6 +187,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             if kind == "nav" and key.startswith(f"{g}|меню|") and key.split("|")[2] in VISIT[g] + PAID[g] \
                     and self.label_on(g, key.split("|")[2]) and not (e and (e.get("no") or e.get("wrong"))):
                 return True                 # 30.11: зайти в включённый раздел меню - просмотр (Vampir «рынок» с красной точкой)
+            if kind == "nav" and key in ("l2m|меню|расписание", "l2m|расписание|начать") and not (e and (e.get("no") or e.get("wrong"))):
+                return True                 # 05.12: запуск расписания L2M - основная работа агента (то же делает сценарий запуска), не трата
             if kind == "nav" and g == "rf" and key.startswith("rf|RF «событие»|") and not (e and (e.get("no") or e.get("wrong"))):
                 return True                 # 30.11: открыть пункт списка событий - просмотр (запись 19:47), награды - отдельное «получить»
             if kind == "nav" and "|вкладка|" in key and not (e and (e.get("no") or e.get("wrong"))):
