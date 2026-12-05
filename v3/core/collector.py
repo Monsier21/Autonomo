@@ -1126,6 +1126,22 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             return "клиент выбило на экран выбора персонажа"
         return ""
 
+    def enter_from_charselect(self, g, nick):
+        """Vampir: клиент стоит на выборе персонажа - заходим в игру тем же путём, что и проверка окон (состояние
+        char_start: «Начать игру»), не дожидаясь отдельной проверки. True - дошли до мира/сна."""
+        h = getattr(self, "cur_h", None)
+        self.log(f"сборщик: {TITLE[g]} {nick} - выбор персонажа: захожу в игру сам", level="warn")
+        try:
+            ok, _ = self.r.run_client(g, h, 1)
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
+            self.log(f"сборщик: {TITLE[g]} {nick} - не вошёл с выбора персонажа ({e!r})", level="warn")
+            return False
+        self.log(f"сборщик: {TITLE[g]} {nick} - " + ("вошёл в игру, продолжаю сбор" if ok else
+                 "не вошёл с выбора персонажа"), level="info" if ok else "warn")
+        return bool(ok)
+
     def check_dropped(self, g, h, lines):
         why = self.drop_reason(g, lines)
         if not why:
@@ -1134,6 +1150,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         conf = self.phrase(lines, CONFIRM, exact=True) if "сеанс" in why else None
         if conf:
             self.click(conf[0][1], conf[0][2], f"{TITLE[g]}: сеанс завершён - «Подтвердить»")
+        if g == "vampir" and "выбора персонажа" in why and not getattr(self, "_retried", False) \
+                and self.enter_from_charselect(g, nick):
+            self._recovered = True                   # вошли в игру - one() прогонит этот аккаунт ещё раз
+            self._dropped_now = True
+            raise ClientDropped(why)
         self.log(f"сборщик: {TITLE[g]} {nick} - вылет клиента: {why}; аккаунт пропускаю, окно подниму после прогона",
                  level="warn")
         d = self.__dict__.setdefault("dropped", [])
@@ -1874,6 +1895,15 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         return got
 
     def one(self, g, h, nick):
+        self._retried, self._recovered = False, False
+        self._one(g, h, nick)
+        if self._recovered:                            # вошли с выбора персонажа - собираем этот аккаунт заново
+            self._recovered, self._retried = False, True
+            self.stats[g]["all"] -= 1
+            self._one(g, h, nick)
+            self._retried = False
+
+    def _one(self, g, h, nick):
         self.cur_h = h                                 # для нажатий без явного окна (закрыть, ОК)
         self._dropped_now = False
         self._bag_full, self._nick = False, nick
@@ -2057,6 +2087,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 self.day_mark(g, nick)                      # окно прогнано в эти игровые сутки
             self.log(f"сборщик: {TITLE[g]} {nick} - готово, нажато «получить/забрать»: {got}")
         except ClientDropped:
+            if getattr(self, "_recovered", False):
+                return
             self.stats.setdefault("notes", []).append(f"{TITLE[g]} {nick}: вылет клиента - окно поднимется само")
         except Exception as e:
             if isinstance(e, Stopped):

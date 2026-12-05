@@ -195,6 +195,7 @@ def test_window_parked_right_after_it_sleeps():
     c.zero_in_dotted = lambda *a: None
     c._bag_state_put = lambda *a, **k: None
     c._diamonds_after = lambda *a: None
+    c.open_menu = lambda *a: []
     c.day_mark = lambda *a: None
     c.one("l2m", 5, "Thyone")
     assert ev == [("sleep", 5), ("park", "l2m", 5)]
@@ -254,3 +255,44 @@ def test_word_inside_phrase_is_not_a_button():
     c.stats = {}
     assert c.handle_popup("l2m", 1, _wl("Нет смертей", "Проверка")) is False and not clicks   # «Нет» - часть фразы
     assert c.handle_popup("l2m", 1, _wl("Продолжить?", "Отмена", "ОК")) is True and clicks     # настоящие кнопки
+
+
+def _charsel_collector(run_ok):
+    c = C.Collector.__new__(C.Collector)
+    ev, calls = [], {"back": 0}
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: ev.append(a[0]), "sleep": lambda s, t: None, "check_stop": lambda s: None})()
+    c.stats, c.only, c.mode, c.enabled, c.dropped = {}, None, "auto", {}, []
+    c.r = type("R", (), {"settle_window": lambda s, g, h: None, "park": lambda s, g, h: None,
+                         "run_client": lambda s, g, h, n: ev.append("run_client") or (run_ok, "")})()
+    c.on = lambda g, sk: False
+    c.wake = lambda *a: None
+    c.close_menu = lambda *a: None
+    c.click = lambda *a, **k: True
+    c.day_mark = lambda *a: ev.append("day_mark")
+    c.on = lambda g, sk: False
+    c.vampir_bag = lambda *a: 0
+    c._diamonds_after = lambda *a: None
+    c.open_menu = lambda *a: []
+
+    def back(g, h, n=3, **k):                      # первый заход - выбор персонажа; после входа экран нормальный
+        calls["back"] += 1
+        if calls["back"] == 1 or not run_ok:
+            c.check_dropped(g, h, _wl("выбор персонажа", "создать персонажа", "hanniba"))
+    c.back = back
+    return c, ev
+
+
+def test_vampir_char_select_enters_game_and_collects_again():
+    """05.12: Vampir Hanniba выбило на выбор персонажа - сборщик заходит сам и собирает аккаунт, а не бросает."""
+    c, ev = _charsel_collector(True)
+    c.one("vampir", 9, "Hanniba")
+    assert "run_client" in ev and c.dropped == []
+    assert c.stats["vampir"]["all"] == 1 and c.stats["vampir"]["ok"] == 1
+    assert "day_mark" in ev
+
+
+def test_vampir_char_select_not_entered_skips_account():
+    c, ev = _charsel_collector(False)
+    c.one("vampir", 9, "Hanniba")
+    assert c.dropped == [("vampir", "Hanniba")] and ev.count("run_client") == 1
+    assert any("вылет клиента" in n for n in c.stats["notes"])
