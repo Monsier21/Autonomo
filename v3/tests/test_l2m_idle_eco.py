@@ -84,7 +84,7 @@ def test_wake_remembers_lost_schedule_and_end_restarts_without_extra_sleep():
     assert calls == [7] and slept == [] and r._l2m_lost == {}
 
 
-def _coll(world_after_go=False, text_after="автоматическое расписание в процессе"):
+def _coll(world_after_go=False, text_after="автоматическое расписание в процессе", sched_text="Расписание Начало расписания Сброс"):
     import types
     from core.collector import Collector
     c = Collector.__new__(Collector)
@@ -96,7 +96,8 @@ def _coll(world_after_go=False, text_after="автоматическое рас�
     c.win = None
     c.click = lambda x, y, why, *a, **k: c.clicks.append((x, y, why)) or True
     c._k = lambda h: 1.0
-    c.words = lambda g, h, **k: [(text_after, [])]
+    c.back = lambda g, h, n=1: None
+    c.words = lambda g, h, **k: [(text_after if c.clicks else (sched_text if not world_after_go else "мир"), [])]
     c.full_text = lambda lines: " ".join(t for t, _ in lines)
     return c
 

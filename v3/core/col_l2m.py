@@ -1456,8 +1456,16 @@ class L2MMixin:
         g = "l2m"
         if not self.go(g, h, "расписание"):
             return False
-        self.log.sleep(1.2)
-        if self.quick_world(g, h):                           # экран расписания - не мир; мир - значит раздел не открылся
+        # 05.12 16:58: quick_world по якорю принимал экран расписания за мир (HUD сверху тот же) - проверяем по тексту экрана
+        t1 = time.time()
+        on_sched = False
+        while time.time() - t1 < min(8.0, 4.0 * self._k(h)):
+            self.log.sleep(1.0)
+            txt = self.full_text(self.words(g, h, fast=True)).lower().replace("ё", "е")
+            if "начало расписания" in txt or "настройки зоны охоты" in txt or "добавьте желаемую зону" in txt:
+                on_sched = True
+                break
+        if not on_sched:
             self.log(f"сборщик: L2M {nick} - экран расписания не открылся, «Начать» не жму", level="warn")
             return False
         _, cpos = self.r.games[g].frame(self.win, h)
@@ -1472,4 +1480,5 @@ class L2MMixin:
                 self.log(f"сборщик: L2M {nick} - расписание запущено заново")
                 return True
         self.log(f"сборщик: L2M {nick} - после «Начать» надпись «расписание в процессе» не появилась", level="warn")
+        self.back(g, h, 2)                                   # не оставляем экран расписания открытым - иначе сон жмёт по нему
         return False
