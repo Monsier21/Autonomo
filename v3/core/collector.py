@@ -2107,6 +2107,16 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 if not (only_ and only_[1] != "morning"):    # проверка одного навыка из трея: окно оставляем как есть (30.11)
                     try:
                         if g == "l2m":
+                            lost_d = self.r.__dict__.setdefault("_l2m_lost", {})
+                            if lost_d.get(h):                # расписание кончилось (увидели при пробуждении) - запускаем из этого окна
+                                lost_d[h] = False
+                                try:
+                                    if not self.l2m_restart_schedule(h, nick):
+                                        self.log(f"сборщик: L2M {nick} - запустить расписание не вышло, нужна ручная проверка", level="warn")
+                                except Exception as e_:
+                                    if isinstance(e_, Stopped):
+                                        raise
+                                    self.log(f"сборщик: L2M {nick} - расписание не запущено: {e_!r}", level="warn")
                             self.r.l2m_sleep_if_awake(h)     # L2M: сразу режим экономии энергии (проверка темноты внутри)
                         else:
                             self.r.settle_window(g, h)       # RF/Vampir: обычным путём агента - расписание/поддержка + сон

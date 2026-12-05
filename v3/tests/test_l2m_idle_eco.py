@@ -82,3 +82,36 @@ def test_wake_remembers_lost_schedule_and_end_restarts_without_extra_sleep():
     finally:
         L2.asleep = old
     assert calls == [7] and slept == [] and r._l2m_lost == {}
+
+
+def _coll(world_after_go=False, text_after="автоматическое расписание в процессе"):
+    import types
+    from core.collector import Collector
+    c = Collector.__new__(Collector)
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None})()
+    c.clicks = []
+    c.go = lambda g, h, label, lines=None: True
+    c.quick_world = lambda g, h: world_after_go
+    c.r = types.SimpleNamespace(games={"l2m": types.SimpleNamespace(frame=lambda win, h: (None, lambda x, y: (x, y)))})
+    c.win = None
+    c.click = lambda x, y, why, *a, **k: c.clicks.append((x, y, why)) or True
+    c._k = lambda h: 1.0
+    c.words = lambda g, h, **k: [(text_after, [])]
+    c.full_text = lambda lines: " ".join(t for t, _ in lines)
+    return c
+
+
+def test_restart_schedule_clicks_start_and_confirms():
+    c = _coll()
+    assert c.l2m_restart_schedule(1, "06aHa") is True
+    assert c.clicks and c.clicks[0][:2] == (1595, 981)
+
+
+def test_restart_schedule_does_not_click_if_schedule_screen_not_open():
+    c = _coll(world_after_go=True)
+    assert c.l2m_restart_schedule(1, "06aHa") is False and not c.clicks
+
+
+def test_restart_schedule_fails_without_confirmation_text():
+    c = _coll(text_after="идет автоохота")
+    assert c.l2m_restart_schedule(1, "06aHa") is False

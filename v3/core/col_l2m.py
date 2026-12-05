@@ -1447,3 +1447,29 @@ class L2MMixin:
                     if self.click(c[0][1], c[0][2], f"L2M {nick} магазин: открыть «Купить все» (адены)", g, h, "магазин", "купить все", "nav"):
                         self.confirm_paid(g, h, f"L2M {nick}: покупка за адены", 1_000_000, "купить", ("цена",))
             self.back(g, h, 2)
+
+    def l2m_restart_schedule(self, h, nick):
+        """05.12: расписание кончилось (на экране экономии было «Идет автоохота»). Окно уже бодрствует в мире после сбора:
+        меню -> «расписание» (тем же путём, что разделы сборщика, меню читается по подписям) -> «Начать» -> ждём надпись
+        «Автоматическое расписание в процессе». Движок запуска (l2m_world) сюда не годится: под нагрузкой он не узнаёт
+        открытое меню и жмёт ≡ по кругу (06aHa 16:48). True - расписание пошло."""
+        g = "l2m"
+        if not self.go(g, h, "расписание"):
+            return False
+        self.log.sleep(1.2)
+        if self.quick_world(g, h):                           # экран расписания - не мир; мир - значит раздел не открылся
+            self.log(f"сборщик: L2M {nick} - экран расписания не открылся, «Начать» не жму", level="warn")
+            return False
+        _, cpos = self.r.games[g].frame(self.win, h)
+        bx, by = cpos(1595, 981)                             # «Начать» на экране расписания (как в сценарии запуска)
+        if not self.click(bx, by, f"L2M {nick}: расписание - «Начать»", g, h, "расписание", "начать", "nav"):
+            return False
+        t0 = time.time()
+        while time.time() - t0 < min(15.0, 8.0 * self._k(h)):
+            self.log.sleep(1.2)
+            txt = self.full_text(self.words(g, h, fast=True)).lower()
+            if "расписание в процессе" in txt:
+                self.log(f"сборщик: L2M {nick} - расписание запущено заново")
+                return True
+        self.log(f"сборщик: L2M {nick} - после «Начать» надпись «расписание в процессе» не появилась", level="warn")
+        return False
