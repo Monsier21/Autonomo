@@ -47,3 +47,21 @@ def test_sleep_if_awake_restarts_schedule_once():
     finally:
         L2.asleep = old
     assert calls == [("l2m", 5)]
+
+
+def test_sleep_if_awake_checks_eco_screen_after_going_to_sleep():
+    """05.12 16:44: в мире надписи нет, она на экране экономии - проверяем после l2m_to_sleep и перезапускаем расписание."""
+    import core.l2m_diamonds as L2
+    r = _runner("Режим экономии энергии Идет автоохота.", None)
+    calls = []
+    r.run_client = lambda g, h, c: calls.append(h) or (True, None)
+    r.l2m_to_sleep = lambda h: True
+    old = L2.asleep
+    L2.asleep = lambda a: False
+    try:
+        # awake-проверка не срабатывает (в тексте есть «экономии»+автоохота, но asleep=False требует «идет автоохот») ->
+        # то есть сработает уже после сна
+        assert r.l2m_sleep_if_awake(7) is True
+    finally:
+        L2.asleep = old
+    assert calls == [7]

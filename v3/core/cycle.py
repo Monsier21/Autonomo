@@ -561,9 +561,17 @@ class Runner:
                     return bool(self.run_client("l2m", h, 1)[0])
                 finally:
                     self._resched = False
-            if asleep:
-                return True
-            return self.l2m_to_sleep(h)
+            ok = True if asleep else self.l2m_to_sleep(h)
+            # 05.12 16:44: в бодрствующем мире надписи «Идет автоохота» нет - она только на экране экономии. Поэтому после
+            # перехода в экономию (или если окно уже спало) читаем экран экономии ещё раз
+            if ok and not getattr(self, "_resched", False) and self.l2m_schedule_lost(h, True):
+                self.log(f"Lineage2M окно {h}: на экране экономии «Идет автоохота» - расписание кончилось, запускаю заново")
+                self._resched = True
+                try:
+                    return bool(self.run_client("l2m", h, 1)[0])
+                finally:
+                    self._resched = False
+            return ok
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
