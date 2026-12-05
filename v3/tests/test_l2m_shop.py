@@ -296,3 +296,24 @@ def test_vampir_char_select_not_entered_skips_account():
     c.one("vampir", 9, "Hanniba")
     assert c.dropped == [("vampir", "Hanniba")] and ev.count("run_client") == 1
     assert any("вылет клиента" in n for n in c.stats["notes"])
+
+
+def test_morning_read_left_vampir_and_rf():
+    """05.12: остаток офлайна RF/Vampir читаем раз в утро: Vampir - с экрана экономии, RF - из окна крестика с «Отмена»."""
+    c = C.Collector.__new__(C.Collector)
+    ev = []
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: ev.append(a[0]), "sleep": lambda s, t: None, "check_stop": lambda s: None})()
+    c.r = type("R", (), {"park": lambda s, g, h: ev.append(f"park{h}")})()
+    c.win = type("W", (), {"activate": lambda s, h: True, "exists": lambda s, h: True})()
+    c.rect = lambda h: (0, 0, 1000, 600)
+    c._k = lambda h: 1.0
+    c.click = lambda x, y, why, *a, **k: ev.append("click:" + why) or True
+    c.back = lambda *a, **k: ev.append("back")
+    screens = {"vampir": _wl("режим спящего режима", "осталось 7 ч. 12 мин."),
+               "rf": _wl("выйти из игры?", "время режима вне игры 05:30:10", "режим вне игры", "отмена")}
+    c.words = lambda g, h: screens[g]
+    saved = {}
+    n = c.read_left_all({"rf": [("Hanniba", 1)], "vampir": [("Brinisbar", 2)]}, lambda g, nick, m: saved.update({(g, nick): m}))
+    assert n == 2 and saved == {("vampir", "Brinisbar"): 432, ("rf", "Hanniba"): 330}
+    assert any("«Отмена»" in e for e in ev if e.startswith("click:"))
+    assert not any("Выйти" in e or "Режим вне игры»" in e for e in ev if e.startswith("click:"))

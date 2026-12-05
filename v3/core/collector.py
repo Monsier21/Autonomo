@@ -2134,6 +2134,79 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         pace = getattr(self.ctx, "pace", None)
         return pace.factor(h) if pace else 1.0
 
+    # ---------- настоящий остаток офлайна: читаем раз в утро (RF и Vampir, у L2M его читает укладка в экономию) ----------
+    def read_left_all(self, accounts, save):
+        """Утренний цикл закончен: по каждому окну RF и Vampir читаем остаток офлайна и сохраняем (приложение вместо «≈8 ч»
+        покажет настоящую цифру). Vampir: остаток на экране экономии (из сна не будим). RF: остаток только в окне «Выйти из
+        игры?» - открываем крестиком, читаем и закрываем «Отмена» (ничего не подтверждаем). accounts: g -> [(ник, окно)]."""
+        self.mode, self.tracing, self.stats = "auto", False, {}
+        got = 0
+        for g in ("rf", "vampir"):
+            for nick, h in accounts.get(g, []):
+                self.log.check_stop()
+                left = None
+                try:
+                    left = self._left_rf(h, nick) if g == "rf" else self._left_vampir(h, nick)
+                except Exception as e:
+                    if isinstance(e, Stopped):
+                        raise
+                    self.log(f"запас офлайна: {TITLE[g]} {nick} - сбой чтения {e!r}", level="warn")
+                if left:
+                    save(g, nick, left)
+                    got += 1
+                    self.log(f"офлайн-кач: {TITLE[g]} {nick} - запас офлайна {left // 60} ч {left % 60} мин (утреннее чтение)")
+                try:
+                    self.r.park(g, h)
+                except Exception:
+                    pass
+        return got
+
+    def _left_vampir(self, h, nick):
+        g = "vampir"
+        self.cur_h = h
+        if not self.win.activate(h):
+            return None
+        self.log.sleep(0.8)
+        lines = self.words(g, h)
+        left = self._left_from(lines)
+        if not left:
+            self.log(f"запас офлайна: Vampir {nick} - на экране нет «Осталось ...»; вижу: {self.full_text(lines)[:160]}",
+                     level="warn")
+        return left
+
+    def _left_rf(self, h, nick):
+        g, where = "rf", "RF офлайн"
+        self.cur_h = h
+        if not self.win.activate(h):
+            return None
+        self.log.sleep(0.8)
+        x, y, w, hh = self.rect(h)
+        self.click(x + w - 34, y + 18, f"RF {nick}: крестик окна (читаю остаток офлайна)", g, h, where, "крестик окна", "offline")
+        dlg = None
+        for _ in range(int(6 * self._k(h)) + 4):
+            self.log.sleep(1.0)
+            if not self.win.exists(h):
+                return None
+            dlg = self.words(g, h)
+            if self.phrase(dlg, self.OFF_GO[g], exact=True):
+                break
+        if not (dlg and self.phrase(dlg, self.OFF_GO[g], exact=True)):
+            self.log(f"запас офлайна: RF {nick} - после крестика нет окна «Режим вне игры»; вижу: "
+                     f"{self.full_text(dlg or [])[:160]}", level="warn")
+            return None
+        left = self._left_from(dlg)
+        cancel = self.phrase(dlg, ("отмена",), exact=True)
+        if cancel:
+            c = sorted(cancel, key=lambda c: -c[2])[0]
+            self.click(c[1], c[2], f"RF {nick}: «Отмена» (остаток прочитан, офлайн не включаю)")
+        else:
+            self.log(f"запас офлайна: RF {nick} - в окне нет «Отмена», закрываю обычным путём", level="warn")
+            self.back(g, h, 2)
+        self.log.sleep(1.0)
+        if self.win.exists(h) and self.phrase(self.words(g, h), self.OFF_GO[g], exact=True):
+            self.log(f"запас офлайна: RF {nick} - окно «Режим вне игры» не закрылось", level="warn")
+        return left
+
     def send_offline(self, g, h, nick, offline_set):
         """Одно окно - в офлайн. True - окно закрылось (игра ушла фармить без окна), офлайн записан с точным временем."""
         where = f"{TITLE[g]} офлайн"

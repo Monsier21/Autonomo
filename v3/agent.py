@@ -507,6 +507,13 @@ class Agent:
                         # алмазы уже прочитаны во время цикла (окно бодрствовало) - здесь только недочитанные
                         dr, dt, _ = self.runner.read_diamonds(from_app=False, pre=getattr(self.runner, "_dia_done", {}))
                         self._notify_diamonds(dr, dt)
+                        if source.startswith("утренний"):      # раз в утро: настоящий остаток офлайна RF/Vampir
+                            try:
+                                self.collector.read_left_all(self._open_accounts(), self.registry.set_offline_left)
+                            except Stopped:
+                                raise
+                            except Exception as e:
+                                self.log(f"запас офлайна: утреннее чтение не вышло ({e!r})", level="warn")
                 ok = ready == total
                 summary = f"в порядке {ready} из {total}. " + summary.replace("\n", "; ")
                 self._finish(rid, t_run, ok, summary, ready, total)
