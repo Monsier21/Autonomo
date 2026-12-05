@@ -19,7 +19,7 @@ def _runner(txt, asleep_img):
     import types
     from core import l2m_diamonds as L2
     r = Runner.__new__(Runner)
-    r.log = type("L", (), {"__call__": lambda s, *a, **k: None})()
+    r.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None})()
     r.win = types.SimpleNamespace(rect=lambda h: (0, 0, 10, 10))
     img = types.SimpleNamespace(pil=lambda *a: None, crop=lambda *a: asleep_img)
     r.ctx = types.SimpleNamespace(grab=lambda: img, ocr=types.SimpleNamespace(available=True, read=lambda p: [{"text": txt}]))
@@ -142,3 +142,10 @@ def test_gate_allows_l2m_schedule_start_in_auto_mode():
     c.mem = lambda: {}
     for k in ("l2m|меню|расписание", "l2m|расписание|начать"):
         assert c.gate("l2m", 1, 0, 0, "x", k, "nav") is True
+
+
+def test_schedule_lost_retries_until_eco_text_renders():
+    r = _runner("", None)
+    reads = iter(["", "17 03", "режим экономии энергии идет автоохота"])
+    r.ctx.ocr.read = lambda img: [{"text": next(reads)}]
+    assert r.l2m_schedule_lost(7, True) is True

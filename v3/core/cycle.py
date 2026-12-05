@@ -548,10 +548,18 @@ class Runner:
             if not (getattr(self.ctx, "ocr", None) and self.ctx.ocr.available):
                 return False
             x, y, w, hh = self.win.rect(h)
-            txt = vision.norm_text(" ".join(l["text"] for l in self.ctx.ocr.read(self.ctx.grab().pil(x, y, w, hh))))
-            if asleep:
-                return self.l2m_idle_eco(txt)
-            return "идет автоохот" in txt and "расписание в процессе" not in txt
+            for att in range(4 if asleep else 1):
+                txt = vision.norm_text(" ".join(l["text"] for l in self.ctx.ocr.read(self.ctx.grab().pil(x, y, w, hh))))
+                if not asleep:
+                    return "идет автоохот" in txt and "расписание в процессе" not in txt
+                if self.l2m_idle_eco(txt):
+                    return True
+                if "расписание в процессе" in txt:
+                    return False                  # расписание точно идёт
+                # 05.12 17:03: сразу после перехода в экономию экран ещё рисуется - один снимок промахнулся (в кадре
+                # потом «Идет автоохота»); читаем несколько раз
+                self.log.sleep(1.0)
+            return False
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
