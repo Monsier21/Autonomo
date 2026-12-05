@@ -378,7 +378,7 @@ class ClientRun:
                 _, txt = self.text_state(scr, any_text=True)
                 for o in st["text_override"]:
                     if re.search(o["re"], txt):
-                        n, pos, via_text = o["state"], None, " (уточнено по тексту)"
+                        n, pos, via_text = o["state"], None, f" (уточнено по тексту: «{txt[:110]}»)"
                         st = g.states.get(n, {})
                         break
             if n == last:
