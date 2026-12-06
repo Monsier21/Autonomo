@@ -506,14 +506,14 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         # Нужно ли нажать ещё раз, решает следующий шаг по свежему (спокойному) снимку экрана.
         # переходы (меню, раздел): нужный экран дальше ждёт сам вызывающий - здесь только короткая проверка
         quick = (kind == "nav" and "меню" not in why) or "смотрю название предмета" in why \
-            or "эйнхасад" in why.lower()     # 06.12 (ваше решение): окно «энергия Эйнхасад переполнена» - реакция не определяется, ложные «не отреагировала» не пишем
+            or "эйнхасад" in why.lower() or "убираю подсказку" in why     # 06.12 (ваше решение): окно «энергия Эйнхасад переполнена» - реакция не определяется, ложные «не отреагировала» не пишем
         # «смотрю название»: подсказка гаснет быстрее секунды, детектор реакции её не ловит -
         # 01.12 хроническое ложное «не отреагировала» (5 из 8 прогонов) и лишние 1.7 с на каждую клетку
         with self.log.phase("проверка нажатия (ждём реакцию)"):
             ok = pace.click(h, self.rect(h), lambda: self.ctx.inp.click(int(x), int(y), hover=True, after=0.08, quick_hover=True),
                             retries=0, why=why, quick=quick, pos=(x, y))
         self._last_react = ok
-        self._step_end(h, sb, g, why, where, label, kind, x, y, bool(ok))
+        self._step_end(h, sb, g, why, where, label, kind, x, y, True if ok else (None if quick else False))   # быстрые - реакцию не ждали
         if ok and btn_case:
             self._btn_case_save(btn_case)
         if not ok and not quick:

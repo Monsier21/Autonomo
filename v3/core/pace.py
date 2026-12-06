@@ -163,6 +163,19 @@ class Pace:
                 self.settled[h] = time.time()
                 return secs
         if not quick:
+            # 06.12 (журнал шагов, аукцион Мухи): фон кадра берётся из кэша (до 20 с) - он мог быть измерен на ДРУГОМ,
+            # шумном экране (фон 29.7 -> порог 53.4), а нажатие было на спокойном: «Получить» сработал (алмазы 12 -> 21,
+            # список очистился), изменение 16.3 сочли «нет реакции». Перед приговором меряем фон ЭТОГО экрана сейчас
+            # (3 кадра) и сравниваем изменение с ним. Цена - только при промахе.
+            cur, fresh = self.noise(rect, n=3)
+            d = local_diff(before, cur)
+            if d > max(9.0, 1.8 * fresh) and fresh < base:
+                self._noise.pop(h, None)          # кэш фона был с другого экрана
+                secs = time.time() - t0
+                self.note(h, secs)
+                self.settled[h] = time.time()
+                return secs
+        if not quick:
             self.note(h, timeout)             # реакции нет - окно, видимо, тормозит
         # для разбора ложных «не отреагировала»: насколько кадр изменился на самом деле и какой был порог
         self.last_miss = {"diff": round(local_diff(before, self.frame(rect)), 1), "thr": round(thr, 1),
