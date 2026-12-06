@@ -485,8 +485,20 @@ class L2MMixin:
                     found.append((plus, name.strip(), rk))
                 if found:
                     break
+            if not found:
+                # 06.12 Brinisbar: выиграли «Кристалл (привяз.)» - не снаряжение, без «+N» и нет в справочнике, поэтому строку
+                # отбрасывали («не прочитан»). Название стоит в полосе сразу под заголовком (над ним может быть жёлтая
+                # строка «Преследование остановлено...»): берём первую подходящую строку полосы как название предмета
+                note = re.compile(r"преследован|остановлен|смены|отмены цели|коснитесь|результат|успешно|завершен|получен")
+                for t, _ws in self.words(g, h, region=(0.2, 0.22, 0.8, 0.40), fast=True):
+                    t = re.sub(r"\s+", " ", (t or "").strip())
+                    t = re.sub(r"^[^\w+]+|[^\w)]+$", "", t)
+                    if len(t) < 4 or skip.search(t.lower()) or note.search(t.lower()):
+                        continue
+                    found.append((0, t, None))
+                    break
             if found:
-                won = ", ".join(f"{n} +{p}" + self.RANK_EMOJI.get(r or "", "") for p, n, r in found[:3])
+                won = ", ".join((f"{n} +{p}" if p else n) + self.RANK_EMOJI.get(r or "", "") for p, n, r in found[:3])
         except Exception as e:
             self.log(f"сборщик: L2M {nick} - результат алхимии не разобран: {e}", level="warn")
         slot = self._alch_slot(h)

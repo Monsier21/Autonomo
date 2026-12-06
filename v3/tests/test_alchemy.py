@@ -593,3 +593,22 @@ def test_alch_result_read_and_tally():
     c._alch_read_won(1, "X")
     c._alch_tally("X")
     assert c.stats["alch"]["X"]["tries"] == 2 and c.stats["alch"]["X"]["won"][1] is None
+
+
+def test_alch_result_non_gear_item_read_from_title_band():
+    """06.12 Brinisbar: выиграли «Кристалл (привяз.)» - без «+N», не из справочника; раньше «не прочитан»."""
+    c = C.Collector.__new__(C.Collector)
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None,
+                           "shot": lambda s, *a, **k: None})()
+    c.stats = {}
+    c.ctx = type("X", (), {"grab": lambda s: None})()
+    W = lambda t: {"t": t, "x": 0, "y": 0, "w": 10, "h": 10}
+
+    def words(g, h, region=None, scale=None, fast=False):
+        if region and region[1] < 0.25:                      # узкая полоса под заголовком
+            return [("Преследование остановлено из-за смены или отмены цели", [W("x")]), ("• Кристалл (привяз.) •", [W("x")])]
+        return [("Алхимический процесс успешно завершен, получен предмет", [W("x")]), ("47,559", [W("x")]), ("Подтвердить", [W("x")])]
+    c.words = words
+    c._alch_read_won(1, "X")
+    c._alch_tally("X")
+    assert c.stats["alch"]["X"]["won"][0].startswith("Кристалл (привяз.)")
