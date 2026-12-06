@@ -473,6 +473,7 @@ class Agent:
                     finally:
                         self.collector.unattended = False
                         self._after_drops()
+                    self._read_left_missing(games={g for g, _ in (job.get("picks") or [])})
                 elif kind == "collect":
                     only, self.collect_only = getattr(self, "collect_only", None), None
                     self.collector.unattended = bool(getattr(self, "collect_scheduled", False)) and not only
@@ -513,13 +514,10 @@ class Agent:
                         # алмазы уже прочитаны во время цикла (окно бодрствовало) - здесь только недочитанные
                         dr, dt, _ = self.runner.read_diamonds(from_app=False, pre=getattr(self.runner, "_dia_done", {}))
                         self._notify_diamonds(dr, dt)
-                        if source.startswith("утренний"):      # раз в утро: настоящий остаток офлайна RF/Vampir
-                            try:
-                                self.collector.read_left_all(self._open_accounts(), self.registry.set_offline_left)
-                            except Stopped:
-                                raise
-                            except Exception as e:
-                                self.log(f"запас офлайна: утреннее чтение не вышло ({e!r})", level="warn")
+                        # раз в сутки: настоящий остаток офлайна RF/Vampir. 06.12: читали ТОЛЬКО в утреннем цикле - утро
+                        # зависло и было остановлено, а дозапуски из приложения не читали, и весь день висело «≈8 ч».
+                        # Теперь - утром и в любом полном цикле, если сегодня ещё не прочитано.
+                        self._read_left_missing(force=source.startswith("утренний"))
                 ok = ready == total
                 summary = f"в порядке {ready} из {total}. " + summary.replace("\n", "; ")
                 self._finish(rid, t_run, ok, summary, ready, total)
@@ -1159,6 +1157,25 @@ class Agent:
                 pass
 
     # ---------- офлайн-кач: отправить окна в офлайн ----------
+    def _read_left_missing(self, force=False, games=None):
+        """Настоящий остаток офлайна RF/Vampir - для аккаунтов, у которых его нет или он старше 20 ч.
+        06.12: читали ТОЛЬКО в утреннем цикле; утро зависло, дозапуски из приложения не читали - весь день «≈8 ч»."""
+        try:
+            acc = self._open_accounts()
+            want = {}
+            for g in ("rf", "vampir"):
+                if games is not None and g not in games:
+                    continue
+                lst = [(n, h) for n, h in acc.get(g, []) if force or self.registry.offline_left(g, n, max_age=20 * 3600) is None]
+                if lst:
+                    want[g] = lst
+            if want:
+                self.collector.read_left_all(want, self.registry.set_offline_left)
+        except Stopped:
+            raise
+        except Exception as e:
+            self.log(f"запас офлайна: чтение не вышло ({e!r})", level="warn")
+
     def _open_accounts(self):
         """Открытые окна включённых аккаунтов: g -> [(ник приложения, окно)], L2M - в порядке очереди."""
         out = {}

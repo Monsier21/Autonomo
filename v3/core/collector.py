@@ -2377,13 +2377,16 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                      f"{self.full_text(dlg or [])[:160]}", level="warn")
             return None
         left = self._left_from(dlg)
-        cancel = self.phrase(dlg, ("отмена",), exact=True)
+        # 06.12 (ваш кадр): в окне «Выйти из игры?» кнопки «Нет» / «Да» / «Режим вне игры» - «Отмена» там нет, а прежний
+        # запасной путь (back) мог промахнуться рядом с «Да» (выход из игры). Жмём только «Нет» или «Отмена»; нет их -
+        # крестик самого окна-вопроса справа вверху. «Да» и «Режим вне игры» не трогаем никогда.
+        cancel = [c for c in self.phrase(dlg, ("нет", "отмена"), exact=True) if self._is_button(c[0])]
         if cancel:
-            c = sorted(cancel, key=lambda c: -c[2])[0]
-            self.click(c[1], c[2], f"RF {nick}: «Отмена» (остаток прочитан, офлайн не включаю)")
+            c = sorted(cancel, key=lambda c: (-c[2], c[1]))[0]        # нижняя строка кнопок, самая левая
+            self.click(c[1], c[2], f"RF {nick}: «{c[3].capitalize()}» (остаток прочитан, из игры не выхожу)")
         else:
-            self.log(f"запас офлайна: RF {nick} - в окне нет «Отмена», закрываю обычным путём", level="warn")
-            self.back(g, h, 2)
+            self.log(f"запас офлайна: RF {nick} - в окне нет «Нет»/«Отмена», закрываю крестиком окна-вопроса", level="warn")
+            self.click(x + w * 0.676, y + hh * 0.315, f"RF {nick}: крестик окна «Выйти из игры?»")
         self.log.sleep(1.0)
         if self.win.exists(h) and self.phrase(self.words(g, h), self.OFF_GO[g], exact=True):
             self.log(f"запас офлайна: RF {nick} - окно «Режим вне игры» не закрылось", level="warn")
