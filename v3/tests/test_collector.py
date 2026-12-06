@@ -900,3 +900,26 @@ def test_scenario_game_order():
     assert c.scen_order() == ["l2m", "rf", "vampir"]
     c.unattended = False                                  # у ручного сбора свой порядок (не задан - обычный)
     assert c.scen_order() == ["rf", "vampir", "l2m"]
+
+
+def test_go_rereads_menu_and_falls_back_to_remembered_spot():
+    """06.12 Lakemoredi: подпись «почта» один раз не прочиталась - почту не собрали. Перечитываем, потом жмём по прошлому месту."""
+    c = _c([[]])
+    c.rect = lambda h: (0, 0, 1000, 500)
+    menus = iter([[W("Почта", 800, 400)], [], [], [], [], [], []])
+    c.menu_open = lambda g, h: next(menus, [W("Аукцион", 100, 100)])
+    c.open_menu = lambda g, h: c.menu_open(g, h)
+    c.k = lambda h: 1.0
+    c._menu_up = True
+    state = {"open": True}
+    # меню «пропадает» после клика: проверка «раздел открылся» видит пустой список
+    calls = []
+    orig_click = c.click
+    c.click = lambda *a, **k: (calls.append(a[:2]), state.update(open=False), True)[2]
+    c.trace = lambda *a, **k: None
+    assert c.go("l2m", 1, "почта", lines=[W("Почта", 800, 400)]) in (True, False)
+    first = calls[0]
+    calls.clear()
+    c.menu_open = lambda g, h: [W("Бонусы", 100, 100)] if not calls else []     # подписи «почта» нет, меню открыто
+    c.go("l2m", 1, "почта", lines=[W("Бонусы", 100, 100)])
+    assert calls and abs(calls[0][0] - first[0]) < 1 and abs(calls[0][1] - first[1]) < 1

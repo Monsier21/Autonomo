@@ -192,13 +192,16 @@ class LogReader:
 
     def analyse(self, recs):
         warns = {}
-        facts = {"cycles": 0, "diamonds": [], "shop_skipped": 0, "waits": ""}
+        facts = {"cycles": 0, "diamonds": [], "shop_skipped": 0, "waits": "", "spin": []}
         for r in recs:
             m = str(r.get("msg", ""))
             if any(w in m for w in self.IGNORE):
                 continue
             if r.get("level") in ("warn", "error"):
                 warns.setdefault(self.key(m), {"n": 0, "example": m[:160], "level": r.get("level")})["n"] += 1
+            ms = re.search(r"золотая цель выпала за (\d+) с", m)
+            if ms:
+                facts["spin"].append(int(ms.group(1)))      # время круток - отдельной графой, в «шум» не идёт (ваше решение 06.12)
             mm = re.search(r"алхимий: (\d+)", m)
             if mm:
                 facts["cycles"] += int(mm.group(1))
@@ -228,6 +231,8 @@ class LogReader:
                  f"Алхимия: циклов {facts['cycles']}; алмазы: {'; '.join(facts['diamonds']) or 'нет данных'}"]
         if facts["shop_skipped"]:
             lines.append(f"Магазин пропущен по памяти: {facts['shop_skipped']} раз(а)")
+        if facts["spin"]:
+            lines.append(f"Крутки алхимии: {len(facts['spin'])} шт., {sum(facts['spin'])} с всего (самая долгая {max(facts['spin'])} с)")
         if facts["waits"]:
             lines.append(f"Скорость: {facts['waits']}")
         if repeat:

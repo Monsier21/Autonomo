@@ -471,7 +471,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         # переключатели (≡ открывает и закрывает меню), и запоздавшее первое нажатие + повтор = снова закрыто.
         # Нужно ли нажать ещё раз, решает следующий шаг по свежему (спокойному) снимку экрана.
         # переходы (меню, раздел): нужный экран дальше ждёт сам вызывающий - здесь только короткая проверка
-        quick = (kind == "nav" and "меню" not in why) or "смотрю название предмета" in why
+        quick = (kind == "nav" and "меню" not in why) or "смотрю название предмета" in why \
+            or "эйнхасад" in why.lower()     # 06.12 (ваше решение): окно «энергия Эйнхасад переполнена» - реакция не определяется, ложные «не отреагировала» не пишем
         # «смотрю название»: подсказка гаснет быстрее секунды, детектор реакции её не ловит -
         # 01.12 хроническое ложное «не отреагировала» (5 из 8 прогонов) и лишние 1.7 с на каждую клетку
         with self.log.phase("проверка нажатия (ждём реакцию)"):
@@ -1057,13 +1058,30 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         if lines is None:
             return False
         hit = self.phrase(lines, (label,), exact=True) or self.phrase(lines, (label,)) or self.fuzzy_label(lines, label)
+        _x, _y, _w, hh = self.rect(h)
+        mem = self.__dict__.setdefault("_label_mem", {})
         if not hit:
-            self.trace(f"нет_подписи_{label}", lines)
+            # 06.12 Lakemoredi: «почта» с красной точкой не прочиталась с первого раза - почту не собрали. Перечитываем меню,
+            # потом берём то место, где этот пункт стоял в прошлый раз (меню в игре на одном месте)
+            self.log.sleep(0.8)
+            again = self.menu_open(g, h)
+            if again:
+                hit = self.phrase(again, (label,), exact=True) or self.phrase(again, (label,)) or self.fuzzy_label(again, label)
+            if hit:
+                lines = again
+        if hit:
+            mem[(g, label)] = ((hit[0][1] - _x) / _w, (hit[0][2] - ICON_DY[g] * hh - _y) / hh)
+            tx, ty = hit[0][1], hit[0][2] - ICON_DY[g] * hh
+        elif (g, label) in mem and self.menu_open(g, h):
+            fx_, fy_ = mem[(g, label)]
+            tx, ty = _x + fx_ * _w, _y + fy_ * hh
+            self.log(f"сборщик: {TITLE[g]} - подпись «{label}» не прочиталась, жму где пункт стоял раньше")
+        else:
+            self.trace(f"нет_подписи_{label}", lines, lossless=True)
             self.log(f"сборщик: {TITLE[g]} - подпись «{label}» в меню не прочиталась (след сохранён)", level="warn")
             return False
-        _x, _y, _w, hh = self.rect(h)
         for att in range(2):
-            if not self.click(hit[0][1], hit[0][2] - ICON_DY[g] * hh,
+            if not self.click(tx, ty,
                               f"{TITLE[g]}: раздел «{label}»" + (" (ещё раз: меню всё ещё открыто)" if att else ""),
                               g, h, "меню", label, "nav"):
                 return False

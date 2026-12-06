@@ -98,6 +98,14 @@ def read_strip(strip):
         plus = [s for s in segs if px0 <= s[0] <= px1 and 11 <= s[1] - s[0] <= 34 and 11 <= s[3] - s[2] <= 34
                 and abs((s[1] - s[0]) - (s[3] - s[2])) <= 12]
     if not plus:
+        # 06.12 Hanniba (туман): кольцо «+» рвётся на куски разной высоты (14x30 и обрывки рядом), ни один не похож на крест.
+        # Склеиваем всё, что лежит в зоне кнопки, в одно пятно: если оно почти квадратное - это и есть «+»
+        zone = [sg for sg in segs if px0 - 6 <= sg[0] <= px1 and sg[3] - sg[2] >= 6]
+        if zone:
+            bx = (min(sg[0] for sg in zone), max(sg[1] for sg in zone), min(sg[2] for sg in zone), max(sg[3] for sg in zone))
+            if 11 <= bx[1] - bx[0] <= 40 and 11 <= bx[3] - bx[2] <= 40 and abs((bx[1] - bx[0]) - (bx[3] - bx[2])) <= 12:
+                plus = [bx]
+    if not plus:
         return None, "панель не видна (нет кнопки «+»)"
     left = [s for s in segs if s[1] <= plus[0][0] and (s[3] - s[2]) >= 8]       # обрывки кольца мельче 8 px - не знаки
     digits = []

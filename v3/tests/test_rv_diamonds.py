@@ -87,3 +87,13 @@ def test_vampir_label_only_and_no_value_still_fails_not_guesses(tmp_path):
     r.ctx.ocr.read = staticmethod(lambda pil: [{"text": "Обычный алмаз"}] if pil.size[0] > 1000 else [])
     line = r.read_rv_diamond(3, "Vampir", "Hanniba", "vampir", 1)
     assert "НЕ РАСПОЗНАНО" in line
+
+
+def test_fog_ring_split_plus_still_reads_number():
+    """06.12 Hanniba: в тумане кольцо «+» рвётся на куски - раньше «панель не видна», число 219 не читалось."""
+    import os
+    import numpy as np
+    from PIL import Image
+    from core import l2m_diamonds as D
+    p = os.path.join(os.path.dirname(__file__), "fixtures", "diamond_fog_219.png")
+    assert D.read_strip(np.asarray(Image.open(p).convert("RGB")))[0] == 219

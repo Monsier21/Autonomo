@@ -1,5 +1,6 @@
 """Сборщик, Lineage2M: карты и души, алхимия, магазин адены. Методы подмешиваются в Collector."""
 from .collector_common import (ALCH, ALCH_PLUS6_AS_JEWEL, ALCH_RESET_LEFTOVER, ALCH_TARGETS, CANCEL, JEWEL_RX, L2M_BAG, L2M_SHOP_ICON, L2M_SHOP_SUBS, NOT_GEAR_RX, OCR_SCALE, SectionStop, TUNING, WEAPON_RX, json, np, os, re, time)
+from .errors import Stopped
 
 
 class L2MMixin:
@@ -216,6 +217,11 @@ class L2MMixin:
                     continue
                 if empty >= 6 and time.time() - empty_t0 >= 15:      # анимация призыва - до ~15 с: терпение временем
                     self.log(f"сборщик: L2M {nick} - экран призыва без кнопок, выхожу", level="warn")
+                    try:
+                        self.trace("призыв_без_кнопок", lines, lossless=True)   # 06.12: Өтто - 4 прогона из 4; что на экране - не видно
+                    except Exception as e_:
+                        if isinstance(e_, Stopped):
+                            raise
                     return False
                 self.log.sleep(1.0)
                 continue
