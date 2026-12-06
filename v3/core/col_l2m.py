@@ -44,8 +44,12 @@ class L2MMixin:
                 self.log.sleep(1.0)
                 n = self._open_word(h, nick, word, what)
             if n is None:                                   # поиск не ввёлся и со второго раза - дальше не идём
+                self._verify(g, h, nick, f"{what}: открыть все", False, f"«{word}» не ввелось в поиск сумки")
                 break
             empties += 1 if self._word_empty else 0
+            self._verify(g, h, nick, f"{what}: открыть все", bool(self._word_empty),
+                         f"открыто {n}, поиск пуст" if self._word_empty else
+                         f"открыто {n}, но пустой поиск не подтверждён" + (" (сумка полна)" if getattr(self, "_bag_full", False) else ""))
             total += n
         if empties == len(items) and not getattr(self, "_bag_full", False):
             self.packs_mark(nick, tuple(w for w, _ in items))   # карт/душ в сумке больше нет - запоминаем

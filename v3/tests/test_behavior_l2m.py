@@ -33,7 +33,7 @@ def _col(clock, words):
     c.log = VLog(clock)
     c.clicks = []
     c.rect = lambda h: (0, 0, 1000, 800)
-    c.words = lambda g, h, region=None, scale=None: words()
+    c.words = lambda g, h, region=None, scale=None, fast=False: words()
     c._orange_span = lambda *a, **k: None
     c.click = lambda x, y, why, *a, **k: (c.clicks.append(why), True)[1]
     c.nap = lambda s: None

@@ -1978,6 +1978,94 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             self._one(g, h, nick)
             self._retried = False
 
+    # ---------- проверка итога (слой 2 журнала шагов): только наблюдает и записывает, ничего не перенажимает ----------
+    def _verify_on(self):
+        try:
+            base = getattr(self.log, "base", None)
+            return isinstance(base, str) and not os.path.exists(os.path.join(base, "verify.off"))
+        except Exception:
+            return False
+
+    def _verify(self, g, h, nick, what, ok, detail=""):
+        """Вердикт по итогу шага/раздела: в журнал, в журнал шагов (с кадром окна при неудаче) и в stats["verify"]."""
+        try:
+            if not self._verify_on():
+                return
+            mark = "подтверждено" if ok else "НЕ подтверждено"
+            self.log(f"проверка итога: {TITLE.get(g, g)} {nick} - {what}: {mark}" + (f" ({detail})" if detail else ""),
+                     level="info" if ok else "warn")
+            self.stats.setdefault("verify", []).append({"g": g, "nick": nick, "what": what, "ok": bool(ok), "detail": detail,
+                                                        "t": time.strftime("%H:%M:%S")})
+            sl = self._steps()
+            if sl and sl.enabled:
+                fr = sl.grab_small(self.ctx, self.rect(h)) if (h and not ok) else None
+                sl.step({"src": "verify", "game": g, "nick": nick, "what": what, "ok": bool(ok), "detail": detail}, None, fr)
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
+
+    def _verify_menu(self, g, h, nick, todo, done, starved):
+        """После разделов: меню заново - у пройденных разделов точка должна погаснуть. Открываем меню только если
+        разделы были (иначе лишние секунды на каждом окне)."""
+        if not (todo and self._verify_on()):
+            return
+        try:
+            self.back(g, h, 3, to_menu=True)
+            lines = self.menu_open(g, h) or self.open_menu(g, h)
+            if not lines:
+                self._verify(g, h, nick, "меню после разделов", False, "меню не открылось - точки не проверены")
+                return
+            still = self.dotted(g, h, lines)
+            for label in todo:
+                if label in PAID[g]:
+                    continue                                 # платные (магазин/аукцион) - точка может остаться законно
+                if label in starved:
+                    self._verify(g, h, nick, f"«{label}»", False, "отложено: сумка полна")
+                elif label not in done:
+                    self._verify(g, h, nick, f"«{label}»", False, "точка была, раздел не посещён")
+                else:
+                    self._verify(g, h, nick, f"«{label}»", label not in still,
+                                 "точка погасла" if label not in still else "точка осталась после сбора")
+            for label in still:
+                if label not in todo:
+                    self._verify(g, h, nick, f"«{label}»", False, "точка появилась после сбора (в начале не видели)")
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
+            self.log(f"проверка итога: меню не проверено ({e!r})", level="warn")
+        finally:
+            try:                                             # дальше шаги ждут мир (инвентарь RF жмётся сразу по значку)
+                self.close_menu(g, h)
+                self.back(g, h, 3)
+                self._menu_up = False
+            except Exception as e:
+                if isinstance(e, Stopped):
+                    raise
+
+    def _verify_sleep(self, g, h, nick):
+        """Окно после укладки должно спать: L2M - тёмный экран; RF/Vampir - спящий якорь или текст «Проведите…»."""
+        if not self._verify_on():
+            return
+        try:
+            x, y, w, hh = self.rect(h)
+            scr = self.ctx.grab()
+            if g == "l2m":
+                from . import l2m_diamonds as L2
+                a = scr.crop(x, y, w, hh)
+                ok = a is not None and L2.asleep(a)
+                det = "экран тёмный" if ok else "экран не тёмный"
+            else:
+                gd = self.r.games[g]
+                names = [n for n in self.SLEEP[g] if n in gd.anchors]
+                n, _ = gd.detect(scr, self.win, h, names) if names else (None, 0)
+                ok = bool(n) or self.asleep_text(g, h)
+                det = f"экран {n}" if n else ("текст сна" if ok else "спящий экран не узнан")
+            self._verify(g, h, nick, "окно уложено в сон", ok, det)
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
+            self.log(f"проверка итога: сон окна не проверен ({e!r})", level="warn")
+
     def _one(self, g, h, nick):
         self.cur_h = h                                 # для нажатий без явного окна (закрыть, ОК)
         self._dropped_now = False
@@ -2085,6 +2173,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 lines = self.menu_open(g, h) or self.open_menu(g, h)   # следующий раздел - из меню (свежий снимок)
                 if lines is None:
                     break
+            self._verify_menu(g, h, nick, todo, done, starved)   # слой 2: погасли ли точки у пройденных разделов
             # 29.11 (ваше правило): «нет места в сумке» - не бросаем, а открываем карты/души и гоняем алхимию (освобождает
             # места), потом добираем разделы, где места не хватило
             if g == "l2m" and getattr(self, "_bag_full", False) and (
@@ -2194,6 +2283,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                             self.r.l2m_sleep_if_awake(h, resched=lambda: self.l2m_restart_schedule(h, nick))     # L2M: сразу режим экономии энергии (проверка темноты внутри)
                         else:
                             self.r.settle_window(g, h)       # RF/Vampir: обычным путём агента - расписание/поддержка + сон
+                        self._verify_sleep(g, h, nick)       # слой 2: окно правда спит (только запись)
                         self.r.park(g, h)                    # 05.12: окно отработало и спит - сразу сворачиваем (раньше все висели развёрнутыми до конца прогона и лагали)
                     except Exception as e:
                         if isinstance(e, Stopped):
