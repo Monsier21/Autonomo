@@ -331,3 +331,12 @@ def test_alch_result_slot_detected_from_frames():
         x, y, w, h = [int(v * 1.28) for v in (250, 110, 1543, 875)]       # окно эмулятора в кадре
         assert C.Collector.alch_slot_from(a[y:y + h, x:x + w]) == want
     assert C.Collector.alch_slot_from(np.zeros((100, 100, 3), np.uint8)) is None
+
+
+def test_first_not_soulshot_skips_book_slots():
+    from core.collector import Collector
+    c = Collector.__new__(Collector)
+    c._is_soulshot = lambda a, k: False
+    c._is_redorb = lambda a, k: False
+    assert c._first_not_soulshot(None) == 0
+    assert c._first_not_soulshot(None, {0, 1}) == 2

@@ -879,6 +879,8 @@ class Runner:
                 if n == "l2m_done":
                     return self.l2m_to_sleep(h)
             st, what = self.client_state(g, h)
+            if g != "l2m":
+                self.log(f"укладка: {self.games[g].title} окно {h} - экран '{str(what)[:60]}' ({st})")   # 06.12: у первого RF-окна след не оставался
             if g == "l2m" and st == "ok" and what == "l2m_done":
                 return self.l2m_to_sleep(h)
             if g == "vampir" and st == "bad" and what in ("v_support_toast", "world_menu"):

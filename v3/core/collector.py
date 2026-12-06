@@ -1018,6 +1018,14 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         x, y, w, hh = self.rect(h)
         a = self.ctx.grab().crop(x, y, w, hh)
         dots = reddots.find_dots(a, scale=w / 2560, game=g) if a is not None else []
+        try:                                                 # 06.12 (1715, Thyone): точка мигает/ещё рисуется - второй кадр, объединяем
+            self.log.sleep(1.0)
+            a2 = self.ctx.grab().crop(x, y, w, hh)
+            if a2 is not None:
+                dots = list(dots) + list(reddots.find_dots(a2, scale=w / 2560, game=g))
+        except Exception as e_:
+            if isinstance(e_, Stopped):
+                raise
         want = tuple(l for l in VISIT[g] + PAID[g] if self.label_on(g, l))
         self.menu_case(g, h, lines)
         out = []
@@ -1413,13 +1421,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 # на весь экран (29.11 Hanniba) - ждём покоя и ищем вкладку до 3 раз
                 pace = getattr(self.ctx, "pace", None)
                 c = None
-                for _ in range(3):
-                    if pace:
-                        pace.stable(self.rect(h), h, timeout=6.0)
-                    c = self.phrase(self.words(g, h), (tab,))
+                for _i in range(3):
+                    c = self.phrase(self.words(g, h), (tab,))      # сначала смотрим сразу: вкладка обычно уже видна
                     if c:
                         break
-                    self.log.sleep(1.5)
+                    if pace:
+                        pace.stable(self.rect(h), h, timeout=3.0 if _i else 4.0)
+                    self.log.sleep(0.8)
                 if not c:
                     self.log(f"сборщик: {where} - вкладки «{tab}» нет")
                     continue
@@ -1718,7 +1726,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 got += self.claim_all_button(g, h, f"{TITLE[g]} «{label}»", "почта")
             else:
                 got += self.crawl(g, h, f"{TITLE[g]} «{label}»")
-            if got > before and g == "l2m" and label in ("бонусы", "почта"):
+            if got > before and g == "l2m" and label in ("бонусы", "почта", "сезонный"):
                 self.packs_touch()                       # ваше правило 01.12: пометка «карты/души открыты» сбрасывается только
                                                          # если сработали навыки «бонусы» или «почта» (там приходят карты/души)
             if got == before and not getattr(self, "_bag_full", False):   # места нет - это не «игра изменилась»

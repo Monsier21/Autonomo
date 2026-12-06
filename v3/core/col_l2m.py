@@ -113,6 +113,7 @@ class L2MMixin:
                 self.trace(f"поиск_{lw}", self.words(g, h), lossless=True)
                 return None
         opened = 0
+        skip = set()                                         # клетки с книгами умений («Память Души») - не юзаем
         for n in range(30):
             self.log.check_stop()
             if getattr(self, "_bag_full", False):
@@ -122,7 +123,7 @@ class L2MMixin:
             slot = 0
             if what == "душ" and before is not None:
                 # в поиске «Душ» первой всегда лежат «соски» (заряды души, 153K) - их не трогаем: первая клетка без них
-                slot = self._first_not_soulshot(before)
+                slot = self._first_not_soulshot(before, skip)
             fx, fy = self._at(h, self._slot_pt(slot))
             if before is not None and self._slot_empty(before, w, hh, self._slot_pt(slot)):
                 # список после поиска / после открытия пачки обновляется не сразу: «пусто» признаём, только если
@@ -133,7 +134,7 @@ class L2MMixin:
                     before = self.ctx.grab().crop(x, y, w, hh)
                     if before is None:
                         break
-                    slot = self._first_not_soulshot(before) if what == "душ" else 0
+                    slot = self._first_not_soulshot(before, skip) if what == "душ" else 0
                     if not self._slot_empty(before, w, hh, self._slot_pt(slot)):
                         still = False
                         break
@@ -152,6 +153,20 @@ class L2MMixin:
             if getattr(self, "_bag_full", False):
                 self.log(f"сборщик: L2M {nick} - {what}: сумка переполнена, открыть нечем - не тапаю экран призыва")
                 break
+            dlg = self.full_text(self.words(g, h, region=(0.2, 0.2, 0.8, 0.8), fast=True))
+            if "изучить" in dlg or "изучи" in dlg and "умени" in dlg:
+                # 06.12: поиск «Душ» цепляет книгу «Память Души» - диалог «Изучить умение?»: отмена, клетку пропускаем
+                c = self.phrase(self.words(g, h, region=(0.2, 0.2, 0.8, 0.8)), CANCEL, exact=True)
+                self.log(f"сборщик: L2M {nick} - клетка {slot + 1}: книга умения (диалог «Изучить»), не юзаю - «Отмена»", level="warn")
+                if c:
+                    self.click(c[0][1], c[0][2], f"L2M {nick}: книга умения - «Отмена»", g, h, where, "отмена", "nav")
+                else:
+                    self.back(g, h, 1)
+                skip.add(slot)
+                self.log.sleep(0.5)
+                if len(skip) >= 8:
+                    break
+                continue
             after = self.ctx.grab().crop(x, y, w, hh)
             if before is not None and after is not None and not self._big_change(before, after):
                 self._bag_settle(h)                          # экран мог ещё не смениться - смотрим второй раз
@@ -172,6 +187,7 @@ class L2MMixin:
         bottom = (x, y + hh * 0.84, x + w, y + hh)
         empty = 0
         empty_t0 = None                                      # с какого момента кнопок нет (терпение - по времени)
+        bag_seen = 0
         for _ in range(25):
             self.log.check_stop()
             lines = self.words(g, h, region=(0.0, 0.84, 1.0, 1.0))
@@ -209,6 +225,15 @@ class L2MMixin:
                                "открытие карт", "оранжевая кнопка призыва", "nav")
                     empty = 0
                     continue
+                # 06.12 Муха: после пачки сумка снова на экране (без «Выход») - «Все NNN/128»: пачка открыта
+                full_t = self.full_text(self.words(g, h, region=(0.55, 0.0, 1.0, 0.2), fast=True))
+                if re.search(r"\d{2,3}\s*/\s*1\d{2}", full_t):
+                    bag_seen += 1
+                    if bag_seen >= 2:
+                        self.log(f"сборщик: L2M {nick} - сумка снова на экране, пачка открыта")
+                        return True
+                else:
+                    bag_seen = 0
                 empty += 1                                   # анимация - кнопок ещё нет
                 empty_t0 = empty_t0 or time.time()
                 if empty in (2, 4):                          # как вы в записи: тап внизу по центру - промотать анимацию
@@ -288,8 +313,10 @@ class L2MMixin:
             return False
         m = c.reshape(-1, 3).mean(0)                          # красный шар: среднее ~(158, 76, 69); остальные R ~80-110
         return bool(m[0] > 130 and m[0] - m[1] > 60 and m[0] - m[2] > 60)
-    def _first_not_soulshot(self, a):
+    def _first_not_soulshot(self, a, skip=()):
         for k in range(8):
+            if k in skip:
+                continue
             if not self._is_soulshot(a, k) and not self._is_redorb(a, k):
                 return k
         return 8
@@ -459,7 +486,7 @@ class L2MMixin:
             skip = re.compile(r"результат|подтвердить|коснитесь|алхими|прогноз|слот|получен|ингредиент|предмет|отмена|"
                               r"сбросить|начать|шанс|^\d+$")
             found = []
-            for att in range(4):
+            for att in range(7):
                 # 05.12 Thyone: «Подтвердить» уже есть, а выигранный ромб ещё вспыхивает и название не нарисовано -
                 # читаем до 4 раз с паузой, пока название не появится
                 if att:
@@ -483,6 +510,37 @@ class L2MMixin:
                         except Exception:
                             rk = None
                     found.append((plus, name.strip(), rk))
+                if not found:
+                    # 06.12 06aHa: синее название «+8 Сапоги Авадона» наложено на жёлтую строку эффекта - обычный OCR его не
+                    # видит. Оставляем только синие пиксели (жёлтый в синем канале тёмный) и читаем эту маску
+                    try:
+                        from PIL import Image
+                        x, y, w, hh = self.rect(h)
+                        a = np.asarray(self.ctx.grab().crop(x, y, w, hh))
+                        H, W = a.shape[:2]
+                        band = a[int(H * 0.25):int(H * 0.36), int(W * 0.2):int(W * 0.8), :3].astype(np.int16)
+                        mk = (band[..., 2] > 150) & (band[..., 2] - band[..., 0] > 70)
+                        img = Image.fromarray(np.where(mk, 0, 255).astype(np.uint8)).convert("RGB")
+                        img = img.resize((img.width * 2, img.height * 2))
+                        for ln in (self.ctx.ocr.read(img) if self.ctx.ocr and self.ctx.ocr.available else []):
+                            t = re.sub(r"\s+", " ", (ln.get("text") or "").strip())
+                            t = re.sub(r"^[^\w+]+|[^\w)]+$", "", t)
+                            m = re.match(r"^\+(\d+)\s+(.+)$", t)
+                            if m and len(m.group(2)) >= 4 and guide.lookup(m.group(2).strip()):
+                                nm = m.group(2).strip()
+                                gd = guide.lookup(nm)
+                                rk = gd[1] if gd else None
+                                if not rk:
+                                    try:
+                                        rk = self._itemcat().rank(norm_name(nm))
+                                    except Exception:
+                                        rk = None
+                                found.append((int(m.group(1)), nm, rk or "blue"))     # синий текст = синий грейд
+                                break
+                    except Exception as e_:
+                        if isinstance(e_, Stopped):
+                            raise
+
                 if found:
                     break
             if not found:
