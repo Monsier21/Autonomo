@@ -571,6 +571,15 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             chk = self.phrase(lines, ("проверка",), exact=True)
             if chk:
                 self.click(chk[0][1], chk[0][2], "RF: окно итогов расписания - «Проверка»")
+                # 06.12 (журнал шагов, кадры 0210-0215): итоги висели ПОВЕРХ экрана энергосбережения - после «Проверка»
+                # окно спит («Проведите, чтобы выйти…»), а сбор жал меню/инвентарь по спящему экрану. Будим ещё раз.
+                try:
+                    if h and self.asleep_text(g, h):
+                        self.log("сборщик: RF - под итогами расписания экран сна, бужу")
+                        self.wake(g, h)
+                except Exception as e_:
+                    if isinstance(e_, Stopped):
+                        raise
                 return True
         cancel = [c for c in self.phrase(lines, CANCEL, exact=True) if self._is_button(c[0])]
         conf = [c for c in self.phrase(lines, CONFIRM, exact=True) if self._is_button(c[0])]
@@ -2590,6 +2599,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         else:
             self.notify(text)
         self.log(f"=== СБОРЩИК НАГРАД закончен за {secs} с ===")
+        try:
+            if self._steps():
+                self._steps().stop()
+        except Exception:
+            pass
         if getattr(self, "crew", None):
             self.crew.after_run(t0)                          # разборщик логов: отчёт по прогону
         ok = sum(s["ok"] for g, s in self.stats.items() if g in GAMES_ORDER)

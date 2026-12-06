@@ -923,3 +923,18 @@ def test_go_rereads_menu_and_falls_back_to_remembered_spot():
     c.menu_open = lambda g, h: [W("Бонусы", 100, 100)] if not calls else []     # подписи «почта» нет, меню открыто
     c.go("l2m", 1, "почта", lines=[W("Бонусы", 100, 100)])
     assert calls and abs(calls[0][0] - first[0]) < 1 and abs(calls[0][1] - first[1]) < 1
+
+
+def test_rf_results_popup_over_sleep_wakes_window():
+    from core.collector import Collector
+    c = Collector.__new__(Collector)
+    c.stats = {}
+    clicks, woke = [], []
+    c.log = lambda *a, **k: None
+    c.click = lambda x, y, why, *a, **k: clicks.append(why) or True
+    c.phrase = lambda lines, words, exact=False, region=None: [("проверка", 10, 20, "проверка", (0, 0, 1, 1))] if "проверка" in words else []
+    c.full_text = lambda lines: "итоги расписания развед."
+    c.asleep_text = lambda g, h: True
+    c.wake = lambda g, h: woke.append(h)
+    assert c.handle_popup("rf", 7, []) is True
+    assert clicks and woke == [7]

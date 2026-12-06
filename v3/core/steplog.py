@@ -30,6 +30,7 @@ class StepLog:
         self.q = queue.Queue(maxsize=48)
         self.lost = 0
         self.last_any = time.time()
+        self.stopped = False
         self.t = None
         self._lock = threading.Lock()
 
@@ -96,8 +97,9 @@ class StepLog:
     KEYFRAME_EVERY = 15
 
     def _keyframe(self):
-        """Тишина без нажатий дольше KEYFRAME_EVERY с - кадр экрана (ожидание, зависание, анимация): видно, что было на экране."""
-        if not self.dir or time.time() - self.last_any < self.KEYFRAME_EVERY:
+        """Тишина без нажатий дольше KEYFRAME_EVERY с - кадр экрана (ожидание, зависание, анимация): видно, что было на экране.
+        Только пока идёт прогон (после stop() не пишем - иначе кадры копятся круглые сутки)."""
+        if not self.dir or self.stopped or time.time() - self.last_any < self.KEYFRAME_EVERY:
             return
         self.last_any = time.time()
         b = _screen_small()
@@ -128,9 +130,14 @@ class StepLog:
             except Exception:
                 pass
 
+    def stop(self):
+        """Прогон закончен: кадры ожидания больше не пишем (нажатия вне прогона - пишутся, если были)."""
+        self.stopped = True
+
     def reset(self):
         """Новый прогон - новая папка."""
         with self._lock:
+            self.stopped = False
             self.dir = None
             self.n = 0
             self.lost = 0
