@@ -938,3 +938,4 @@ def test_rf_results_popup_over_sleep_wakes_window():
     c.wake = lambda g, h: woke.append(h)
     assert c.handle_popup("rf", 7, []) is True
     assert clicks and woke == [7]
+    assert 7 in c._rf_sched_over              # при укладке окно пойдёт запуском расписания, а не «уже спит»

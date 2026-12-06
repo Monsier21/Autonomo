@@ -571,6 +571,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             chk = self.phrase(lines, ("проверка",), exact=True)
             if chk:
                 self.click(chk[0][1], chk[0][2], "RF: окно итогов расписания - «Проверка»")
+                if h:                                   # расписание кончилось - при укладке окна запустить его заново
+                    self.__dict__.setdefault("_rf_sched_over", set()).add(h)
                 # 06.12 (журнал шагов, кадры 0210-0215): итоги висели ПОВЕРХ экрана энергосбережения - после «Проверка»
                 # окно спит («Проведите, чтобы выйти…»), а сбор жал меню/инвентарь по спящему экрану. Будим ещё раз.
                 try:
@@ -2296,6 +2298,17 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                                         raise
                                     self.log(f"сборщик: L2M {nick} - расписание не запущено: {e_!r}", level="warn")
                             self.r.l2m_sleep_if_awake(h, resched=lambda: self.l2m_restart_schedule(h, nick))     # L2M: сразу режим экономии энергии (проверка темноты внутри)
+                        elif g == "rf" and h in self.__dict__.get("_rf_sched_over", set()):
+                            # 06.12 15:53 RF Brinisbar (вы: «в сон не кинули»): расписание кончилось (было окно итогов), а
+                            # укладка увидела «В режиме ожидания» (это сон БЕЗ автобоя) и сочла окно готовым. Если были итоги -
+                            # будим и проводим окно обычным путём агента: меню -> расписание -> «Начать» -> сон.
+                            self._rf_sched_over.discard(h)
+                            self.log(f"сборщик: RF {nick} - расписание закончилось (было окно итогов) - запускаю заново")
+                            self.wake(g, h)
+                            ok_, _ = self.r.run_client(g, h, 1)
+                            self._settle_ok = ok_
+                            self._verify(g, h, nick, "расписание RF запущено заново", bool(ok_),
+                                         "движок прошёл до конца" if ok_ else "движок не дошёл до конца")
                         else:
                             self._settle_ok = self.r.settle_window(g, h)   # RF/Vampir: обычным путём агента - расписание/поддержка + сон
                         self._verify_sleep(g, h, nick)       # слой 2: окно правда спит (только запись)
