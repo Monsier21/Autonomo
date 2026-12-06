@@ -74,3 +74,36 @@ def test_verify_sleep_window_already_offscreen_not_yet_min(tmp_path):
     c._settle_ok = True
     c._verify_sleep("rf", 5, "Hanniba")
     assert c.stats["verify"][0]["ok"] is True
+
+
+def test_mail_dot_left_schedules_retry_once(tmp_path):
+    c = _c(tmp_path)
+    c.back = lambda *a, **k: None
+    c.close_menu = lambda *a, **k: None
+    c.menu_open = lambda g, h: [("m", [])]
+    c.dotted = lambda g, h, lines: ["почта"]
+    c._mail_second = False
+    c._verify_menu("l2m", 1, "1715", ["почта"], {"почта"}, [])
+    assert c._mail_retry is True
+    c._mail_retry, c._mail_second = False, True          # второй заход - снова не планируем
+    c._verify_menu("l2m", 1, "1715", ["почта"], {"почта"}, [])
+    assert c._mail_retry is False
+
+
+def test_mail_again_waits_rest_of_minute_and_claims(tmp_path):
+    import time as T
+    c = _c(tmp_path)
+    slept = []
+    c.log.sleep = lambda s: slept.append(s)
+    c.back = lambda *a, **k: None
+    c.close_menu = lambda *a, **k: None
+    c.open_menu = lambda g, h: [("m", [])]
+    c.menu_open = lambda g, h: [("m", [])]
+    c.dotted = lambda g, h, lines: []
+    calls = []
+    c._claim_section = lambda g, h, nick, label, lines: calls.append(label) or 1
+    c._open_packs = lambda g, h, nick: 0
+    c._mail_t = T.time() - 20
+    assert c._mail_again("l2m", 1, "1715") == 1
+    assert calls == ["почта"] and 35 < slept[0] <= 42
+    assert c.stats["verify"][-1]["ok"] is True

@@ -512,7 +512,7 @@ class Runner:
                     self._quiet_dia = True
                     try:
                         line = self.read_l2m_diamond(idx, game, nick, h)
-                        if not ("отправлено:" in line or "проба:" in line):
+                        if not ("отправлено:" in line or "проба:" in line or "отложено:" in line):
                             pace = getattr(self.ctx, "pace", None)
                             x, y, w, hh = self.win.rect(h)
                             if pace:
@@ -524,7 +524,7 @@ class Runner:
                         self._quiet_dia = False
                 else:
                     line = self.read_rv_diamond(idx, game, nick, kind, h)
-                good = "отправлено:" in line or "проба:" in line
+                good = "отправлено:" in line or "проба:" in line or "отложено:" in line
                 if not good and "НЕ РАСПОЗНАНО" in line and kind == "l2m":
                     self.log(f"алмазы {game} / {nick}: во время цикла не видно (телепорт/загрузка) - дочитаю в конце")
                     return
@@ -952,18 +952,44 @@ class Runner:
         # PUT «установить число» - повторять безопасно. Бэкенд иногда отвечает дольше 10 с (30.11 12:10-12:16: три отправки
         # подряд ReadTimeout, потом всё снова быстро): ждём до 25 с и пробуем ещё до 3 раз с паузой.
         last = 0, ""
-        for att in range(3):
+        # 06.12 21:51-22:10: приложение не отвечало - три окна по 3 x 25 с (~4 мин прогона впустую). Если приложение уже
+        # не ответило в этом прогоне (5 мин), пробуем один раз и коротко; неотправленное число досылаем в конце прогона.
+        slow = time.time() < getattr(self, "_app_slow_until", 0)
+        tries, tmo = (1, 6) if slow else (3, 25)
+        for att in range(tries):
             try:
                 r = requests.request(method, st.get("DiamondsUrl", "http://localhost:4000").replace("//localhost", "//127.0.0.1").rstrip("/") + path,
-                                     data=json.dumps(body, ensure_ascii=False).encode("utf-8"), timeout=25,
+                                     data=json.dumps(body, ensure_ascii=False).encode("utf-8"), timeout=tmo,
                                      headers={"X-Diamonds-Token": tok, "Content-Type": "application/json"})
+                self._app_slow_until = 0
                 return r.status_code, r.text[:200]
             except Exception as e:
                 last = 0, f"ошибка запроса: {e!r}"[:200]
-                if att < 2:
-                    self.log(f"алмазы: приложение не ответило ({e.__class__.__name__}) - повтор {att + 2} из 3", level="warn")
+                self._app_slow_until = time.time() + 300
+                if att < tries - 1:
+                    self.log(f"алмазы: приложение не ответило ({e.__class__.__name__}) - повтор {att + 2} из {tries}", level="warn")
                     self.log.sleep(4.0)
         return last
+
+    def flush_pending_diamonds(self):
+        """Конец прогона: дослать числа алмазов, которые не ушли (приложение не отвечало). -> (отправлено, осталось)."""
+        pend = getattr(self, "_dia_pending", None) or {}
+        if not pend:
+            return 0, 0
+        self._app_slow_until = 0                           # к концу прогона приложение могло ожить - полные попытки
+        sent = 0
+        for key, body in list(pend.items()):
+            code, text = self._diamond_http("PUT", "/api/diamonds", body)
+            if code == 200:
+                sent += 1
+                pend.pop(key, None)
+                self.log(f"алмазы {body['game']} / {body['nickname']}: дослано в конце прогона: {body['amount']}")
+            else:
+                self.log(f"алмазы {body['game']} / {body['nickname']}: и в конце прогона не отправлено ({code} {text[:80]})",
+                         level="warn")
+                if code == 0:
+                    break                                  # приложение по-прежнему молчит - остальные не мучаем
+        return sent, len(pend)
 
     def _diamond_shot(self, img, tag):
         try:
@@ -1337,9 +1363,14 @@ class Runner:
         self._last_rw(idx, amount)
         if str(self._v1_settings().get("DiamondsDryRun", "1")).strip() == "1":
             return tag + f"проба: прочитано {amount} (не отправлено)"
-        code, text = self._diamond_http("PUT", "/api/diamonds", {"game": game, "nickname": nick, "amount": amount})
+        body_ = {"game": game, "nickname": nick, "amount": amount}
+        code, text = self._diamond_http("PUT", "/api/diamonds", body_)
         if code == 200:
+            (getattr(self, "_dia_pending", None) or {}).pop(f"{game}|{nick}", None)
             return tag + f"отправлено: {amount}" + (f" ⚠️ проверьте: {sus}" if sus else "") + f" | {code} {text}"
+        if code == 0:                                      # приложение не ответило - не ошибка чтения: дошлём в конце прогона
+            self.__dict__.setdefault("_dia_pending", {})[f"{game}|{nick}"] = body_
+            return tag + f"отложено: {amount} - приложение не ответило, дошлю в конце прогона"
         return tag + f"ОШИБКА отправки: {code} {text}"
 
     def read_diamonds(self, from_app=True, pre=None):
@@ -1389,9 +1420,14 @@ class Runner:
                         raise
                     line = f"алмазы {game} / {nick}: ОШИБКА чтения ({e!r})"[:300]
             res.append(line)
-            self.log(line.replace(" | ", " ").split(' {"')[0], level="info" if "отправлено:" in line else "warn")
+            self.log(line.replace(" | ", " ").split(' {"')[0], level="info" if ("отправлено:" in line or "отложено:" in line) else "warn")
             if h:
                 self.settle_window(kind, h)
+        try:
+            self.flush_pending_diamonds()                  # не ушедшие (приложение молчало) - ещё раз в конце
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
         sent = sum(1 for l in res if "отправлено:" in l)
         secs = int(time.time() - t0)
         self.log(f"алмазы: отправлено {sent} из {len(res)} за {secs // 60} мин {secs % 60} с")

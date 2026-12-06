@@ -711,6 +711,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             if self.click(b[0][1], b[0][2], f"{where}: «Получить все»" + (f" ({presses})" if presses > 1 else ""),
                           g, h, where, "получить все", "claim"):
                 got += 1
+                self._mail_t = time.time()              # игра: «Получить все» - не чаще раза в минуту
         return got
 
     def auction_claim(self, g, h, where):
@@ -1749,7 +1750,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 line = self.r.read_diamond_for(g, h, nick) or line
             if line:
                 self.log(("сборщик: " + line.replace(" | ", " ").split(' {"')[0]),
-                         level="info" if "отправлено:" in line else "warn")
+                         level="info" if ("отправлено:" in line or "отложено:" in line) else "warn")
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
@@ -2028,6 +2029,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 else:
                     self._verify(g, h, nick, f"«{label}»", label not in still,
                                  "точка погасла" if label not in still else "точка осталась после сбора")
+                    if g == "l2m" and label == "почта" and label in still and not getattr(self, "_mail_second", False):
+                        self._mail_retry = True               # ваше решение 06.12: вернуться к почте в конце окна
             for label in still:
                 if label not in todo:
                     self._verify(g, h, nick, f"«{label}»", False, "точка появилась после сбора (в начале не видели)")
@@ -2083,11 +2086,43 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 raise
             self.log(f"проверка итога: сон окна не проверен ({e!r})", level="warn")
 
+    def _mail_again(self, g, h, nick):
+        """Ваше решение 06.12 (1715: «В игре произошла ошибка. Попробуйте снова через несколько минут», письмо осталось):
+        точка почты не погасла - в конце окна заходим в почту ещё раз и жмём «Получить все» (игра разрешает раз в минуту,
+        поэтому ждём остаток минуты). Один раз на окно. Письма по одному не открываем."""
+        self._mail_retry, self._mail_second = False, True
+        got = 0
+        try:
+            wait = 62 - (time.time() - getattr(self, "_mail_t", 0))
+            self.log(f"сборщик: L2M {nick} - почта не забралась (точка осталась) - захожу ещё раз"
+                     + (f", жду {int(wait)} с (игра даёт «Получить все» раз в минуту)" if wait > 0 else ""))
+            if wait > 0:
+                self.log.sleep(wait)
+            self.close_menu(g, h)
+            self.back(g, h, 3)
+            lines = self.open_menu(g, h)
+            if not lines:
+                self._verify(g, h, nick, "«почта» (второй заход)", False, "меню не открылось")
+                return 0
+            try:
+                got = self._claim_section(g, h, nick, "почта", lines)
+            except SectionStop:
+                pass
+            self._verify_menu(g, h, nick, ["почта"], {"почта"}, [])
+            if got:
+                got += self._open_packs(g, h, nick)         # из почты приходят карты/души
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
+            self.log(f"сборщик: L2M {nick} - второй заход в почту не удался ({e!r})", level="warn")
+        return got
+
     def _one(self, g, h, nick):
         self.cur_h = h                                 # для нажатий без явного окна (закрыть, ОК)
         self._dropped_now = False
         self._bag_full, self._nick = False, nick
         self._packs_dirty = False
+        self._mail_retry, self._mail_second = False, False
         self._bag_free = None                          # свободных клеток по последнему чтению сумки (None - не знаем)
         self._menu_up = False
         self.stats.setdefault(g, {"ok": 0, "all": 0, "got": 0})
@@ -2233,6 +2268,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                     got += self.l2m_shop(h, nick)
                 except SectionStop:
                     self.back(g, h, 3)
+            if g == "l2m" and getattr(self, "_mail_retry", False) and not (only and only[1] not in ("morning",)):
+                got += self._mail_again(g, h, nick)
             if g == "l2m":
                 self._bag_state_put(nick, full_hit=bool(recovering))
             if g == "rf" and not (only and only[1] not in ("morning",)):
@@ -2712,6 +2749,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         ansc = self.stats.get("answers", {})
         if ansc:
             notes = [", ".join(f"{self.ANS_TEXT.get(k, k)} {v}" for k, v in ansc.items()) + " - ваши ответы"] + notes
+        try:                                                  # алмазы, которые не ушли (приложение молчало) - досылаем до отчёта
+            sent_, left_ = self.r.flush_pending_diamonds()
+            if left_:
+                self.stats.setdefault("notes", []).append(f"алмазы: {left_} окон не отправлено - приложение не отвечает")
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
         sus_block = ""
         try:                                                  # слой 3: что требует внимания (по журналу шагов и проверкам)
             from . import steplog as _sl
