@@ -486,6 +486,8 @@ class Agent:
                         self._after_drops()
                     if not only and not simulated:        # имитация не отмечает день как собранный
                         self._collect_mark()
+                    if not only and not simulated:
+                        self._read_left_missing()          # 06.12: «сбор наград» из приложения тоже читает остаток офлайна
                 elif kind == "check":
                     ready, total, summary = self.runner.check_all(source)
                     self.last_check = time.time()

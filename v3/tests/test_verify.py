@@ -58,6 +58,19 @@ def test_verify_sleep_minimized_trusts_settle(tmp_path):
     class W:
         def is_min(self, h): return True
     c.win = W()
+    c.ctx = type("X", (), {"grab": lambda s: type("S", (), {"crop": lambda s, *a: None})()})()
     c._settle_ok = True
     c._verify_sleep("rf", 5, "Brinisbar")
     assert c.stats["verify"][0]["ok"] is True and "свёрнуто" in c.stats["verify"][0]["detail"]
+
+
+def test_verify_sleep_window_already_offscreen_not_yet_min(tmp_path):
+    c = _c(tmp_path)
+    class W:
+        def is_min(self, h): return False          # асинхронное сворачивание ещё не отметилось
+    c.win = W()
+    c.rect = lambda h: (-32000, -32000, 160, 28)
+    c.ctx = type("X", (), {"grab": lambda s: type("S", (), {"crop": lambda s, *a: None})()})()
+    c._settle_ok = True
+    c._verify_sleep("rf", 5, "Hanniba")
+    assert c.stats["verify"][0]["ok"] is True

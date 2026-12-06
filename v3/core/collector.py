@@ -2049,7 +2049,15 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         if not self._verify_on():
             return
         try:
-            if self.win.is_min(h):
+            # 06.12 15:52 RF Hanniba: движок сворачивает окно асинхронно - is_min ещё False, а окно уже за экраном (кадр
+            # чёрный, вырезка пустая). Свёрнутым считаем и окно, которое уже ушло за экран.
+            x0, y0, w0, h0 = self.rect(h)
+            gone = x0 <= -30000 or y0 <= -30000 or self.ctx.grab().crop(x0, y0, w0, h0) is None
+            if not gone and not self.win.is_min(h):
+                self.log.sleep(0.6)                          # сворачивание могло только начаться
+                x0, y0, w0, h0 = self.rect(h)
+                gone = x0 <= -30000 or y0 <= -30000
+            if gone or self.win.is_min(h):
                 ok = getattr(self, "_settle_ok", None)
                 self._verify(g, h, nick, "окно уложено в сон", bool(ok),
                              "окно свёрнуто после укладки, укладка: " + ("дошла до сна" if ok else "не подтвердила сон"))
