@@ -43,8 +43,9 @@ class StepLog:
         self._prune(root)
         self.dir = os.path.join(root, "steps_" + time.strftime("%Y%m%d_%H%M%S"))
         os.makedirs(self.dir, exist_ok=True)
-        self.t = threading.Thread(target=self._loop, daemon=True, name="steplog")
-        self.t.start()
+        if self.t is None or not self.t.is_alive():     # поток записи один на всё время агента (не по одному на прогон)
+            self.t = threading.Thread(target=self._loop, daemon=True, name="steplog")
+            self.t.start()
 
     def _prune(self, root):
         try:

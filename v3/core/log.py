@@ -89,6 +89,7 @@ class Log:
     # без единой строки в журнале, причину приходилось гадать)
     SILENCE_STEPS = (30, 60, 120, 240, 480, 900)
     SILENCE_POLL = 5
+    STOP_GRACE = 90               # «Стоп» нажат, прогон молчит дольше - перезапуск агента
 
     def start_silence_watch(self):
         if self._silence_started:
@@ -117,10 +118,16 @@ class Log:
             if tid == threading.get_ident() or names.get(tid) == "silence-watch":
                 continue
             st = [f for f in traceback.extract_stack(fr) if os.sep + "core" + os.sep in f.filename or f.filename.endswith("agent.py")]
+            if not st and tid == self.last_thread:
+                out.append(f"{names.get(tid, tid)}: (поток прогона вне Python - в системном вызове)")
             if st:
                 out.append(f"{names.get(tid, tid)}: " + " <- ".join(f"{os.path.basename(f.filename)}:{f.lineno} {f.name}"
                                                                for f in reversed(st[-3:])))
-        return " | ".join(out[:6])
+        # 06.12: поток прогона - первым, и потоков не 6, а все: утром 2 ч зависания список обрезался на помощниках,
+        # и где стоял сам прогон, видно не было
+        lt = self.last_thread
+        out.sort(key=lambda x: 0 if lt and x.startswith(f"{names.get(lt, lt)}:") else 1)
+        return " | ".join(out[:12])
 
     def _silence_loop(self):
         told, tick = 0, None
@@ -133,6 +140,13 @@ class Log:
                 if tick != self.last_tick:
                     told, tick = 0, self.last_tick
                 gap = time.time() - self.last_tick
+                if self.stop_flag.is_set() and gap >= self.STOP_GRACE and getattr(self, "hang_cb", None) \
+                        and getattr(self, "_stop_escalated", None) != self.run_id:
+                    # 06.12 (вы: «после Стопа всё равно идёт процесс»): «Стоп» нажат, а прогон 90 с молчит и не закончился -
+                    # поток застрял там, где флаг «Стоп» не проверяется (системный вызов). Не ждём 15 мин - перезапуск
+                    self._stop_escalated = self.run_id
+                    self.hang_cb(gap)
+                    continue
                 if told < len(self.SILENCE_STEPS) and gap >= self.SILENCE_STEPS[told]:
                     told += 1
                     where = self._all_threads() or self._where(self.last_thread)
