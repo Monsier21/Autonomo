@@ -445,6 +445,38 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         except Exception as e:
             self.log(f"сборщик: след не записан ({e!r})", level="warn")
 
+    def _steps(self):
+        sl = self.__dict__.get("_steplog")
+        if sl is None:
+            try:
+                from .steplog import StepLog
+                base = getattr(self.log, "base", None)
+                sl = self._steplog = StepLog(base, self.log) if isinstance(base, str) and os.path.isdir(base) else False   # без настоящего журнала (тесты) - не пишем
+            except Exception:
+                sl = self._steplog = False
+        return sl or None
+
+    def _step_begin(self, h):
+        """Кадр окна ДО нажатия (для журнала шагов). Никогда не мешает нажатию."""
+        try:
+            sl = self._steps()
+            if sl and sl.enabled and h:
+                return sl.grab_small(self.ctx, self.rect(h))
+        except Exception:
+            pass
+        return None
+
+    def _step_end(self, h, before, g, why, where, label, kind, x, y, react, double=False):
+        try:
+            sl = self._steps()
+            if not (sl and sl.enabled):
+                return
+            after = sl.grab_small(self.ctx, self.rect(h)) if h else None
+            sl.step({"game": g, "nick": getattr(self, "_nick", None), "where": where, "label": label, "kind": kind,
+                     "why": why, "x": int(x), "y": int(y), "react": react, "double": double}, before, after)
+        except Exception:
+            pass
+
     def click(self, x, y, why, g=None, h=None, where="", label="", kind="safe"):
         """kind: safe (закрыть/отмена - без вопроса), nav, claim, dot, confirm, paid - через gate."""
         if kind in ("claim", "dot") and getattr(self, "_bag_full", False):
@@ -458,6 +490,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             # текст «до» - тот, по которому решили нажать (только что прочитан); новое распознавание не нужно
             self.trace(f"до_{why}", getattr(self, "_last_lines", None))
         h = h or getattr(self, "cur_h", None)
+        sb = self._step_begin(h)
         btn_case = self._btn_case_prepare(g, h, x, y, label, kind)   # снимок кнопки ДО нажатия
         film = getattr(self, "film", None)
         if film:
@@ -466,6 +499,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         if not (h and pace):
             self.ctx.inp.click(int(x), int(y), hover=True, after=0.08, quick_hover=True)
             self.log.sleep(0.9)
+            self._step_end(h, sb, g, why, where, label, kind, x, y, None)
             return True
         # нажал -> убедился: ждём реакцию игры (дольше, если тормозит). Сами НЕ повторяем: многие кнопки -
         # переключатели (≡ открывает и закрывает меню), и запоздавшее первое нажатие + повтор = снова закрыто.
@@ -479,6 +513,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             ok = pace.click(h, self.rect(h), lambda: self.ctx.inp.click(int(x), int(y), hover=True, after=0.08, quick_hover=True),
                             retries=0, why=why, quick=quick, pos=(x, y))
         self._last_react = ok
+        self._step_end(h, sb, g, why, where, label, kind, x, y, bool(ok))
         if ok and btn_case:
             self._btn_case_save(btn_case)
         if not ok and not quick:
@@ -1354,8 +1389,10 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         film = getattr(self, "film", None)
         if film:
             film.mark(x, y, why)
+        sb = self._step_begin(h)
         self.ctx.inp.dclick(int(x), int(y))
         self.log.sleep(1.0)
+        self._step_end(h, sb, g, why, where, label, kind, x, y, None, double=True)
         return True
 
 
@@ -2424,6 +2461,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         picks = [(игра, ник), ...] - прогон выбранных окон из приложения, по порядку «Очереди»; окно, уже прогнанное в эти
         игровые сутки, пропускается, если не force («Всё равно» в приложении)."""
         t0 = time.time()
+        try:
+            if self._steps():
+                self._steps().reset()                # новая папка журнала шагов на каждый прогон
+        except Exception:
+            pass
         try:
             from .sampler import RunSampler
             self.sampler = RunSampler()
