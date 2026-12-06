@@ -5,6 +5,7 @@ import io
 import json
 import os
 import queue
+import re
 import threading
 import time
 
@@ -31,6 +32,7 @@ class StepLog:
         self.lost = 0
         self.last_any = time.time()
         self.stopped = False
+        self.notable = []          # для итога прогона: нет реакции / «НЕ подтверждено» / предупреждения
         self.t = None
         self._lock = threading.Lock()
 
@@ -76,6 +78,8 @@ class StepLog:
                 n = self.n
             self.last_any = time.time()
             rec = dict(rec, n=n, t=time.strftime("%H:%M:%S"))
+            if (rec.get("react") is False) or (rec.get("src") == "verify" and not rec.get("ok")):
+                self.notable.append(dict(rec, frames=[f"{n:04d}_a.jpg" if before else None, f"{n:04d}_b.jpg" if after else None]))
             try:
                 self.q.put_nowait((rec, before, after))
             except queue.Full:
@@ -89,6 +93,9 @@ class StepLog:
         """Строка журнала агента в хронологию прогона (без кадров). Пишется только когда прогон уже начался (есть папка)."""
         if not (self.enabled and self.dir):
             return
+        if level in ("warn", "error") and not msg.startswith(("проверка итога", "Тестировщик")) and "не отреагировала" not in msg:
+            self.notable.append({"src": "log", "level": level, "msg": msg[:300], "t": time.strftime("%H:%M:%S"),
+                                 "near": self.n})       # кадры - у ближайшего шага (near)
         try:
             self.q.put_nowait(({"src": "log", "level": level, "msg": msg[:300], "n": 0, "t": time.strftime("%H:%M:%S")}, None, None))
         except Exception:
@@ -138,6 +145,7 @@ class StepLog:
         """Новый прогон - новая папка."""
         with self._lock:
             self.stopped = False
+            self.notable = []
             self.dir = None
             self.n = 0
             self.lost = 0
@@ -208,3 +216,49 @@ def _raw_hook(self, kind, info, run):
 
 
 StepLog.raw_hook = _raw_hook
+
+
+# ---------- слой 3: итог прогона - список подозрительного с кадрами ----------
+NOISE = ("тишина ", "сравнение с прошлыми прогонами", "профиль прогона", "эйнхасад", "не прочитаны подписи",
+         "материалов алхимии не хватает")   # шум: ни на что в прогоне не влияет (подписи - для Тестировщика)
+
+
+def summarize(sl, max_tg=6):
+    """(строки для Telegram, путь summary.md) по notable журнала шагов. Ничего не решает - только собирает."""
+    if not (sl and sl.enabled and sl.dir):
+        return [], None
+    items, seen = [], {}
+    for r in sl.notable:
+        if r.get("src") == "verify":
+            key = ("v", r.get("nick"), r.get("what"))
+            text = f"{r.get('nick')}: {r.get('what')} - НЕ подтверждено ({r.get('detail')})"
+        elif r.get("react") is False:
+            key = ("r", r.get("nick"), r.get("why"))
+            text = f"{r.get('nick') or '?'}: «{r.get('why')}» - игра не отреагировала"
+        else:
+            if any(k in r.get("msg", "").lower() for k in NOISE):
+                continue
+            key = ("l", r.get("msg", "")[:80])
+            text = re.sub(r"^(сборщик|укладка|алмазы|кладовщик): ", "", r.get("msg", ""))
+        if key in seen:
+            seen[key]["count"] += 1
+            continue
+        it = {"t": r.get("t"), "text": text, "count": 1, "n": r.get("n") or r.get("near"),
+              "frames": [f for f in (r.get("frames") or []) if f], "kind": key[0]}
+        seen[key] = it
+        items.append(it)
+    path = os.path.join(sl.dir, "summary.md")
+    order = {"v": 0, "l": 1, "r": 2}                   # сначала невыполненное, потом сбои, потом «нет реакции»
+    items.sort(key=lambda i: (order[i["kind"]], i["t"] or ""))
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(f"# Требует внимания: {len(items)}\n\nПапка: {sl.dir}\n\n")
+            for i in items:
+                fr = ", ".join(i["frames"]) or (f"кадры у шага {i['n']:04d}" if i["n"] else "")
+                f.write(f"- {i['t']} {i['text']}" + (f" (x{i['count']})" if i["count"] > 1 else "") + (f" - {fr}" if fr else "") + "\n")
+    except Exception:
+        path = None
+    tg = [i["text"][:140] + (f" (x{i['count']})" if i["count"] > 1 else "") for i in items[:max_tg]]
+    if len(items) > max_tg:
+        tg.append(f"…и ещё {len(items) - max_tg}")
+    return tg, path

@@ -81,3 +81,30 @@ def test_log_event_and_keyframe(tmp_path, monkeypatch):
     _wait(p, 3)
     rows = [json.loads(l) for l in open(p, encoding="utf-8")]
     assert {r.get("src") for r in rows} >= {"log", "keyframe"}
+
+
+def test_summarize_groups_and_orders(tmp_path):
+    import core.steplog as S
+    os.makedirs(tmp_path / "shots")
+    sl = StepLog(str(tmp_path))
+    sl.step({"why": "закрываю сумку", "nick": "Муха", "react": False}, b"a", b"b")
+    sl.step({"why": "закрываю сумку", "nick": "Муха", "react": False}, b"a", b"b")
+    sl.step({"why": "ок", "nick": "Муха", "react": True})
+    sl.step({"src": "verify", "nick": "1715", "what": "«почта»", "ok": False, "detail": "точка осталась"}, None, b"f")
+    sl.event("сборщик: RF - меню не открылось", "warn")
+    sl.event("тишина 30 с, идёт «паузы»", "warn")        # шум - не попадает
+    sl.event("проверка итога: дубль", "warn")            # уже есть как verify
+    tg, path = S.summarize(sl)
+    assert tg[0].startswith("1715: «почта» - НЕ подтверждено")
+    assert any("меню не открылось" in x for x in tg)
+    assert any("закрываю сумку" in x and "(x2)" in x for x in tg)
+    assert len(tg) == 3
+    txt = open(path, encoding="utf-8").read()
+    assert "0001_a.jpg" in txt and "Требует внимания: 3" in txt
+
+
+def test_summarize_empty_without_run(tmp_path):
+    import core.steplog as S
+    assert S.summarize(None) == ([], None)
+    os.makedirs(tmp_path / "shots")
+    assert S.summarize(StepLog(str(tmp_path))) == ([], None)

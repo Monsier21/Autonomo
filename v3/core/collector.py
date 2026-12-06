@@ -2688,9 +2688,19 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
         ansc = self.stats.get("answers", {})
         if ansc:
             notes = [", ".join(f"{self.ANS_TEXT.get(k, k)} {v}" for k, v in ansc.items()) + " - ваши ответы"] + notes
+        sus_block = ""
+        try:                                                  # слой 3: что требует внимания (по журналу шагов и проверкам)
+            from . import steplog as _sl
+            sus, sus_path = _sl.summarize(self._steps()) if self._verify_on() else ([], None)
+            sus_block = ("\n\n🔎 Требует внимания:\n• " + "\n• ".join(sus)) if sus else ""
+            if sus_path:
+                self.log(f"сборщик: итог прогона - подозрительное: {len(sus)} (список с кадрами: {sus_path})")
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
         text = (f"🎁 Сбор наград · {secs // 60} мин {secs % 60:02d} с\n\n" + "\n".join(lines)
                 + ("\n\n" + "\n".join(alch_lines) if alch_lines else "")
-                + ("\n\n💰 Покупки за адены:\n💰 " + "\n💰 ".join(paid) if paid else "") + ("\n\n⚠️ " + "\n⚠️ ".join(notes) if notes else ""))
+                + ("\n\n💰 Покупки за адены:\n💰 " + "\n💰 ".join(paid) if paid else "") + ("\n\n⚠️ " + "\n⚠️ ".join(notes) if notes else "") + sus_block)
         if picks and getattr(self, "unattended", False) and not lines and not paid and not ansc:
             self.log("сборщик: ничего не прогонялось - в Telegram не пишу")      # без спама от умной очереди
         else:
