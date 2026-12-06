@@ -144,3 +144,29 @@ def key_vk(vk, times=1):
         time.sleep(0.03)
         user32.keybd_event(vk, 0, 2, 0)
         time.sleep(0.05)
+
+
+# ---- журнал шагов: перехват всего ввода (core/steplog.install ставит HOOK); без HOOK - ничего не меняется
+HOOK = None
+
+
+def _wrap(kind, fn, describe):
+    def w(*a, **k):
+        hk = HOOK
+        if hk is None:
+            return fn(*a, **k)
+        try:
+            info = describe(*a, **k)
+        except Exception:
+            info = {}
+        return hk(kind, info, lambda: fn(*a, **k))
+    w.__name__ = fn.__name__
+    w.__doc__ = fn.__doc__
+    return w
+
+
+click = _wrap("click", click, lambda x, y, *a, **k: {"x": int(x), "y": int(y)})
+dclick = _wrap("dclick", dclick, lambda x, y: {"x": int(x), "y": int(y)})
+swipe = _wrap("swipe", swipe, lambda x1, y1, x2, y2, *a, **k: {"x": int(x1), "y": int(y1), "x2": int(x2), "y2": int(y2)})
+type_text = _wrap("type", type_text, lambda text: {"text": text if len(text) <= 12 else f"<{len(text)} симв.>"})
+key_vk = _wrap("key", key_vk, lambda vk, times=1: {"vk": vk, "times": times})

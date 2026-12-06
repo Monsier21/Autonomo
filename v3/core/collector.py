@@ -446,21 +446,19 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             self.log(f"сборщик: след не записан ({e!r})", level="warn")
 
     def _steps(self):
-        sl = self.__dict__.get("_steplog")
-        if sl is None:
-            try:
-                from .steplog import StepLog
-                base = getattr(self.log, "base", None)
-                sl = self._steplog = StepLog(base, self.log) if isinstance(base, str) and os.path.isdir(base) else False   # без настоящего журнала (тесты) - не пишем
-            except Exception:
-                sl = self._steplog = False
-        return sl or None
+        try:
+            from . import steplog
+            return steplog.get()
+        except Exception:
+            return None
 
     def _step_begin(self, h):
         """Кадр окна ДО нажатия (для журнала шагов). Никогда не мешает нажатию."""
         try:
             sl = self._steps()
             if sl and sl.enabled and h:
+                from . import steplog
+                steplog.quiet(True)                  # этот шаг пишем сами (с реакцией), низкоуровневый дубль гасим
                 return sl.grab_small(self.ctx, self.rect(h))
         except Exception:
             pass
@@ -471,6 +469,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             sl = self._steps()
             if not (sl and sl.enabled):
                 return
+            from . import steplog
+            steplog.quiet(False)
             after = sl.grab_small(self.ctx, self.rect(h)) if h else None
             sl.step({"game": g, "nick": getattr(self, "_nick", None), "where": where, "label": label, "kind": kind,
                      "why": why, "x": int(x), "y": int(y), "react": react, "double": double}, before, after)

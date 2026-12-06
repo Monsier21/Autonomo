@@ -75,6 +75,12 @@ class Log:
                 f.write(json.dumps(ev, ensure_ascii=False) + "\n")
             self.last_msg, self.last_tick = msg, time.time()
             self.last_thread = threading.get_ident()
+        try:                                       # единая хронология прогона: строки журнала идут в steps.jsonl рядом с шагами
+            from . import steplog
+            if steplog.INSTANCE is not None:
+                steplog.INSTANCE.event(msg, level)
+        except Exception:
+            pass
         self.start_silence_watch()
         if self.api and self.run_id:
             self.api.event(self.run_id, {**ev, "ts": now.astimezone().isoformat(timespec="seconds")}, shot)

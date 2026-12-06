@@ -47,3 +47,37 @@ def test_never_raises_on_bad_input(tmp_path):
     sl = StepLog(str(tmp_path))
     sl.step({"x": object()}, 5, 6)          # не сериализуется / не байты - молча
     assert sl.grab_small(object(), (0, 0, 10, 10)) is None
+
+
+def test_raw_hook_wraps_input_and_collector_quiet(tmp_path):
+    import core.steplog as S
+    os.makedirs(tmp_path / "shots")
+    sl = StepLog(str(tmp_path))
+    calls = []
+    S.quiet(False)
+    sl.raw_hook("type", {"text": "abc"}, lambda: calls.append(1))
+    S.quiet(True)                                    # шаг пишет сборщик сам - дубль не нужен
+    sl.raw_hook("type", {"text": "zzz"}, lambda: calls.append(2))
+    S.quiet(False)
+    assert calls == [1, 2]                           # ввод выполняется всегда
+    p = os.path.join(sl.dir, "steps.jsonl")
+    _wait(p, 1)
+    rows = [json.loads(l) for l in open(p, encoding="utf-8")]
+    assert len(rows) == 1 and rows[0]["src"] == "raw" and rows[0]["text"] == "abc" and "caller" in rows[0]
+
+
+def test_log_event_and_keyframe(tmp_path, monkeypatch):
+    import core.steplog as S
+    os.makedirs(tmp_path / "shots")
+    sl = StepLog(str(tmp_path))
+    sl.event("до начала - не пишем")
+    assert sl.dir is None
+    sl.step({"why": "первый"})
+    sl.event("строка журнала", "warn")
+    monkeypatch.setattr(S, "_screen_small", lambda: b"KF")
+    sl.last_any = 0
+    sl._keyframe()
+    p = os.path.join(sl.dir, "steps.jsonl")
+    _wait(p, 3)
+    rows = [json.loads(l) for l in open(p, encoding="utf-8")]
+    assert {r.get("src") for r in rows} >= {"log", "keyframe"}

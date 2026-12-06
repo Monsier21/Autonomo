@@ -29,6 +29,7 @@ class StepLog:
         self.n = 0
         self.q = queue.Queue(maxsize=48)
         self.lost = 0
+        self.last_any = time.time()
         self.t = None
         self._lock = threading.Lock()
 
@@ -72,6 +73,7 @@ class StepLog:
                 self._start()
                 self.n += 1
                 n = self.n
+            self.last_any = time.time()
             rec = dict(rec, n=n, t=time.strftime("%H:%M:%S"))
             try:
                 self.q.put_nowait((rec, before, after))
@@ -82,9 +84,36 @@ class StepLog:
         except Exception:
             pass
 
+    def event(self, msg, level="info"):
+        """Строка журнала агента в хронологию прогона (без кадров). Пишется только когда прогон уже начался (есть папка)."""
+        if not (self.enabled and self.dir):
+            return
+        try:
+            self.q.put_nowait(({"src": "log", "level": level, "msg": msg[:300], "n": 0, "t": time.strftime("%H:%M:%S")}, None, None))
+        except Exception:
+            pass
+
+    KEYFRAME_EVERY = 15
+
+    def _keyframe(self):
+        """Тишина без нажатий дольше KEYFRAME_EVERY с - кадр экрана (ожидание, зависание, анимация): видно, что было на экране."""
+        if not self.dir or time.time() - self.last_any < self.KEYFRAME_EVERY:
+            return
+        self.last_any = time.time()
+        b = _screen_small()
+        if b:
+            self.n += 1
+            self.step({"src": "keyframe", "why": "кадр ожидания"}, None, b)
+
     def _loop(self):
         while True:
-            rec, b, a = self.q.get()
+            try:
+                rec, b, a = self.q.get(timeout=self.KEYFRAME_EVERY)
+            except queue.Empty:
+                self._keyframe()
+                continue
+            if rec.get("src") != "log":
+                self.last_any = time.time()
             try:
                 if b:
                     rec["before"] = f"{rec['n']:04d}_a.jpg"
@@ -105,3 +134,70 @@ class StepLog:
             self.dir = None
             self.n = 0
             self.lost = 0
+
+
+INSTANCE = None
+_tl = threading.local()
+
+
+def get():
+    return INSTANCE
+
+
+def install(base, log=None):
+    """Один журнал на агента + перехват ВСЕХ нажатий на уровне модуля ввода (запуск клиентов, укладка, движок, сборщик)."""
+    global INSTANCE
+    try:
+        from . import inputs
+        INSTANCE = StepLog(base, log)
+        inputs.HOOK = INSTANCE.raw_hook
+        return INSTANCE
+    except Exception:
+        return None
+
+
+def quiet(on):
+    """Сборщик пишет свой шаг сам (с проверкой реакции) - на это время низкоуровневую запись в этом потоке гасим.
+    Само истекает через 30 с, если «снять» забыли."""
+    _tl.until = time.time() + 30 if on else 0
+
+
+def _screen_small():
+    try:
+        from . import vision
+        scr = vision.grab()
+        return _small(scr.pil())
+    except Exception:
+        return None
+
+
+def _caller():
+    """Кто нажал: модуль.функция:строка первого кадра стека вне inputs/steplog."""
+    import sys
+    try:
+        f = sys._getframe(3)
+        while f and f.f_globals.get("__name__", "").endswith(("inputs", "steplog")):
+            f = f.f_back
+        return f"{f.f_globals.get('__name__', '?').split('.')[-1]}.{f.f_code.co_name}:{f.f_lineno}" if f else "?"
+    except Exception:
+        return "?"
+
+
+def _raw_hook(self, kind, info, run):
+    """Обёртка вокруг низкоуровневого ввода: кадр экрана до/после (только для мыши), запись, сам ввод всегда выполняется."""
+    if not self.enabled or time.time() < getattr(_tl, "until", 0):
+        return run()
+    mouse = kind in ("click", "dclick", "swipe")
+    before = _screen_small() if mouse else None
+    caller = _caller()
+    try:
+        return run()
+    finally:
+        try:
+            after = _screen_small() if mouse else None
+            self.step(dict(info, src="raw", kind=kind, caller=caller), before, after)
+        except Exception:
+            pass
+
+
+StepLog.raw_hook = _raw_hook

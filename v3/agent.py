@@ -85,6 +85,11 @@ class Agent:
             pass
         self.api = AppApi(self.cfg.get("app", "url", fallback="http://localhost:4000"), self.cfg.get("app", "token", fallback=""))
         self.log = Log(BASE, self.api)
+        try:
+            from core import steplog
+            steplog.install(BASE, self.log)       # журнал шагов: весь ввод агента (кадры до/после)
+        except Exception:
+            pass
         self.log.hang_cb = self._hang_restart
         self.tg = Telegram(self.cfg.get("telegram", "token", fallback=""), self.cfg.get("telegram", "chat", fallback=""),
                            lambda chat: save_cfg_value("telegram", "chat", chat))
