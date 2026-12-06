@@ -8,7 +8,7 @@ from PIL import Image
 # Якоря, которые ищутся только по ярким пикселям (чёрное в картинке - «любой фон»). Остальные - всей картинкой.
 TRANSBLACK_PREFIX = ("rf_", "l2m_", "pu_", "rfl_", "nl_")
 TRANSBLACK_NAMES = {"world_menu", "popup_title_b", "v_sleep", "v_curlist", "v_support_on", "v_support_toast"}
-DARK_CHECK = {"rf_sleep", "v_sleep", "v_curlist", "v_support_toast"}   # серые надписи «спящих» экранов: вокруг должен быть тёмный фон
+DARK_CHECK = {"rf_sleep", "rf_done", "v_sleep", "v_curlist", "v_support_toast"}   # серые надписи «спящих» экранов: вокруг должен быть тёмный фон. rf_done (06.12 16:06): «В режиме ожидания» узнавалось на светлом снегу мира RF - окно сочли спящим и бросили бодрствующим
 
 
 class Screen:
