@@ -85,6 +85,7 @@ class Agent:
             pass
         self.api = AppApi(self.cfg.get("app", "url", fallback="http://localhost:4000"), self.cfg.get("app", "token", fallback=""))
         self.log = Log(BASE, self.api)
+        self.log.hang_cb = self._hang_restart
         self.tg = Telegram(self.cfg.get("telegram", "token", fallback=""), self.cfg.get("telegram", "chat", fallback=""),
                            lambda chat: save_cfg_value("telegram", "chat", chat))
         # человечный ритм: разброс клика и пауз, плавный курсор (выключить: [human] enabled = off)
@@ -1272,6 +1273,14 @@ class Agent:
                 self.deployer.tick()
             except Exception as e:
                 self.log(f"деплой: ошибка {e!r}", level="error")
+
+    def _hang_restart(self, gap):
+        """Прогон молчит 15 мин: поток завис (так 06.12 Vampir висел 2 ч) - перезапускаем агента, раньше это делал только человек."""
+        if getattr(self, "_hang_restarting", False):
+            return
+        self._hang_restarting = True
+        self.log(f"прогон завис ({int(gap)} с тишины) - перезапускаю агента сам, стек в logs/hang_*.txt", level="error")
+        self.restart_self()
 
     def restart_self(self):
         """Перезапуск через задачу «GameLauncher v3 RESTART» (создаётся setup_quick_start.bat): закроет этого агента

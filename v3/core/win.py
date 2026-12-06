@@ -83,16 +83,18 @@ def is_max(h):
 
 
 def restore(h):
-    user32.ShowWindow(h, SW_RESTORE)
+    user32.ShowWindowAsync(h, SW_RESTORE)      # 06.12: синхронный ShowWindow виснет навсегда на окне, которое грузится/не отвечает
 
 
 def minimize(h):
     """Свернуть, не делая окно активным (SW_SHOWMINNOACTIVE) - фокус пользователя не прыгает."""
-    user32.ShowWindow(h, 7)
+    user32.ShowWindowAsync(h, 7)
 
 
 def move(h, x, y, w, hh):
-    user32.MoveWindow(h, int(x), int(y), int(w), int(hh), True)
+    # 06.12: MoveWindow ждёт ответа окна - у грузящегося Vampir висел часами (прогон встал на 2 ч). SWP_ASYNCWINDOWPOS
+    # (0x4000) возвращается сразу; NOZORDER|NOACTIVATE - фокус и порядок окон не трогаем
+    user32.SetWindowPos(h, 0, int(x), int(y), int(w), int(hh), 0x4000 | 0x0004 | 0x0010)
 
 
 def foreground():
@@ -111,7 +113,7 @@ def activate(h):
     for _ in range(3):
         user32.keybd_event(0x12, 0, 0, 0)        # Alt вниз-вверх снимает блокировку смены активного окна
         user32.keybd_event(0x12, 0, 2, 0)
-        user32.ShowWindow(h, 5)
+        user32.ShowWindowAsync(h, 5)
         user32.BringWindowToTop(h)
         user32.SetForegroundWindow(h)
         time.sleep(0.08)

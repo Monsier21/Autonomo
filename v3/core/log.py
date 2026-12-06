@@ -130,6 +130,17 @@ class Log:
                 if told < len(self.SILENCE_STEPS) and gap >= self.SILENCE_STEPS[told]:
                     told += 1
                     where = self._all_threads() or self._where(self.last_thread)
+                    if gap >= 120 and not getattr(self, "_hang_dumped", None) == tick:
+                        # 06.12: полный стек ВСЕХ потоков (в т.ч. застрявших в системном вызове) - в файл: по нему видно, где встало
+                        self._hang_dumped = tick
+                        try:
+                            import faulthandler
+                            hp = os.path.join(self.logdir, "hang_" + dt.datetime.now().strftime("%Y%m%d_%H%M%S") + ".txt")
+                            with open(hp, "w", encoding="utf-8") as hf:
+                                faulthandler.dump_traceback(file=hf, all_threads=True)
+                            where += f" [полный стек: {os.path.basename(hp)}]"
+                        except Exception:
+                            pass
                     now = dt.datetime.now()
                     ev = {"ts": now.astimezone().isoformat(timespec="seconds"), "level": "warn",
                           "msg": f"тишина {int(gap)} с, идёт «{self.cat}»: {where}", **self.ctx}
@@ -140,6 +151,8 @@ class Log:
                             f.write(json.dumps({**ev, "ts": now.isoformat(timespec="seconds")}, ensure_ascii=False) + "\n")
                     if self.api and self.run_id:
                         self.api.event(self.run_id, ev, None)
+                    if gap >= self.SILENCE_STEPS[-1] and getattr(self, "hang_cb", None):
+                        self.hang_cb(gap)         # 15 мин полной тишины в прогоне = поток завис в системном вызове, «Стоп» его не достанет
             except Exception:
                 pass
 
