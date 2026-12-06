@@ -51,3 +51,13 @@ def test_verify_menu_skips_when_no_sections(tmp_path):
     c.menu_open = lambda g, h: (_ for _ in ()).throw(AssertionError("меню открывать не нужно"))
     c._verify_menu("l2m", 1, "x", [], set(), [])
     assert "verify" not in c.stats
+
+
+def test_verify_sleep_minimized_trusts_settle(tmp_path):
+    c = _c(tmp_path)
+    class W:
+        def is_min(self, h): return True
+    c.win = W()
+    c._settle_ok = True
+    c._verify_sleep("rf", 5, "Brinisbar")
+    assert c.stats["verify"][0]["ok"] is True and "свёрнуто" in c.stats["verify"][0]["detail"]

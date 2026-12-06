@@ -2043,10 +2043,17 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                     raise
 
     def _verify_sleep(self, g, h, nick):
-        """Окно после укладки должно спать: L2M - тёмный экран; RF/Vampir - спящий якорь или текст «Проведите…»."""
+        """Окно после укладки должно спать: L2M - тёмный экран; RF/Vampir - спящий якорь или текст «Проведите…».
+        06.12: движок RF после укладки сам сворачивает окно - кадр чёрный, это не «не спит»: тогда верим итогу укладки
+        (движок дошёл до rf_done/rf_sleep), окно ради проверки не разворачиваем."""
         if not self._verify_on():
             return
         try:
+            if self.win.is_min(h):
+                ok = getattr(self, "_settle_ok", None)
+                self._verify(g, h, nick, "окно уложено в сон", bool(ok),
+                             "окно свёрнуто после укладки, укладка: " + ("дошла до сна" if ok else "не подтвердила сон"))
+                return
             x, y, w, hh = self.rect(h)
             scr = self.ctx.grab()
             if g == "l2m":
@@ -2282,7 +2289,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                                     self.log(f"сборщик: L2M {nick} - расписание не запущено: {e_!r}", level="warn")
                             self.r.l2m_sleep_if_awake(h, resched=lambda: self.l2m_restart_schedule(h, nick))     # L2M: сразу режим экономии энергии (проверка темноты внутри)
                         else:
-                            self.r.settle_window(g, h)       # RF/Vampir: обычным путём агента - расписание/поддержка + сон
+                            self._settle_ok = self.r.settle_window(g, h)   # RF/Vampir: обычным путём агента - расписание/поддержка + сон
                         self._verify_sleep(g, h, nick)       # слой 2: окно правда спит (только запись)
                         self.r.park(g, h)                    # 05.12: окно отработало и спит - сразу сворачиваем (раньше все висели развёрнутыми до конца прогона и лагали)
                     except Exception as e:

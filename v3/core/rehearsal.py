@@ -217,6 +217,7 @@ def rehearse(rec_dir, base, skill=None, nick="репетиция"):
 
     c = Collector(Runner(), log, lambda *a, **k: None, allow={"buy", "market", "chests", "dismantle"}, base=base)
     c.mode, c.tracing, c.stats, c.enabled = "auto", False, {}, {}
+    c._steps = lambda: None                          # репетиция (Тестировщик) не пишет в журнал шагов настоящих прогонов
     c.only = (g, skill, nick)
     c.shop_done = lambda *a, **k: False             # репетиция не трогает настоящую память магазина
     c.shop_mark = lambda *a, **k: None
