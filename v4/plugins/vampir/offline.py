@@ -1,3 +1,4 @@
+from autonomo.i18n import T  # noqa: E402
 """Vampir: the offline remainder on the saving screen ("Remaining ..."). Moved from core/collector.py verbatim."""
 
 
@@ -11,6 +12,6 @@ class VampirOfflineMixin:
         lines = self.words(g, h)
         left = self._left_from(lines)
         if not left:
-            self.log(f"запас офлайна: Vampir {nick} - на экране нет «Осталось ...»; вижу: {self.full_text(lines)[:160]}",
+            self.log(T("vampir.offline.offline_reserve_vampir_there_is", nick=nick, v=self.full_text(lines)[:160]),
                      level="warn")
         return left

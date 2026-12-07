@@ -3,6 +3,7 @@
 The window-run hooks are moved from Collector._one verbatim (the `g == "rf"` branches). Skill code - plugins/rf/skills.py.
 Enabled in config.ini: [autonomo] rf = on (by default - the former Collector._one).
 """
+from autonomo.i18n import T  # noqa: E402
 from autonomo.contracts import GamePlugin
 from core.collector_common import SectionStop, Stopped
 from core.routine import GameHooks
@@ -54,7 +55,7 @@ class RFPlugin(GamePlugin, GameHooks):
                 # the window sleeps ("Swipe to exit…"), and the collection pressed the menu/inventory on the sleeping screen. We wake once more.
                 try:
                     if h and col.asleep_text("rf", h):
-                        col.log("сборщик: RF - под итогами расписания экран сна, бужу")
+                        col.log(T("rf.plugin.collector_rf_sleep_screen_under"))
                         col.wake("rf", h)
                 except Exception as e_:
                     if isinstance(e_, Stopped):
@@ -77,7 +78,7 @@ class RFPlugin(GamePlugin, GameHooks):
     def offline_prepare(self, col, h, nick, where):
         x, y, w, hh = col.rect(h)
         # RF: the window cross (as in the recording) - the game intercepts the closing and asks "Leave the game?"
-        col.log(f"сборщик: RF {nick} - крестик окна → жду вопрос «Выйти из игры?»")
+        col.log(T("rf.plugin.collector_rf_the_window_cross", nick=nick))
         # exactly PRESSING the cross (as in the recording): on the system "close" command the game closes without a question
         # (28.11 an RF window closed that way). The cross place is by the recording: 34 px from the frame's right edge, 18 px from the top
         col.click(x + w - 34, y + 18, f"RF {nick}: крестик окна (офлайн)", "rf", h, where, "крестик окна", "offline")
@@ -90,13 +91,12 @@ class RFPlugin(GamePlugin, GameHooks):
             if col.phrase(dlg0, self.off_go, exact=True):
                 break
         if not col.win.exists(h):
-            col.log(f"сборщик: RF {nick} - окно закрылось БЕЗ вопроса про режим вне игры (офлайн не включён) - "
-                     "агент перезапустит окно по расписанию", level="error")
-            col.notify(f"⚠️ RF {nick}: окно закрылось без режима вне игры - офлайн не включён")
+            col.log(T("rf.plugin.collector_rf_the_window_closed", nick=nick), level="error")
+            col.notify(T("rf.plugin.rf_the_window_closed_without", nick=nick))
             return None
         if not (dlg0 and col.phrase(dlg0, self.off_go, exact=True)):
             col.trace("нет_режим_вне_игры", dlg0 or [])
-            col.log(f"сборщик: RF {nick} - после крестика нет «Режим вне игры» (след сохранён)", level="warn")
+            col.log(T("rf.plugin.collector_rf_after_the_cross", nick=nick), level="warn")
             return None
         return dlg0
 
@@ -158,7 +158,7 @@ class RFPlugin(GamePlugin, GameHooks):
             except Exception as e:
                 if isinstance(e, Stopped):
                     raise
-                col.log(f"сборщик: RF {nick} - инвентарь: сбой {e!r}", level="warn")
+                col.log(T("rf.plugin.collector_rf_inventory_failure", nick=nick, e=e), level="warn")
 
     def settle(self, col, g, h, nick):
         if h in col.__dict__.get("_rf_sched_over", set()):
@@ -166,7 +166,7 @@ class RFPlugin(GamePlugin, GameHooks):
             # the putting-to-rest saw "In standby mode" (that is sleep WITHOUT auto-battle) and deemed the window ready. If there were results -
             # we wake and take the window through the agent's ordinary path: menu -> schedule -> "Start" -> sleep.
             col._rf_sched_over.discard(h)
-            col.log(f"сборщик: RF {nick} - расписание закончилось (было окно итогов) - запускаю заново")
+            col.log(T("rf.plugin.collector_rf_the_schedule_ended", nick=nick))
             col.wake(g, h)
             ok_, _ = col.r.run_client(g, h, 1)
             col._settle_ok = ok_

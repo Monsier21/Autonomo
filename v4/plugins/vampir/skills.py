@@ -1,4 +1,5 @@
 """Collector, Vampir: portraits, bag (mass opening and disassembly), market/clan/shop. The methods are mixed into Collector."""
+from autonomo.i18n import T  # noqa: E402
 from core.collector_common import (CANCEL, Stopped, TAP_CLOSE, re, reddots)
 from plugins.vampir.layout import VB
 
@@ -165,10 +166,10 @@ class VampirMixin:
         if load is None:
             # 30.11 13:21: the fill is not read - no reason to skip (as in RF): the mass action windows check
             # their captions themselves, the number is only for the log
-            self.log(f"сборщик: Vampir {nick} - заполнение сумки не прочитано, продолжаю без числа", level="warn")
+            self.log(T("vampir.skills.collector_vampir_the_bag_fill", nick=nick), level="warn")
             load = (0.0, 0, 0)
         else:
-            self.log(f"сборщик: Vampir {nick} - сумка заполнена на {load[0]:g}% ({load[1]}/{load[2]})")
+            self.log(T("vampir.skills.collector_vampir_the_bag_is", nick=nick, v=load[0], v2=load[1], v3=load[2]))
         got = 0
         try:
             if chests:
@@ -195,7 +196,7 @@ class VampirMixin:
                 break
             self.log.sleep(1.2)
             if not self._vamp_dialog_open(h, TITLE_D):
-                self.log(f"сборщик: Vampir {nick} - окно массового использования не открылось", level="warn")
+                self.log(T("vampir.skills.collector_vampir_the_mass_use", nick=nick), level="warn")
                 break
             if tab == "билет призыва":
                 self.click(*self._vp(h, VB["tab_ticket"]), "вкладка «Билет призыва»")
@@ -203,7 +204,7 @@ class VampirMixin:
             sel = self._vamp_sel(h)
             txt = self.full_text(self.words(g, h)).lower()
             if "нет предметов" in txt or (sel is not None and sel[1] == 0):
-                self.log(f"сборщик: Vampir {nick} - вкладка «{tab}»: предметов нет")
+                self.log(T("vampir.skills.collector_vampir_tab_no_items", nick=nick, tab=tab))
                 self._vamp_close_dialog(h, TITLE_D)
                 continue
             if self.click(*self._vp(h, VB["use"]), f"Vampir {nick}: «Использовать» ({tab})", g, h, "сумка", "использовать", "claim"):
@@ -219,11 +220,11 @@ class VampirMixin:
             return 0
         self.log.sleep(1.2)
         if not self._vamp_dialog_open(h, TITLE_D):
-            self.log(f"сборщик: Vampir {nick} - окно массового разбора не открылось", level="warn")
+            self.log(T("vampir.skills.collector_vampir_the_mass_disassembly", nick=nick), level="warn")
             return 0
         sel = self._vamp_sel(h)
         if sel is not None and sel[0] == 0:
-            self.log(f"сборщик: Vampir {nick} - разбирать нечего (выбрано 0)")
+            self.log(T("vampir.skills.collector_vampir_nothing_to_disassemble", nick=nick))
             self._vamp_close_dialog(h, TITLE_D)
             return 0
         got = 0
@@ -267,7 +268,7 @@ class VampirMixin:
             if c:
                 lines = self.words(g, h)
                 if "нет товаров" in self.full_text(lines):
-                    self.log(f"сборщик: Vampir {nick} - оптовая покупка: «нет товаров» - на сегодня всё уже куплено")
+                    self.log(T("vampir.skills.collector_vampir_bulk_purchase_everythin", nick=nick))
                     self.stats.setdefault("paid", []).append(f"Vampir {nick}: оптовая покупка - уже всё куплено")
                     cc = self.phrase(lines, CANCEL, exact=True)
                     if cc:
@@ -276,7 +277,7 @@ class VampirMixin:
                     return
                 if not self.phrase(lines, ("оптовая покупка",)) or "выбрать все" not in self.full_text(lines):
                     shot = self.log.shot(self.ctx.grab(), "collector_bulk")
-                    self.log(f"сборщик: Vampir {nick} - окно «Оптовая покупка» не открылось - снимок", level="warn", shot=shot)
+                    self.log(T("vampir.skills.collector_vampir_the_window_did", nick=nick), level="warn", shot=shot)
                 ack = self.phrase(lines, ("я подтверждаю",))
                 if ack:
                     self.click(ack[0][1] - 20, ack[0][2], "Vampir магазин: галочка «я подтверждаю»", g, h, "магазин", "я подтверждаю", "nav")

@@ -1,3 +1,4 @@
+from autonomo.i18n import T  # noqa: E402
 """Vampir: reading diamonds (the "Ordinary diamond" row in the expanded list, fallback crops and digit references). Moved from
 core/cycle.py (the common read_rv_diamond split by game verbatim: only the Vampir branches stayed). Runner - through
 VampirDiamondsMixin."""
@@ -119,7 +120,7 @@ class VampirDiamondsMixin:
             val = read() or ""
         if not val:
             shot = self._diamond_shot(window(), kind)
-            self.log(f"{tag}не прочитано (чтения: {raws[-6:]})", level="warn", shot=shot)
+            self.log(T("vampir.diamonds.not_read_readings", tag=tag, v=raws[-6:]), level="warn", shot=shot)
             self._diamond_http("PUT", "/api/diamonds/fail", {"game": game, "nickname": nick, "reason": "число не распознано"})
             return tag + "НЕ РАСПОЗНАНО, ничего не отправлено"
         def reread():

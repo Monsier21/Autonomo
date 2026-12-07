@@ -1,4 +1,5 @@
 """Vampir: "character died", fast saving mode, waking. Moved from core/cycle.py verbatim."""
+from autonomo.i18n import T  # noqa: E402
 import time  # noqa: F401
 
 from core import vision  # noqa: F401
@@ -37,7 +38,7 @@ class VampirRunnerMixin:
             txt = vision.norm_text(" ".join(l["text"] for l in self.ctx.ocr.read(scr.pil(x, y, w, hh))))
         if (n or "спящего режима" in txt) and ("режим поддержки" in txt or not (self.ctx.ocr and self.ctx.ocr.available)):
             return True
-        self.log(f"проверка: Vampir окно {h} - после экономного режима «Режим поддержки» не видно, включаю поддержку через меню")
+        self.log(T("vampir.runner.check_vampir_window_after_the", h=h))
         if n or "спящего режима" in txt:
             self.vampir_wake(h)
         return False

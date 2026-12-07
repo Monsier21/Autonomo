@@ -1,4 +1,5 @@
 """Collector, RF: auction (red dots), event, inventory analysis. The methods are mixed into Collector."""
+from autonomo.i18n import T  # noqa: E402
 from core.collector_common import (CLAIM, SectionStop, Stopped, TAP_CLOSE, np, re, reddots, time)
 from plugins.rf.layout import RB, RF_BOARD, RF_EVENT_CLOSE, RF_EVENT_DOT, RF_EVENT_ICON
 
@@ -92,7 +93,7 @@ class RFMixin:
         self.log.sleep(1.5)
         self.handle_popup(g, h, self.words(g, h))
         if len(self.rf_grey_cells(h)) >= len(cells):
-            self.log(f"{where}: поле не открылось - купонов больше нет")
+            self.log(T("rf.skills.the_field_did_not_open", where=where))
             self._draw_done = True
             return False
         return True
@@ -157,7 +158,7 @@ class RFMixin:
                 self.log.sleep(1.5)
                 continue
             if not got:
-                self.log(f"сборщик: {where} - в пункте нечего забрать; {getattr(self, '_cal_info', '') or 'не календарь'}")
+                self.log(T("rf.skills.collector_nothing_to_collect_in", where=where, v=getattr(self, '_cal_info', '') or 'не календарь'))
                 self.trace("событие_ничего_не_нашли", lines, lossless=True)
             break
         return got
@@ -188,7 +189,7 @@ class RFMixin:
                 self.log.sleep(1.2)
                 got += self.rf_event_content(g, h, where)
                 if any(abs(px - dx) < 40 * k and abs(py - dy) < 40 * k for px, py in self.rf_list_dots(h)):
-                    self.log(f"сборщик: {where} - после обхода у пункта красный ромб остался (награды откроются позже или не распознаны)", level="warn")
+                    self.log(T("rf.skills.collector_after_the_walk_the", where=where), level="warn")
                 continue
             if scrolls >= 3:
                 break
@@ -196,7 +197,7 @@ class RFMixin:
             from autonomo.platform.pace import local_diff, sig
             col = lambda: sig(self.ctx.grab().crop(int(x + w * 0.70), y, int(w * 0.20), hh))
             before = col()
-            self.log(f"сборщик: {where} - листаю список событий ({scrolls})")
+            self.log(T("rf.skills.collector_scrolling_the_events_list", where=where, scrolls=scrolls))
             self.ctx.inp.swipe(int(x + w * 0.79), int(y + hh * 0.78), int(x + w * 0.79), int(y + hh * 0.29), steps=30, dur=0.5)
             self.log.sleep(1.0 * self.k(h))
             if local_diff(before, col()) < 6:
@@ -212,7 +213,7 @@ class RFMixin:
         dots = reddots.find_dots(a, scale=w / 2560, game=g) if a is not None else []
         ex, ey = RF_EVENT_DOT
         if not any(abs(dx / w - ex) < 0.012 and abs(dy / hh - ey) < 0.02 for dx, dy, _ in dots):
-            self.log(f"сборщик: RF {nick} - у значка «Событие» красной точки нет")
+            self.log(T("rf.skills.collector_rf_the_event_icon", nick=nick))
             return 0
         if not self.click(x + w * RF_EVENT_ICON[0], y + hh * RF_EVENT_ICON[1], "RF: значок «Событие» (верхняя панель)",
                           g, h, "панель", "событие", "nav"):
@@ -250,8 +251,7 @@ class RFMixin:
         sec_dots = self._rf_auc_dots(h, 0.0, 0.075)
         worlds = [d for d in sec_dots if d[0] < 0.31]
         usual = [d for d in sec_dots if d[0] >= 0.31]
-        self.log(f"сборщик: RF {nick} - аукцион, точки в шапке: мировой рынок={'да' if worlds else 'нет'}, "
-                 f"обычный аукцион={'да' if usual else 'нет'}")
+        self.log(T("rf.skills.collector_rf_auction_dots_in", nick=nick, v='да' if worlds else 'нет', v2='да' if usual else 'нет'))
         for sec, has in (("мировой рынок", worlds), ("обычный аукцион", usual)):
             self.log.check_stop()
             # 05.12: the "ordinary auction" dot in the header is dim and was not found (ordinary=no with a dot in the menu) - the section
@@ -259,7 +259,7 @@ class RFMixin:
             if not has and sec != "обычный аукцион":
                 continue
             if sec == "обычный аукцион" and not self._rf_auc_open_usual(h, nick):
-                self.log(f"сборщик: RF {nick} - раздел «{sec}» в аукционе не открылся", level="warn")
+                self.log(T("rf.skills.collector_rf_the_section_in", nick=nick, sec=sec), level="warn")
                 continue
             if sec == "обычный аукцион":
                 self.nap(0.8)
@@ -315,11 +315,11 @@ class RFMixin:
             left = [(c, lab) for lab, c in centers.items() if c <= dx + 0.01]
             if left:
                 owners.add(max(left)[1])
-        self.log(f"сборщик: RF {nick} - «{sec}»: точки на вкладках: {', '.join(sorted(owners)) or 'нет'}")
+        self.log(T("rf.skills.collector_rf_dots_on_the", nick=nick, sec=sec, v=', '.join(sorted(owners)) or 'нет'))
         if "оплата" not in owners:
             return 0
         if not self.tab(g, h, "оплата"):
-            self.log(f"сборщик: RF {nick} - вкладка «Оплата» в разделе «{sec}» не найдена", level="warn")
+            self.log(T("rf.skills.collector_rf_the_payment_tab", nick=nick, sec=sec), level="warn")
             return 0
         n = 0
         for _ in range(6):
@@ -353,9 +353,9 @@ class RFMixin:
                     break
                 self.log.sleep(1.0)
             if done:
-                self.log(f"сборщик: RF {nick} аукцион ({sec}): оплачено, неоплаченных больше нет")
+                self.log(T("rf.skills.collector_rf_auction_paid_no", nick=nick, sec=sec))
             else:
-                self.log(f"сборщик: RF {nick} аукцион ({sec}): после «Оплатить» не вижу «Нет неоплаченных предметов» - оплата не подтверждена", level="warn")
+                self.log(T("rf.skills.collector_rf_auction_after_pay", nick=nick, sec=sec), level="warn")
         return n
     def _rf_header(self, h, scale=3, fast=True):
         """(is the inventory open, (used, capacity) or None) by the header "INVENTORY 184/160+". The RF font is recognised with
@@ -409,7 +409,7 @@ class RFMixin:
                     self.click(*self._vp(h, RB["recycle"]), f"RF {nick}: инвентарь - значок переработки (ещё раз)", g, h, "инвентарь", "значок переработки", "nav")
                     self.log.sleep(1.2)
                 if not self.phrase(self.words(g, h), ("ручной разбор",)):
-                    self.log(f"сборщик: RF {nick} - окно разбора не открылось", level="warn")
+                    self.log(T("rf.skills.collector_rf_the_disassembly_window", nick=nick), level="warn")
                 elif self.click(*self._vp(h, RB["go"]), f"RF {nick}: «Переработка» (инвентарь {cnt[0]}/{cnt[1]})" if cnt[1] else f"RF {nick}: «Переработка»", g, h, "инвентарь", "переработка", "paid"):
                     got = 1
                     self.log.sleep(1.2)

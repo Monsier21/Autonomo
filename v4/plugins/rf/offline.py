@@ -40,7 +40,7 @@ class RFOfflineMixin:
                     m_ = re.search(r"(\d{1,2})\s?[:.]\s?(\d{2})\s?[:.]\s?(\d{2})", tt)
                     if m_:
                         left = int(m_.group(1)) * 60 + int(m_.group(2))
-                        self.log(f"запас офлайна: RF {nick} - время дочитано отдельно: {m_.group(0)}")
+                        self.log(T("rf.offline.offline_reserve_rf_the_time", nick=nick, v=m_.group(0)))
             except Exception as e_:
                 if isinstance(e_, Stopped):
                     raise
@@ -98,7 +98,7 @@ class RFOfflineMixin:
             seen.append(f"сегм:{r1}")
             m_ = re.fullmatch(r"(\d{1,2}):([0-5]\d):([0-5]\d)", r1 or "")
             if m_ and r1 == r2:
-                self.log(f"запас офлайна: RF {nick} - время прочитано по сегментам цифр: {r1}")
+                self.log(T("rf.offline.offline_reserve_rf_the_time", nick=nick, r1=r1))
                 return int(m_.group(1)) * 60 + int(m_.group(2))
             from PIL import ImageFilter
             for thr, thick in ((215, False), (215, True), (200, False), (230, True)):
@@ -110,7 +110,7 @@ class RFOfflineMixin:
                 tt = tt.translate(str.maketrans("OoОоDQ", "000000"))
                 m_ = re.search(r"(\d{1,2})\s?[:.]\s?(\d{2})\s?[:.]\s?(\d{2})", tt)
                 if m_:
-                    self.log(f"запас офлайна: RF {nick} - время дочитано по белым цифрам: {m_.group(0)}")
+                    self.log(T("rf.offline.offline_reserve_rf_the_time", nick=nick, v=m_.group(0)))
                     return int(m_.group(1)) * 60 + int(m_.group(2))
         self.log(T("rf.offline.offline_reserve_rf_the_white", nick=nick, v=len(regs), seen=seen), level="warn")
         return None

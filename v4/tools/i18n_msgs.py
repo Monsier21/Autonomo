@@ -78,8 +78,10 @@ def extract(files):
             arg = next((a for a in n.args if isinstance(a, (ast.Constant, ast.JoinedStr))
                         and CYR.search(ast.unparse(a))), None)
             if arg is None:
-                if any(CYR.search(ast.unparse(a)) for a in n.args):
-                    items.append({"file": f, "line": n.lineno, "skip": "complex: " + ast.unparse(n)[:100]})
+                bad = next((a for a in n.args if CYR.search(ast.unparse(a))), None)
+                if bad is not None:
+                    items.append({"file": f, "line": bad.lineno, "col": bad.col_offset, "eline": bad.end_lineno,
+                                  "ecol": bad.end_col_offset, "skip": "complex", "src": ast.unparse(bad)})
                 continue
             if isinstance(arg, ast.Constant) and not isinstance(arg.value, str):
                 continue
@@ -178,6 +180,83 @@ def put(items, lines):
     print("applied", sum(len(v) for v in by.values()))
 
 
+def mput(items, lines):
+    """Manual migration of complex messages. Lines:
+         N|ID|RU template|EN template|kwargs      replace item N's message argument by T("ID", kwargs); writes the catalog entries
+         +|ID|RU template|EN template             catalog entry only (a sub-message used inside kwargs)
+         N|=|kwargs                               item N is already T("id", ...) with Russian literals: replace the whole call's kwargs
+       The catalog area follows the file of the previous N line (a `+` line goes to the area of the next N line)."""
+    import yaml
+    sys.path.insert(0, os.getcwd())
+    from autonomo.platform import events
+    pend, work = [], []
+    for ln in lines:
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        parts = ln.split("|")
+        if parts[0] == "+":
+            pend.append(parts[1:4])
+            continue
+        work.append((int(parts[0]), parts[1:], pend))
+        pend = []
+    byfile = {}
+    for n, parts, subs in work:
+        byfile.setdefault(items[n]["file"], []).append((items[n], parts, subs))
+    for f, lst in byfile.items():
+        catdir, _ = _area(f)
+        cdir = os.path.join(catdir, "locales")
+        os.makedirs(cdir, exist_ok=True)
+        cats = {}
+        for lang in ("ru", "en"):
+            p = os.path.join(cdir, lang + ".yaml")
+            cats[lang] = (p, yaml.safe_load(open(p, encoding="utf-8")) if os.path.exists(p) else {}) or {}
+
+        def add(id_, ru, en):
+            probe = re.sub(r"\{[^}]*\}", "1", ru.replace("{{", "(").replace("}}", ")"))
+            codes, _ = events.classify(probe)
+            cats["ru"][1][id_] = ru if not codes else {"t": ru, "codes": codes}
+            cats["en"][1][id_] = en
+            for tpl in (ru, en):
+                string.Formatter().parse(tpl)
+        src = open(f, encoding="utf-8").read().split("\n")
+        edits = []
+        for it, parts, subs in lst:
+            for sid, sru, sen in subs:
+                add(sid, sru.replace("⏎", "\n"), sen.replace("⏎", "\n"))
+            if parts[0] == "=":
+                new = it["src"]
+                m = re.match(r"T\((['\"][^'\"]+['\"])", new)
+                new = f"T({m.group(1)}, {parts[1]})"
+            else:
+                id_, ru, en, kw = parts[0], parts[1], parts[2], parts[3] if len(parts) > 3 else ""
+                add(id_, ru.replace("⏎", "\n"), en.replace("⏎", "\n"))
+                new = f'T("{id_}"' + (", " + kw if kw.strip() else "") + ")"
+            edits.append((it["line"], it["col"], it["eline"], it["ecol"], new))
+        for l1, c1, l2, c2, new in sorted(edits, reverse=True):
+            a, b = _chars(src[l1 - 1], c1), _chars(src[l2 - 1], c2)
+            src[l1 - 1:l2] = [src[l1 - 1][:a] + new + src[l2 - 1][b:]]
+        text = "\n".join(src)
+        if "from autonomo.i18n import T" not in text:
+            tree = ast.parse(text)
+            first = next((n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom)) and not (
+                isinstance(n, ast.ImportFrom) and n.module == "__future__")), None)
+            tl = text.split("\n")
+            tl.insert((first.lineno - 1) if first else 0, "from autonomo.i18n import T  # noqa: E402")
+            text = "\n".join(tl)
+        compile(text, f, "exec")
+        for lang in ("ru", "en"):
+            p, d = cats[lang]
+            with open(p, "w", encoding="utf-8") as fh:
+                for k in sorted(d):
+                    v = d[k]
+                    if isinstance(v, dict):
+                        fh.write(f"{k}: {{t: {_yaml_str(v['t'])}, codes: {json.dumps(v['codes'])}}}\n")
+                    else:
+                        fh.write(f"{k}: {_yaml_str(v)}\n")
+        open(f, "w", encoding="utf-8", newline="").write(text)
+    print("applied", sum(len(v) for v in byfile.values()))
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "extract":
@@ -190,6 +269,14 @@ if __name__ == "__main__":
             if "skip" in i:
                 continue
             print(f"{i['n']}|{i['tpl'].replace(chr(10), '⏎')}|" + ",".join(p for p, _ in i["params"]))
+    elif cmd == "mshow":                 # complex items: full source of the message argument
+        its = json.load(open(sys.argv[2], encoding="utf-8"))
+        for i in its[int(sys.argv[3]):int(sys.argv[4])]:
+            if i.get("skip") == "complex":
+                print(f"{i['n']}|{i['file']}:{i['line']}|{i['src']}")
+    elif cmd == "mput":
+        its = json.load(open(sys.argv[2], encoding="utf-8"))
+        mput(its, open(sys.argv[3], encoding="utf-8").read().split("\n"))
     elif cmd == "put":
         its = json.load(open(sys.argv[2], encoding="utf-8"))
         put(its, open(sys.argv[3], encoding="utf-8").read().split("\n"))

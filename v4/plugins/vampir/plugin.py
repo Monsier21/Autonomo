@@ -3,6 +3,7 @@
 The window-run hooks are moved from Collector._one verbatim (the `g == "vampir"` branches). Skill code - plugins/vampir/skills.py.
 Enabled in config.ini: [autonomo] vampir = on (by default - the former Collector._one).
 """
+from autonomo.i18n import T  # noqa: E402
 from autonomo.contracts import GamePlugin
 from core.collector_common import SectionStop, Stopped, TITLE
 from core.routine import GameHooks
@@ -97,12 +98,12 @@ class VampirPlugin(GamePlugin, GameHooks):
     def check_fix(self, runner, h, name, state, what):
         if state == "bad" and what in ("v_support_toast", "world_menu"):
             # woke in the world: first just the saving mode (support usually runs anyway)
-            runner.log(f"проверка: {name} - окно проснулось, включаю экономный режим")
+            runner.log(T("vampir.plugin.check_the_window_woke_up", name=name))
             if runner.vampir_quick_eco(h):
                 return "ready", f"✅ {name}: окно проснулось (поддержка шла) → снова экономный режим"
             return "todo", "окно проснулось, поддержка была выключена → включил поддержку и экономный режим"
         if state == "ok" and runner.vampir_dead(h):
-            runner.log(f"проверка: {name} - полоска здоровья пустая (персонаж убит), бужу и возрождаю")
+            runner.log(T("vampir.plugin.check_the_health_bar_is", name=name))
             runner.vampir_wake(h)
             return "todo", "персонаж был убит → возрождён, поддержка и экономный режим включены"
         return None
@@ -137,7 +138,7 @@ class VampirPlugin(GamePlugin, GameHooks):
             except Exception as e:
                 if isinstance(e, Stopped):
                     raise
-                col.log(f"сборщик: Vampir {nick} - сумка: сбой {e!r}", level="warn")
+                col.log(T("vampir.plugin.collector_vampir_bag_failure", nick=nick, e=e), level="warn")
 
 
 PLUGIN = VampirPlugin()
