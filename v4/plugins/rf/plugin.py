@@ -65,6 +65,44 @@ class RFPlugin(GamePlugin, GameHooks):
     def crawl_extra(self, col, g, h, lines, where):
         return col.rf_draw(g, h, lines, where)
 
+    # ---------- офлайн-кач ----------
+    # меню ≡ -> «Вне сети» -> окно «Выйти из игры?» (время «Время режима вне игры 12:56:24») -> «Режим вне игры»
+    off_open = ("вне сети",)
+    off_go = ("режим вне игры",)
+    off_dialog = ("выйти из игры",)
+    off_confirm = ("начать сейчас",)        # по записям показом 28.11: «Начать сейчас» в окне «Скоро начнется режим вне игры!»
+    off_need = ("крестик окна", "режим вне игры", "подтвердить офлайн")
+    off_by_cross = True
+
+    def offline_prepare(self, col, h, nick, where):
+        x, y, w, hh = col.rect(h)
+        # RF: крестик окна (как в записи) - игра перехватывает закрытие и спрашивает «Выйти из игры?»
+        col.log(f"сборщик: RF {nick} - крестик окна → жду вопрос «Выйти из игры?»")
+        # именно НАЖАТИЕ крестика (как в записи): на системную команду «закрыть» игра закрывается без вопроса
+        # (28.11 RF Hanniba так закрылась). Место крестика - по записи: 34 px от правого края рамки, 18 px от верха
+        col.click(x + w - 34, y + 18, f"RF {nick}: крестик окна (офлайн)", "rf", h, where, "крестик окна", "offline")
+        dlg0 = None
+        for _ in range(int(6 * col._k(h)) + 4):
+            col.log.sleep(1.0)
+            if not col.win.exists(h):
+                break
+            dlg0 = col.words("rf", h)
+            if col.phrase(dlg0, self.off_go, exact=True):
+                break
+        if not col.win.exists(h):
+            col.log(f"сборщик: RF {nick} - окно закрылось БЕЗ вопроса про режим вне игры (офлайн не включён) - "
+                     "агент перезапустит окно по расписанию", level="error")
+            col.notify(f"⚠️ RF {nick}: окно закрылось без режима вне игры - офлайн не включён")
+            return None
+        if not (dlg0 and col.phrase(dlg0, self.off_go, exact=True)):
+            col.trace("нет_режим_вне_игры", dlg0 or [])
+            col.log(f"сборщик: RF {nick} - после крестика нет «Режим вне игры» (след сохранён)", level="warn")
+            return None
+        return dlg0
+
+    def read_offline_left(self, col, h, nick):
+        return col._left_rf(h, nick)
+
     # ---------- алмазы (фасад для Runner) ----------
     def read_diamonds(self, runner, idx, game, nick, h, inline=False):
         return runner.read_rf_diamond(idx, game, nick, h)

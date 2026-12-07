@@ -156,6 +156,24 @@ class GamePlugin(ABC):
     def after_claim(self, col: Any, label: str) -> None:
         """Something was claimed in this section."""
 
+    # Offline farming: the exact on-screen words of the game's offline flow (never "Yes/Exit/Quit").
+    off_open: tuple = ()               # button that opens the offline dialog
+    off_go: tuple = ()                 # button in the dialog that starts offline mode
+    off_dialog: tuple = ()             # words that tell the offline dialog is open
+    off_confirm: tuple = ()            # final confirmation
+    off_need: tuple = ()               # steps that must be learned before offline runs unattended
+    off_by_cross = False               # the dialog opens by the window's close cross (already open after prepare)
+    off_single_button = False          # one button both opens and starts offline (no separate "go")
+    off_left_on_screen = False         # time left is shown on the screen itself, not only in the dialog
+
+    def offline_prepare(self, col: Any, h: Any, nick: str, where: str) -> Any:
+        """Screen lines to look for the offline button on; None - stop (the reason is logged)."""
+        return col.words(self.id, h)
+
+    def read_offline_left(self, col: Any, h: Any, nick: str) -> Optional[int]:
+        """Offline time left read in the game window (minutes), None - this game has no such read."""
+        return None
+
     def offline_left(self, ctx: SkillContext) -> Optional[int]:
         """Offline farming time left, minutes."""
         return None

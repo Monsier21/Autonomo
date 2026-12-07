@@ -1534,11 +1534,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
     # Vampir: кнопка «Автономный режим» -> окно («Осталось 4 ч. 54 мин.») -> «Включить автономный режим»
     # L2M: экран экономии энергии («Осталось 9 ч. 18 мин.») -> «Игра без подключения к сети» (+ подтверждение)
     # НИКОГДА не жмём «Да»/«Выход»/«Выйти» - только эти точные надписи; пока навык учится - каждое нажатие на ваше одобрение.
-    OFF_OPEN = {"rf": ("вне сети",), "vampir": ("автономный режим",), "l2m": ("игра без подключения к сети",)}
-    OFF_GO = {"rf": ("режим вне игры",), "vampir": ("включить автономный режим",), "l2m": ("игра без подключения к сети",)}
-    OFF_DIALOG = {"rf": ("выйти из игры",), "vampir": ("автономн",), "l2m": ("без подключения",)}
-    # последнее подтверждение (по записям показом 28.11): RF - «Начать сейчас» в окне «Скоро начнется режим вне игры!»
-    OFF_CONFIRM = {"rf": ("начать сейчас",), "vampir": ("подтвердить", "ок", "ok"), "l2m": ("ок", "ok", "подтвердить")}
+    # слова и шаги офлайна у каждой игры свои - в плагине (off_open, off_go, off_dialog, off_confirm, off_need)
 
     def _left_from(self, lines):
         from .offline import OfflineWatch
@@ -1555,12 +1551,12 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         игры?» - открываем крестиком, читаем и закрываем «Отмена» (ничего не подтверждаем). accounts: g -> [(ник, окно)]."""
         self.mode, self.tracing, self.stats = "auto", False, {}
         got = 0
-        for g in ("rf", "vampir"):
+        for g in GAMES_ORDER:
             for nick, h in accounts.get(g, []):
                 self.log.check_stop()
                 left = None
                 try:
-                    left = self._left_rf(h, nick) if g == "rf" else self._left_vampir(h, nick)
+                    left = self._plug(g).read_offline_left(self, h, nick)
                 except Exception as e:
                     if isinstance(e, Stopped):
                         raise
@@ -1586,67 +1582,40 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             return False
         self.log.sleep(0.4)
         x, y, w, hh = self.rect(h)
-        lines = []
-        if g == "l2m":
-            self.r.l2m_sleep_if_awake(h)                 # кнопка - на экране экономии энергии (спящее не трогаем)
-            lines = self.words(g, h)
-        elif g == "vampir":
-            lines = self.words(g, h)
-        if g == "rf":
-            # RF: крестик окна (как в записи) - игра перехватывает закрытие и спрашивает «Выйти из игры?»
-            self.log(f"сборщик: RF {nick} - крестик окна → жду вопрос «Выйти из игры?»")
-            # именно НАЖАТИЕ крестика (как в записи): на системную команду «закрыть» игра закрывается без вопроса
-            # (28.11 RF Hanniba так закрылась). Место крестика - по записи: 34 px от правого края рамки, 18 px от верха
-            self.click(x + w - 34, y + 18, f"RF {nick}: крестик окна (офлайн)", g, h, where, "крестик окна", "offline")
-            dlg0 = None
-            for _ in range(int(6 * self._k(h)) + 4):
-                self.log.sleep(1.0)
-                if not self.win.exists(h):
-                    break
-                dlg0 = self.words(g, h)
-                if self.phrase(dlg0, self.OFF_GO[g], exact=True):
-                    break
-            if not self.win.exists(h):
-                self.log(f"сборщик: RF {nick} - окно закрылось БЕЗ вопроса про режим вне игры (офлайн не включён) - "
-                         "агент перезапустит окно по расписанию", level="error")
-                self.notify(f"⚠️ RF {nick}: окно закрылось без режима вне игры - офлайн не включён")
-                return False
-            if not (dlg0 and self.phrase(dlg0, self.OFF_GO[g], exact=True)):
-                self.trace("нет_режим_вне_игры", dlg0 or [])
-                self.log(f"сборщик: RF {nick} - после крестика нет «Режим вне игры» (след сохранён)", level="warn")
-                return False
-            lines = dlg0
-        hit = [] if g == "rf" else self.phrase(lines, self.OFF_OPEN[g], exact=True)
-        if g != "rf" and not hit:
-            self.trace(f"нет_{self.OFF_OPEN[g][0]}", lines)
-            self.log(f"сборщик: {TITLE[g]} {nick} - кнопку «{self.OFF_OPEN[g][0]}» не нашёл (след сохранён)", level="warn")
+        plug = self._plug(g)
+        lines = plug.offline_prepare(self, h, nick, where)      # экран с кнопкой офлайна (RF: окно-вопрос после крестика)
+        if lines is None:
             return False
-        dy = ICON_DY[g] * hh if g == "rf" else 0          # в меню RF жмём значок над подписью
-        if g != "rf" and not self.click(hit[0][1], hit[0][2] - dy, f"{TITLE[g]} {nick}: «{self.OFF_OPEN[g][0]}»", g, h, where,
-                          self.OFF_OPEN[g][0], "offline"):
+        hit = [] if plug.off_by_cross else self.phrase(lines, plug.off_open, exact=True)
+        if not plug.off_by_cross and not hit:
+            self.trace(f"нет_{plug.off_open[0]}", lines)
+            self.log(f"сборщик: {TITLE[g]} {nick} - кнопку «{plug.off_open[0]}» не нашёл (след сохранён)", level="warn")
+            return False
+        if not plug.off_by_cross and not self.click(hit[0][1], hit[0][2], f"{TITLE[g]} {nick}: «{plug.off_open[0]}»", g, h, where,
+                          plug.off_open[0], "offline"):
             self.back(g, h, 3)
             return False
         left, dlg = None, None
         for i in range(6):                                 # окно офлайна (и время в нём)
-            if g == "rf" and i == 0:
+            if plug.off_by_cross and i == 0:
                 dlg = lines                                # у RF окно уже открыто крестиком
             else:
                 self.log.sleep(0.8)
                 dlg = self.words(g, h)
             txt = self.full_text(dlg)
-            if any(k in txt for k in self.OFF_DIALOG[g]):
+            if any(k in txt for k in plug.off_dialog):
                 left = self._left_from(dlg) or left
                 if left:
                     break
-        if g == "l2m" and left is None:
+        if plug.off_left_on_screen and left is None:
             left = self._left_from(lines)                  # у L2M время - на самом экране экономии
         # L2M: кнопка одна и та же (уже нажата) - дальше только возможное подтверждение
-        go = None if g == "l2m" else self.phrase(dlg or [], self.OFF_GO[g], exact=True)
+        go = None if plug.off_single_button else self.phrase(dlg or [], plug.off_go, exact=True)
         if go:
             go = sorted(go, key=lambda c: -c[2])[0]        # кнопка внизу окна, а не текст в описании
-            if not self.click(go[1], go[2], f"{TITLE[g]} {nick}: «{self.OFF_GO[g][0]}»"
+            if not self.click(go[1], go[2], f"{TITLE[g]} {nick}: «{plug.off_go[0]}»"
                               + (f" (запас {left // 60} ч {left % 60} мин)" if left else ""), g, h, where,
-                              self.OFF_GO[g][0], "offline"):
+                              plug.off_go[0], "offline"):
                 self.back(g, h, 3)
                 return False
         # подтверждение (если игра спросит): только «Подтвердить/ОК», и только в окне про офлайн
@@ -1656,10 +1625,10 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 break
             l2 = self.words(g, h)
             t2 = self.full_text(l2)
-            conf = self.phrase(l2, self.OFF_CONFIRM[g], exact=True)
-            if conf and any(k in t2 for k in self.OFF_DIALOG[g] + ("вне игры", "офлайн", "автономн")):
+            conf = self.phrase(l2, plug.off_confirm, exact=True)
+            if conf and any(k in t2 for k in tuple(plug.off_dialog) + ("вне игры", "офлайн", "автономн")):
                 c = sorted(conf, key=lambda c: -c[2])[0]  # кнопка внизу окна
-                self.click(c[1], c[2], f"{TITLE[g]} {nick}: «{self.OFF_CONFIRM[g][0]}» - подтверждаю уход в офлайн",
+                self.click(c[1], c[2], f"{TITLE[g]} {nick}: «{plug.off_confirm[0]}» - подтверждаю уход в офлайн",
                            g, h, where, "подтвердить офлайн", "offline")
         t0 = time.time()
         while time.time() - t0 < 40 and self.win.exists(h):
@@ -1674,13 +1643,9 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
 
     # шаги, без которых окно не уйдёт в офлайн (подтверждение у Vampir - не всегда): по расписанию ночью
     # отвечать некому - если хоть один не выучен (2 ваших «да»), окно не трогаем вовсе, а не бросаем на полпути
-    OFF_NEED = {"l2m": ("игра без подключения к сети", "подтвердить офлайн"),
-                "vampir": ("автономный режим", "включить автономный режим"),
-                "rf": ("крестик окна", "режим вне игры", "подтвердить офлайн")}
-
     def offline_unlearned(self, g):
         m = self.mem()
-        return [lb for lb in self.OFF_NEED[g] if not self.learned(m.get(f"{g}|{TITLE[g]} офлайн|{lb}"))]
+        return [lb for lb in self._plug(g).off_need if not self.learned(m.get(f"{g}|{TITLE[g]} офлайн|{lb}"))]
 
     def send_offline_all(self, offline_set, accounts, only=None, pick=None, unattended=False):
         """Все открытые окна - в офлайн по очереди (RF, Vampir, L2M в порядке очереди). accounts: g -> [(ник, окно)]."""

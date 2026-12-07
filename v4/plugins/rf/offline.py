@@ -17,9 +17,9 @@ class RFOfflineMixin:
             if not self.win.exists(h):
                 return None
             dlg = self.words(g, h)
-            if self.phrase(dlg, self.OFF_GO[g], exact=True):
+            if self.phrase(dlg, self._plug("rf").off_go, exact=True):
                 break
-        if not (dlg and self.phrase(dlg, self.OFF_GO[g], exact=True)):
+        if not (dlg and self.phrase(dlg, self._plug("rf").off_go, exact=True)):
             self.log(f"запас офлайна: RF {nick} - после крестика нет окна «Режим вне игры»; вижу: "
                      f"{self.full_text(dlg or [])[:160]}", level="warn")
             return None
@@ -62,7 +62,7 @@ class RFOfflineMixin:
             self.log(f"запас офлайна: RF {nick} - в окне нет «Нет»/«Отмена», закрываю крестиком окна-вопроса", level="warn")
             self.click(x + w * 0.676, y + hh * 0.315, f"RF {nick}: крестик окна «Выйти из игры?»")
         self.log.sleep(1.0)
-        if self.win.exists(h) and self.phrase(self.words(g, h), self.OFF_GO[g], exact=True):
+        if self.win.exists(h) and self.phrase(self.words(g, h), self._plug("rf").off_go, exact=True):
             self.log(f"запас офлайна: RF {nick} - окно «Режим вне игры» не закрылось", level="warn")
         return left
 

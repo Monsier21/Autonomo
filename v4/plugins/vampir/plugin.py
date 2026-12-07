@@ -63,6 +63,17 @@ class VampirPlugin(GamePlugin, GameHooks):
             return col.vampir_portraits(h, nick)
         return None
 
+    # ---------- офлайн-кач ----------
+    # кнопка «Автономный режим» -> окно («Осталось 4 ч. 54 мин.») -> «Включить автономный режим»
+    off_open = ("автономный режим",)
+    off_go = ("включить автономный режим",)
+    off_dialog = ("автономн",)
+    off_confirm = ("подтвердить", "ок", "ok")
+    off_need = ("автономный режим", "включить автономный режим")   # подтверждение у Vampir - не всегда
+
+    def read_offline_left(self, col, h, nick):
+        return col._left_vampir(h, nick)
+
     # ---------- алмазы (фасад для Runner) ----------
     def read_diamonds(self, runner, idx, game, nick, h, inline=False):
         return runner.read_vampir_diamond(idx, game, nick, h)
