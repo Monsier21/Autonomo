@@ -3,6 +3,7 @@ matching exactly. On an unfamiliar screen the Anchor Fixer looks for an anchor t
 slightly shifted), cuts a new picture from the current screen and sends you "was / now" in the app.
 It replaces the picture only after your "Accept" (the old one is kept in anchors/_backup).
 """
+from autonomo.i18n import T  # noqa: E402
 import json
 import os
 import re
@@ -133,9 +134,8 @@ class AnchorFixer:
         st = self._st()
         st["pending"].append({"game": g.id, "name": name, "id": rid, "dx": dx, "dy": dy, "at": time.strftime("%Y-%m-%d %H:%M")})
         self._save(st)
-        self.log(f"Ремонтник якорей: {g.title} «{name}» совпадает на {int(frac * 100)}% - предложил новую картинку")
-        self.notify(f"🔧 Ремонтник якорей: {g.title} - экран «{name}» перестал узнаваться (похоже, обновление игры). "
-                    "Новая картинка ждёт вашего «Принять» в приложении (ПК → ИИ-агенты → Решения на проверку).")
+        self.log(T("anchor_fixer.anchor_fixer_matches_at_proposed", title=g.title, name=name, v=int(frac * 100)))
+        self.notify(T("anchor_fixer.anchor_fixer_the_screen_stopped", title=g.title, name=name))
         return rid
 
     def poll(self):
@@ -155,7 +155,7 @@ class AnchorFixer:
                     safedel.remove_file(os.path.join(self.prop, p["game"], p["name"] + ".png"), self.prop, "отклонённое предложение якоря")
                 except OSError:
                     pass
-                self.log(f"Ремонтник якорей: «{p['name']}» - вы отказались, картинку не меняю")
+                self.log(T("anchor_fixer.anchor_fixer_you_declined_the", v=p['name']))
         st["pending"] = left
         self._save(st)
 
@@ -195,10 +195,8 @@ class AnchorFixer:
                     f.write(ini_old)
                 if g:
                     g.anchors = vision.load_anchors(folder)
-                self.log(f"Ремонтник якорей: после замены «{p['name']}» не узнаются {len(bad)} сохранённых экранов - "
-                         "вернул старую картинку", level="warn")
-                self.notify(f"🔧 Ремонтник якорей: новая картинка «{p['name']}» сломала узнавание {len(bad)} экранов "
-                            f"(например {bad[0][0]}) - вернул старую. Ничего не изменено.")
+                self.log(T("anchor_fixer.anchor_fixer_after_replacing_saved", v=p['name'], v2=len(bad)), level="warn")
+                self.notify(T("anchor_fixer.anchor_fixer_the_new_picture", v=p['name'], v2=len(bad), v3=bad[0][0]))
                 return
-        self.log(f"Ремонтник якорей: «{p['name']}» заменён по вашему «Принять» (старая картинка в anchors/_backup)")
-        self.notify(f"🔧 Ремонтник якорей: картинка «{p['name']}» заменена, агент уже узнаёт экран по-новому.")
+        self.log(T("anchor_fixer.anchor_fixer_replaced_by_your", v=p['name']))
+        self.notify(T("anchor_fixer.anchor_fixer_the_picture_is", v=p['name']))

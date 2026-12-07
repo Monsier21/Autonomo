@@ -5,6 +5,8 @@ import os
 import threading
 import time
 
+from autonomo.i18n import Msg
+
 from . import events, safedel
 from .errors import Stopped  # noqa: F401  (re-export: agent.py imports from here)
 
@@ -66,7 +68,13 @@ class Log:
         now = dt.datetime.now()
         line = now.strftime("%Y-%m-%d %H:%M:%S") + "  " + msg
         ev = {"ts": now.isoformat(timespec="seconds"), "level": level, "msg": msg, **self.ctx, **extra}
-        if "codes" not in ev:                      # event codes: analysts read these, not the wording of the message
+        if isinstance(msg, Msg):                   # a catalog message: its id and declared codes, not the (translated) wording
+            ev["msg"] = str(msg)
+            ev["codes"] = list(dict.fromkeys([msg.id, *msg.codes]))
+            ev.setdefault("code", msg.id)
+            for k, v in msg.params.items():
+                ev.setdefault(k, v)
+        elif "codes" not in ev:                    # event codes: analysts read these, not the wording of the message
             codes, params = events.classify(msg)
             ev["codes"] = codes
             if codes:

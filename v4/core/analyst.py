@@ -8,6 +8,7 @@ Predictor: once a day (together with the summary) it looks at 14 days of history
 which windows die/freeze more often, whether maintenance repeats on the same weekday. It warns in advance
 and proposes hours for extra window checks (the agent runs them itself).
 """
+from autonomo.i18n import T  # noqa: E402
 import collections
 import datetime as dt
 import glob
@@ -102,7 +103,7 @@ class Analyst:
                         u["cause"] = str(a.get("cause", ""))[:200] + " (ИИ)"
                         u["fix"] = str(a.get("fix", ""))[:200]
             except Exception as e:
-                self.log(f"Разбор сбоев: нейросеть не помогла ({e!r})", level="warn")
+                self.log(T("analyst.failure_analysis_the_neural_network", e=e), level="warn")
         return items, len(bad)
 
     def after_run(self, title, started, ok):
@@ -126,7 +127,7 @@ class Analyst:
             has_err = any(e.get("level") == "error" for e in events)
             self.say("analyst:" + title + ":" + _norm(items[0]["problem"])[:60], "\n".join(lines), has_err and not ok)
         except Exception as e:
-            self.log(f"Разбор сбоев: ошибка {e!r}", level="warn")
+            self.log(T("analyst.failure_analysis_error", e=e), level="warn")
 
 
 class Predictor:
@@ -184,6 +185,6 @@ class Predictor:
             if r["warnings"]:
                 self.say("predictor:" + dt.date.today().isoformat(),
                          "🔮 Предсказатель (14 дней):\n" + "\n".join("• " + w for w in r["warnings"]), False)
-            self.log(f"Предсказатель: провалов за 14 дн. {r['fails']}, предупреждений {len(r['warnings'])}")
+            self.log(T("analyst.predictor_failures_in_14_days", v=r['fails'], v2=len(r['warnings'])))
         except Exception as e:
-            self.log(f"Предсказатель: ошибка {e!r}", level="warn")
+            self.log(T("analyst.predictor_error", e=e), level="warn")

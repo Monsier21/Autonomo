@@ -1,0 +1,154 @@
+agent.a_recording_is_already_going: "🎬 Запись уже идёт - сначала «Остановить запись»."
+agent.account_registry_marking_failed: "реестр аккаунтов: разметка не удалась ({e!r})"
+agent.agent_restart_from_the_tray: "перезапуск агента из трея"
+agent.agent_v3_started_ocr_app: "=== агент v3 запущен (OCR: {v}, приложение: {v2}, Telegram: {v3}, ИИ: {v4}) ==="
+agent.ai_could_not_start_ollama: "ИИ: не удалось запустить Ollama ({e!r})"
+agent.app_closed_windows_to_offline: "приложение: «Закрытые окна → в офлайн»"
+agent.app_command: "приложение: команда «{v}»"
+agent.app_stop_stopping_the_run: "приложение: «Стоп» - останавливаю прогон"
+agent.app_update_diamonds: "приложение: «Обновить алмазы»"
+agent.check_postponed_you_are_at: "проверка ({source}) отложена: вы за ПК - проверю, когда отойдёте на 3 мин"
+agent.client_crash_after_the_run: "⚠️ Вылет клиента: {names}\nпосле прогона поднимаю окна"
+agent.collector_clients_crashed_after_the: "сборщик: вылетели клиенты ({names}) - после прогона запускаю проверку, она поднимет окна"
+agent.collector_the_skill_list_was: "сборщик: список навыков не отправлен ({e!r})"
+agent.dashboard_back_filling_failed: "табло: дозаливка не удалась ({e!r})"
+agent.dashboard_metrics_were_not_calculated: "табло: метрики не посчитал ({e!r})"
+agent.deploy_error: {t: "деплой: ошибка {e!r}", codes: ["src.deploy"]}
+agent.deploy_the_launch_mark_was: {t: "деплой: метка запуска не записана ({e!r})", codes: ["src.deploy"]}
+agent.exit_from_the_tray: "выход из трея"
+agent.f12_and_pause_are_taken: "F12 и Pause заняты другими программами - останавливайте кнопкой «Стоп» в приложении"
+agent.i_m_playing_mode_until: {t: "⏸ Режим «я играю» до {until}: агент не трогает игры. Сторож ПК, Разведчик и сводка работают.", codes: ["src.scout"]}
+agent.i_m_playing_pause_lifted: "«я играю»: пауза снята ({source})"
+agent.i_m_playing_pause_until: "«я играю»: пауза до {until} ({source})"
+agent.i_m_playing_postponed_until: "«я играю»: «{v}» отложено до {until}"
+agent.is_not_started_you_stopped: "«{source}» не запускаю: вы остановили агента (Pause/F12) - автозапуски выключены на 30 мин"
+agent.launching_closed_windows_failed: "запуск закрытых окон не удался: {e!r}"
+agent.morning_collection_imitation_no_skills: "имитация утреннего сбора: нет навыков в режиме «Сам»"
+agent.morning_collection_imitation_starting_as: "имитация утреннего сбора: запускаю как по расписанию (только «Сам»)"
+agent.morning_run_on_window_rewards: "🌅 Утренний прогон на окне {nick}: награды, карты, души, алхимия, потом сон. С плёнкой; вопросы - в приложении (ПК → Пульт)"
+agent.morning_run_on_window_the: "🌅 Утренний прогон на окне {nick}: окно закрыто - запускаю его, потом награды"
+agent.no_run_reports_yet_one: "🔎 Отчётов по прогонам пока нет - появится после ближайшего сбора наград"
+agent.offline_by_schedule: "офлайн по расписанию {v}: {who}"
+agent.offline_by_schedule_error: "офлайн по расписанию: ошибка {e!r}"
+agent.offline_by_schedule_skipped_i: "офлайн по расписанию {v} ({who}) - пропуск: пауза «я играю»"
+agent.offline_by_schedule_skipped_the: "💤 Офлайн по расписанию {v} пропущен: включена пауза «я играю»"
+agent.offline_check_on_window_with: "🧪 Проверка ухода в офлайн на окне {nick} (с плёнкой): вопросы - в приложении (ПК → Пульт)"
+agent.offline_farming_could_not_be: "офлайн-кач: не удалось снять ({e!r})"
+agent.offline_farming_lifted_acc_i: "☀️ Офлайн-кач снят ({why}): {n} акк. - открою окна и доведу до фарма"
+agent.offline_reserve_reading_failed: "запас офлайна: чтение не вышло ({e!r})"
+agent.pc_watchdog: "сторож ПК: {text}"
+agent.pc_watchdog_secretary_error: "сторож ПК / секретарь: ошибка {e!r}"
+agent.predictor_failures_are_frequent_at: "Предсказатель: в это время часто сбои - дополнительная проверка окон"
+agent.preparation_no_internet_waiting_up: "подготовка: интернета нет, жду (до 10 минут)"
+agent.preparation_the_pc_was_turned: "подготовка: ПК включён недавно, жду {v} с"
+agent.restart_failed_run_setup_quick: "перезапуск не удался ({e!r}) - запустите setup_quick_start.bat один раз"
+agent.reward_collection_failed_in_3: "⚠️ Сбор наград: {g} {nick} - не удалось за 3 попытки, до следующих суток не повторяю"
+agent.run_stopped_f12_menu: {t: "=== прогон остановлен (F12 / меню) ===", codes: ["run.stopped"]}
+agent.scenarios_not_read_going_by: "сценарии: не прочитал ({e!r}) - иду по умолчанию"
+agent.scout_maintenance_of_is_over: {t: "Разведчик: техработы {v} закончились - запускаю проверку окон", codes: ["scout.maintenance", "src.scout"]}
+agent.secretary_digest_sent: "секретарь: дайджест отправлен"
+agent.skill_check_on_window_questions: "🧪 Проверка навыка «{skill}» на окне {nick}: вопросы - в приложении (ПК → Пульт)"
+agent.stop_key_pause_break_f12: "стоп-клавиша: Pause/Break (F12 занята другой программой)"
+agent.stop_pause_f12_the_current: {t: "СТОП (Pause/F12): текущий прогон остановлен, очередь очищена ({n}), автозапуски выключены на 30 мин (вручную из меню можно запускать сразу)", codes: ["human.manual", "run.stopped"]}
+agent.team_pulse: "пульс команды: {e!r}"
+agent.telegram_not_sent: "Telegram: не отправлено - {last_error}"
+agent.the_run_hung_s_of: "прогон завис ({v} с тишины) - перезапускаю агента сам, стек в logs/hang_*.txt"
+agent.the_window_did_not_start: "⚠️ {v}: окно не запустилось - {v2}"
+agent.update_i_will_apply_it: "🔄 Обновление: применю, как только агент освободится"
+agent.window_launch_the_profile_is: "запуск окон: {v} {n} - профиль не 1/2 (открываю сам) - из лаунчера не запускаю"
+agent.window_launch_was_in_offline: "запуск окон: {n} был в офлайне - запускаю по вашей кнопке, офлайн снимаю"
+agent.windows_did_not_minimise: "окна: не свернул ({e!r})"
+agent.windows_ocr_is_unavailable_working: "OCR Windows недоступен ({error}) - работаю только по картинкам"
+ai.ai_from_memory: {t: "ИИ {title}: из памяти - {v}", codes: ["learn.reused"]}
+ai.ai_in_s_level: "ИИ {title}: {v} ({v2}) за {secs} с, уровень {lvl}"
+ai.ai_ollama_started: "ИИ: Ollama запущен ({why})"
+ai.ai_ollama_was_not_running: "ИИ: Ollama не был запущен - запускаю"
+ai.ai_the_answer_was_discarded: "ИИ {title}: ответ отброшен ({note})"
+ai.ai_the_neural_network_is: "ИИ {title}: нейросеть недоступна ({why})"
+ai_operator.ai_operator_an_unknown_screen: {t: "ИИ Оператор: {who} - незнакомый экран ночью: вопрос оставил в приложении, окно не трогаю", codes: ["guess.ai"]}
+ai_operator.ai_operator_could_not_send: {t: "ИИ Оператор: {who} - не смог отправить вопрос в приложение", codes: ["guess.ai"]}
+ai_operator.ai_operator_no_answer_for: {t: "ИИ Оператор: {who} - ответа нет {WAIT_MIN} мин, окно не трогаю (вопрос остался в приложении)", codes: ["guess.ai"]}
+ai_operator.ai_operator_no_buttons_on: {t: "ИИ Оператор: {who} - на экране нет кнопок, которые можно нажать - жду без вопроса", codes: ["guess.ai"]}
+ai_operator.ai_operator_observes_level: {t: "ИИ Оператор: {who} - {v} (уровень «наблюдает»)", codes: ["guess.ai"]}
+ai_operator.ai_operator_pressing: {t: "ИИ Оператор: {who} - нажимаю «{v}» ({src})", codes: ["guess.ai"]}
+ai_operator.ai_operator_pressing_did_not: {t: "ИИ Оператор: нажатие «{v}» не помогло - запомнил как ошибку", codes: ["guess.ai", "learn.new"]}
+ai_operator.ai_operator_the_neural_network: {t: "ИИ Оператор: подсказка нейросети не получилась ({e!r})", codes: ["guess.ai"]}
+ai_operator.ai_operator_there_is_no: {t: "ИИ Оператор: {who} - кнопки «{v}» на экране нет", codes: ["guess.ai"]}
+ai_operator.ai_operator_waiting: {t: "ИИ Оператор: {who} - жду ({src})", codes: ["guess.ai"]}
+ai_operator.ai_operator_you_answered_wrong: {t: "ИИ Оператор: {who} - вы ответили «неверно» без действия - ничего не делаю", codes: ["guess.ai"]}
+ai_operator.operator_an_unknown_screen_your: "🙋 Оператор: {who} - незнакомый экран, нужен ваш ответ: приложение → ПК → ИИ-агенты → «Решения на проверку». Жду до {WAIT_MIN} мин. Подсказка ИИ: {v}."
+ai_operator.operator_learned_screen_review_delete: {t: "🤖 Оператор выучил: {title}, экран «{v}» → «{v2}». Проверить/удалить: приложение → ИИ-агенты → «Чему научились».", codes: ["learn.new"]}
+analyst.failure_analysis_error: "Разбор сбоев: ошибка {e!r}"
+analyst.failure_analysis_the_neural_network: "Разбор сбоев: нейросеть не помогла ({e!r})"
+analyst.predictor_error: "Предсказатель: ошибка {e!r}"
+analyst.predictor_failures_in_14_days: "Предсказатель: провалов за 14 дн. {v}, предупреждений {v2}"
+anchor_fixer.anchor_fixer_after_replacing_saved: "Ремонтник якорей: после замены «{v}» не узнаются {v2} сохранённых экранов - вернул старую картинку"
+anchor_fixer.anchor_fixer_matches_at_proposed: {t: "Ремонтник якорей: {title} «{name}» совпадает на {v}% - предложил новую картинку", codes: ["learn.new"]}
+anchor_fixer.anchor_fixer_replaced_by_your: "Ремонтник якорей: «{v}» заменён по вашему «Принять» (старая картинка в anchors/_backup)"
+anchor_fixer.anchor_fixer_the_new_picture: "🔧 Ремонтник якорей: новая картинка «{v}» сломала узнавание {v2} экранов (например {v3}) - вернул старую. Ничего не изменено."
+anchor_fixer.anchor_fixer_the_picture_is: "🔧 Ремонтник якорей: картинка «{v}» заменена, агент уже узнаёт экран по-новому."
+anchor_fixer.anchor_fixer_the_screen_stopped: "🔧 Ремонтник якорей: {title} - экран «{name}» перестал узнаваться (похоже, обновление игры). Новая картинка ждёт вашего «Принять» в приложении (ПК → ИИ-агенты → Решения на проверку)."
+anchor_fixer.anchor_fixer_you_declined_the: "Ремонтник якорей: «{v}» - вы отказались, картинку не меняю"
+backup.backup_telegram_did_not_accept: "бэкап: Telegram не принял файл ({last_error})"
+backup.backup_the_database_was_sent: "бэкап: база отправлена в Telegram ({v}, {mb:.1f} МБ)"
+backup.database_backup_could_not_create: "Бэкап базы: не удалось создать зашифрованный архив."
+backup.database_backup_the_archive_is: "Бэкап базы: архив {mb:.0f} МБ - больше лимита Telegram для ботов, не отправлен."
+backup.the_database_backup_was_not: "Бэкап базы не отправлен: в {folder} нет копий базы (.sql)."
+collector.collector: "сборщик: {why}"
+collector.collector_agent_mistake_wrong_button: "сборщик: ошибка агента - не та кнопка: «{why}»{tail} (снимок в training/mistakes)"
+collector.collector_all_skills_are_off: "сборщик: {v} - все навыки выключены в приложении, пропускаю"
+collector.collector_character_selection_entering_t: "сборщик: {v} {nick} - выбор персонажа: захожу в игру сам"
+collector.collector_client_crash_skipping_the: "сборщик: {v} {nick} - вылет клиента: {why}; аккаунт пропускаю, окно подниму после прогона"
+collector.collector_comparison_with_past_runs: "сборщик: сравнение с прошлыми прогонами - {n}"
+collector.collector_could_not_ask_the: "сборщик: не смог задать вопрос в приложении - «{why}» не нажимаю"
+collector.collector_diamonds_after_collection_were: "сборщик: {v} {nick} - алмазы после сбора не прочитаны ({e!r})"
+collector.collector_did_not_enter_from: "сборщик: {v} {nick} - не вошёл с выбора персонажа ({e!r})"
+collector.collector_did_not_find_the: "сборщик: {v} {nick} - кнопку «{v2}» не нашёл (след сохранён)"
+collector.collector_is_not_learned_yet: {t: "сборщик: «{why}» ещё не выучено - в режиме «сам» пропускаю", codes: ["learn.new"]}
+collector.collector_is_off_in_the: "сборщик: {v} - выключен в приложении (ИИ-агенты → Сборщик: {v}), пропускаю"
+collector.collector_leaving_does_not_help: "сборщик: {v}: выход не помогает после 2 нажатий - останавливаю закрытие (см. снимок «выход_не_закрыл_раздел»)"
+collector.collector_no_answer_for_min: "сборщик: ответа нет {v} мин - «{why}» пропускаю"
+collector.collector_no_game_plugin_plugins: "сборщик: {v} {nick} - нет плагина игры (plugins/{g}/plugin.py), окно пропускаю"
+collector.collector_not_pressing_esc_it: "сборщик: Esc не нажимаю (в ваших записях его нет) - закрываю кнопками"
+collector.collector_nothing_was_run_not: "сборщик: ничего не прогонялось - в Telegram не пишу"
+collector.collector_offline_is_not_learned: {t: "сборщик: {v} {nick} - офлайн ещё не выучен ({v2}), по расписанию не трогаю", codes: ["learn.new"]}
+collector.collector_plugin_did_not_load: "сборщик: плагин {g} не загрузился ({e!r})"
+collector.collector_reading_the_screen_text: "сборщик: чтение текста на экране заняло {secs:.0f} с - ПК перегружен, всё идёт медленнее"
+collector.collector_run_outcome_suspicious_list: "сборщик: итог прогона - подозрительное: {v} (список с кадрами: {sus_path})"
+collector.collector_the_bag_is_overfull: "сборщик: сумка переполнена - «{why}» не нажимаю"
+collector.collector_the_button_check_for: {t: "сборщик: проверка кнопки для Тестировщика не сохранена ({e!r})", codes: ["src.tester"]}
+collector.collector_the_caption_in_the: "сборщик: {v} - подпись «{label}» в меню не прочиталась (след сохранён)"
+collector.collector_the_caption_was_not: "сборщик: {v} - подпись «{label}» не прочиталась, жму где пункт стоял раньше"
+collector.collector_the_diamond_panel_is: {t: "сборщик: панель алмазов не видна - выхожу в мир ещё раз и читаю снова", codes: ["guess.retry"]}
+collector.collector_the_error_shot_was: "сборщик: снимок ошибки не сохранил ({e!r})"
+collector.collector_the_game_is_off: "сборщик: {v} {nick} - игра выключена в приложении, офлайн пропускаю"
+collector.collector_the_item_fits_the: "сборщик: «{why}» - предмет подходит по правилам алхимии, в режиме «сам» кладу"
+collector.collector_the_menu_captions_were: {t: "сборщик: в меню не прочитаны подписи {miss} - снимок сохранён для Тестировщика ({name})", codes: ["src.tester"]}
+collector.collector_the_menu_did_not: "сборщик: {v} - меню не открылось (кнопка ≡ не там?) - снимок"
+collector.collector_the_no_reaction_shot: "сборщик: снимок «нет реакции» не записан ({e!r})"
+collector.collector_the_recognition_case_was: "сборщик: случай распознавания не сохранён ({e!r})"
+collector.collector_the_screen_is_neither: "сборщик: {v}: экран не мир и не меню, вижу: {v2}"
+collector.collector_the_section_did_not: "сборщик: {v} - раздел «{label}» не открылся за 2 нажатия (игра не отреагировала), иду дальше"
+collector.collector_the_trace_was_not: "сборщик: след не записан ({e!r})"
+collector.collector_the_window_did_not: "сборщик: {v} {nick} - окно не закрылось после ухода в офлайн - снимок"
+collector.collector_the_window_does_not: "сборщик: {v} окно не просыпается ({st}) - снимок"
+collector.collector_the_window_was_not: "сборщик: {v} {n} - окно не найдено среди открытых, пропускаю"
+collector.collector_there_was_a_red: "сборщик: {v} {nick} «{label}» - была красная точка, но забрать нечего (игра изменилась?)"
+collector.collector_too_early_waiting_and: "сборщик: «{why}» - рано, жду и спрашиваю снова"
+collector.collector_waiting_for_your_answer: {t: "сборщик: жду вашего ответа в приложении - «{why}»", codes: ["human.asked"]}
+collector.offline_farming_no_open_windows: "💤 Офлайн-кач: открытых окон нет - отправлять нечего"
+collector.offline_farming_offline_reserve_h: "офлайн-кач: {v} {nick} - запас офлайна {v2} ч {v3} мин (прочитано в окне игры)"
+collector.offline_farming_sending_windows_to: "=== ОФЛАЙН-КАЧ: отправляю окна в офлайн ==="
+collector.offline_farming_there_are_no: "офлайн-кач: открытых окон включённых аккаунтов нет - отправлять нечего"
+collector.offline_window_was_not_found: "🧪 Офлайн: окно {onick} не найдено среди открытых включённых аккаунтов"
+collector.outcome_check_the_menu_was: {t: "проверка итога: меню не проверено ({e!r})", codes: ["verify.outcome"]}
+collector.outcome_check_window_sleep_was: {t: "проверка итога: сон окна не проверен ({e!r})", codes: ["verify.outcome"]}
+collector.reward_collector_finished_in_s: {t: "=== СБОРЩИК НАГРАД закончен за {secs} с ===", codes: ["collector.end"]}
+collector.reward_collector_learning_mode_questions: "🎁 Сборщик наград: режим обучения - вопросы приходят в приложение (ПК → Пульт). Выученное (2 ваших «да») дальше делает сам."
+collector.reward_collector_no_skills_to: "Сборщик наград: нет навыков для запуска (все выключены или не в режиме «Сам» для запуска по расписанию)"
+collector.the_collector_waits_for_an: "❓ Сборщик ждёт ответа в приложении (ПК → Пульт): «{why}»"
+collector.there_is_no_buy_button: "{what}: в окне нет кнопки «Купить»"
+pace.pace_no_reaction_to_in: {t: "темп: нет реакции на «{v}» за {v2:.0f} с - нажимаю ещё раз ({v3})", codes: ["guess.retry"]}
+pace.pace_the_game_is_slow: "темп: игра тормозит - отклик окна {v:.1f} с, жду дольше и проверяю каждое нажатие"
+statesync.sync_with_v3_failed: "синхронизация с v3 не вышла ({e!r})"
+statesync.sync_with_v3_fresh_memory: "синхронизация с v3: взято свежих файлов памяти {v}"

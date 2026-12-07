@@ -5,6 +5,7 @@ You set the password yourself in config.ini, section [backup], password = ...  a
 (password manager, a piece of paper). Without a password the backup is not sent: an unencrypted database is never sent to Telegram.
 To restore: download the archive from Telegram, open WinRAR with the password, inside is a plain .sql file.
 """
+from autonomo.i18n import T  # noqa: E402
 import glob
 import os
 import subprocess
@@ -55,37 +56,36 @@ class Backup:
         self.last_try = time.time()
         password = self.opt("password")
         if len(password) < 8:
-            self.say("backup_pwd", "Бэкап базы не отправлен: задайте пароль (8+ символов) в config.ini, раздел [backup], "
-                                   "строка password = ... и сохраните его ещё где-то кроме этого ПК.", False)
+            self.say("backup_pwd", T("backup.the_database_backup_was_not"), False)
             return False
         rar = self.opt("rar", r"C:\Program Files\WinRAR\Rar.exe")
         if not os.path.exists(rar):
-            self.say("backup_rar", f"Бэкап базы не отправлен: не найден WinRAR ({rar}).", False)
+            self.say("backup_rar", T("backup.the_database_backup_was_not", rar=rar), False)
             return False
         folder = self.opt("dir", os.path.join(os.path.expanduser("~"), "Desktop", "game-tracker", "backups"))
         src = latest_dump(folder)
         if not src:
-            self.say("backup_nodump", f"Бэкап базы не отправлен: в {folder} нет копий базы (.sql).", True)
+            self.say("backup_nodump", T("backup.the_database_backup_was_not", folder=folder), True)
             return False
         age_h = (time.time() - os.path.getmtime(src)) / 3600
         dst = os.path.join(os.environ.get("TEMP", self.base), "game-tracker-backup.rar")
         try:
             if not make_archive(rar, src, dst, password):
-                self.say("backup_fail", "Бэкап базы: не удалось создать зашифрованный архив.", True)
+                self.say("backup_fail", T("backup.database_backup_could_not_create"), True)
                 return False
             mb = os.path.getsize(dst) / 2**20
             if mb > 45:
-                self.say("backup_big", f"Бэкап базы: архив {mb:.0f} МБ - больше лимита Telegram для ботов, не отправлен.", True)
+                self.say("backup_big", T("backup.database_backup_the_archive_is", mb=mb), True)
                 return False
             caption = (f"🗄 Бэкап базы приложения ({os.path.basename(src)}, {mb:.1f} МБ). Зашифрован, пароль - ваш из "
                        "config.ini." + (f"\n⚠️ Копии базы уже {age_h:.0f} ч - проверьте контейнер backup." if age_h > 30 else ""))
             if not self.tg.send_document(dst, caption):
-                self.log(f"бэкап: Telegram не принял файл ({self.tg.last_error})", level="warn")
+                self.log(T("backup.backup_telegram_did_not_accept", last_error=self.tg.last_error), level="warn")
                 return False
         finally:
             if os.path.exists(dst):
                 safedel.remove_file(dst, os.path.dirname(os.path.abspath(dst)), "временный архив бэкапа после отправки", audit=False)
         with open(self.stamp, "w", encoding="utf-8") as f:
             f.write(time.strftime("%Y-%m-%d %H:%M:%S") + f" {os.path.basename(src)}\n")
-        self.log(f"бэкап: база отправлена в Telegram ({os.path.basename(src)}, {mb:.1f} МБ)")
+        self.log(T("backup.backup_the_database_was_sent", v=os.path.basename(src), mb=mb))
         return True

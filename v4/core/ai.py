@@ -11,6 +11,7 @@ How it works:
   * Learning: decisions you marked "correct" or corrected become the agent's memory. In a similar situation
     the agent takes the answer from memory instantly and without the neural network; your corrections and mistakes go into the model's prompt.
 """
+from autonomo.i18n import T  # noqa: E402
 import base64
 import io
 import json
@@ -133,14 +134,14 @@ class LocalAI:
         except Exception as e:
             return False, f"Ollama не запустился ({e})"
         if log:
-            log("ИИ: Ollama не был запущен - запускаю")
+            log(T("ai.ai_ollama_was_not_running"))
         t0 = time.time()
         while time.time() - t0 < wait:
             time.sleep(2)
             ok, why = self.status()
             if ok or "не запущен" not in why:
                 if log:
-                    log(f"ИИ: Ollama запущен ({why})")
+                    log(T("ai.ai_ollama_started", why=why))
                 return ok, why
         return False, "Ollama не ответил после запуска"
 
@@ -275,11 +276,11 @@ class AiAgent:
         if m and m.get("status") in ("right", "fixed"):
             ans = (m.get("correction") if m.get("status") == "fixed" else m.get("answer")) or {}
             if ans.get("action") in self.actions:
-                self.log(f"ИИ {self.title}: из памяти - {ans.get('action')}")
+                self.log(T("ai.ai_from_memory", title=self.title, v=ans.get('action')))
                 return Decision(ans["action"], ans.get("args"), "из памяти (вы подтвердили)", "memory", lvl != "watch")
         ok, why = self.ai.status()
         if not ok:
-            self.log(f"ИИ {self.title}: нейросеть недоступна ({why})", level="warn")
+            self.log(T("ai.ai_the_neural_network_is", title=self.title, why=why), level="warn")
             return None
         t = time.time()
         ans = self.ai.ask(self.prompt(question, context, self.memory()), image)
@@ -294,7 +295,7 @@ class AiAgent:
                 "image": thumb_b64(image) if image is not None else None}, timeout=20)
             rec = r.get("id") if isinstance(r, dict) else None
         if not valid:
-            self.log(f"ИИ {self.title}: ответ отброшен ({note})", level="warn")
+            self.log(T("ai.ai_the_answer_was_discarded", title=self.title, note=note), level="warn")
             return None
-        self.log(f"ИИ {self.title}: {ans['action']} ({ans.get('why', '')}) за {secs} с, уровень {lvl}")
+        self.log(T("ai.ai_in_s_level", title=self.title, v=ans['action'], v2=ans.get('why', ''), secs=secs, lvl=lvl))
         return Decision(ans["action"], ans.get("args"), ans.get("why"), "ai", lvl == "auto", rec)

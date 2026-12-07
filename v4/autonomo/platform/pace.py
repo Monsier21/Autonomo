@@ -7,6 +7,7 @@ actions on a stale frame (clicked while the screen is still old) and to repeated
   * after_click() - wait for the reaction to a press (the wait grows with the window's response, 3..20 s);
   * factor() - how many times to stretch the engine's usual pauses and waits.
 The game world is animated all the time, so "changed/settled" is judged against the frame's background noise."""
+from autonomo.i18n import T  # noqa: E402
 import time
 
 import numpy as np
@@ -69,7 +70,7 @@ class Pace:
         self.lag[h] = round(old * 0.6 + secs * 0.4, 2)
         if self.lag[h] > 2.5 and self.log and time.time() - self.told.get(h, 0) > 300:
             self.told[h] = time.time()
-            self.log(f"темп: игра тормозит - отклик окна {self.lag[h]:.1f} с, жду дольше и проверяю каждое нажатие")
+            self.log(T("pace.pace_the_game_is_slow", v=self.lag[h]))
 
     def factor(self, h):
         """How many times to stretch the usual pauses: 1 at a normal response, up to 4 at heavy lag."""
@@ -201,6 +202,6 @@ class Pace:
             if i == retries or (still_there is not None and not still_there()):
                 break
             if self.log:
-                self.log(f"темп: нет реакции на «{why or 'нажатие'}» за {self.timeout(h):.0f} с - нажимаю ещё раз ({i + 2})",
+                self.log(T("pace.pace_no_reaction_to_in", v=why or 'нажатие', v2=self.timeout(h), v3=i + 2),
                          level="warn")
         return False

@@ -13,6 +13,7 @@ Learning:
   * The screen's feature is two different text lines (screens are easily confused by a single short line).
   * A press after which the window crashed is remembered as a mistake and goes into the neural network's prompt.
 """
+from autonomo.i18n import T  # noqa: E402
 import json
 import os
 import re
@@ -121,8 +122,7 @@ class Operator:
         self.log(f"ИИ Оператор: нажатие «{p['button']}» помогло (дальше экран «{state}») - "
                  + ("правило теперь рабочее" if r.get("active") else "отметил, правило заработает после ещё одного успеха"))
         if r.get("active"):
-            self.notify(f"🤖 Оператор выучил: {game.title}, экран «{p['trigger'][:70]}» → «{p['button']}». "
-                        "Проверить/удалить: приложение → ИИ-агенты → «Чему научились».")
+            self.notify(T("ai_operator.operator_learned_screen_review_delete", title=game.title, v=p['trigger'][:70], v2=p['button']))
 
     def failed(self, game, c):
         p = self.pending.pop((game.id, c), None)
@@ -131,7 +131,7 @@ class Operator:
         bad = self.bad()[-30:] + [{"game": p["game"], "screen": p["full"], "button": p["button"]}]
         with open(self.bad_path, "w", encoding="utf-8") as f:
             json.dump(bad, f, ensure_ascii=False, indent=1)
-        self.log(f"ИИ Оператор: нажатие «{p['button']}» не помогло - запомнил как ошибку", level="warn")
+        self.log(T("ai_operator.ai_operator_pressing_did_not", v=p['button']), level="warn")
 
     # --- screen text with coordinates
     def lines(self, h, scr):
@@ -177,7 +177,7 @@ class Operator:
         if act == "click":
             btn = self._find(ls, ans.get("args"))
             if not btn:
-                self.log(f"ИИ Оператор: {who} - кнопки «{(ans.get('args') or {}).get('text', '?')}» на экране нет", level="warn")
+                self.log(T("ai_operator.ai_operator_there_is_no", who=who, v=(ans.get('args') or {}).get('text', '?')), level="warn")
                 return False
             if not allowed(btn["text"], full):
                 why = screen_danger(full)
@@ -185,13 +185,13 @@ class Operator:
                          + (f" (на экране «{why}» - разрешены только Отмена/Нет/Закрыть)" if why else " (не из белого списка)"),
                          level="warn")
                 return False
-            self.log(f"ИИ Оператор: {who} - нажимаю «{btn['text']}» ({src})")
+            self.log(T("ai_operator.ai_operator_pressing", who=who, v=btn['text'], src=src))
             self.ctx.inp.click(btn["x"], btn["y"])
             self.pending[key] = {"t": time.time(), "trigger": self._trigger(ls, btn["text"]), "button": btn["text"],
                                  "game": game.id, "full": full[:120]}
             return True
         if act == "wait":
-            self.log(f"ИИ Оператор: {who} - жду ({src})")
+            self.log(T("ai_operator.ai_operator_waiting", who=who, src=src))
             self.last[key] = time.time() + 60
             return True
         return False
@@ -228,7 +228,7 @@ class Operator:
             return False
         if not d.do:
             btn = self._find(ls, d.args) if d.action == "click" else None
-            self.log(f"ИИ Оператор: {who} - {('нажал бы «' + btn['text'] + '»') if btn else d.action} (уровень «наблюдает»)")
+            self.log(T("ai_operator.ai_operator_observes_level", who=who, v='нажал бы «' + btn['text'] + '»' if btn else d.action))
             return False
         return self.apply({"action": d.action, "args": d.args}, ls, game, c, who, key, full, d.why or d.source)
 
@@ -254,7 +254,7 @@ class Operator:
         if not opts:
             # nothing to press on the screen (loading, freeze, game crash) - asking you is pointless, just wait;
             # a frozen/crashed window is restarted by the engine itself
-            self.log(f"ИИ Оператор: {who} - на экране нет кнопок, которые можно нажать - жду без вопроса")
+            self.log(T("ai_operator.ai_operator_no_buttons_on", who=who))
             self.last[key] = time.time() + 60
             return False
         only = opts[0]["args"]["text"] if len(opts) == 1 else ""
@@ -276,7 +276,7 @@ class Operator:
                         sug = next((o["id"] for o in opts if btn and o["action"] == "click"
                                     and _norm(o["args"]["text"]) == _norm(btn["text"])), "wait")
         except Exception as e:
-            self.log(f"ИИ Оператор: подсказка нейросети не получилась ({e!r})", level="warn")
+            self.log(T("ai_operator.ai_operator_the_neural_network", e=e), level="warn")
         so = next((o for o in opts if o["id"] == sug), opts[-1])
         danger = screen_danger(full)
         answer = {"action": so["action"], "args": so["args"], "why": why, "options": opts, "suggested": so["id"], "ask": True}
@@ -290,30 +290,29 @@ class Operator:
             "image": thumb_b64(img)}, timeout=20) if api else None
         rid = r.get("id") if isinstance(r, dict) else None
         if not rid:
-            self.log(f"ИИ Оператор: {who} - не смог отправить вопрос в приложение", level="warn")
+            self.log(T("ai_operator.ai_operator_could_not_send", who=who), level="warn")
             return False
         if night:
             # at night we do not wait for you: the window is not touched, the question stays in the app - your answer applies next time
-            self.log(f"ИИ Оператор: {who} - незнакомый экран ночью: вопрос оставил в приложении, окно не трогаю")
+            self.log(T("ai_operator.ai_operator_an_unknown_screen", who=who))
             self.last[key] = time.time() + 600
             return False
-        self.log(f"ИИ Оператор: {who} - незнакомый экран, спрашиваю вас в приложении (жду до {self.WAIT_MIN} мин)")
-        self.notify(f"🙋 Оператор: {who} - незнакомый экран, нужен ваш ответ: приложение → ПК → ИИ-агенты → "
-                    f"«Решения на проверку». Жду до {self.WAIT_MIN} мин. Подсказка ИИ: {so['label']}.")
+        self.log(T("ai_operator.ai_operator_an_unknown_screen", who=who, WAIT_MIN=self.WAIT_MIN))
+        self.notify(T("ai_operator.operator_an_unknown_screen_your", who=who, WAIT_MIN=self.WAIT_MIN, v=so['label']))
         t0 = time.time()
         while time.time() - t0 < self.WAIT_MIN * 60:
             self.log.sleep(5)
             d = api._req("GET", f"/api/agent/ai/decisions/{rid}")
             if isinstance(d, dict) and d.get("status") in ("right", "fixed", "wrong"):
                 if d["status"] == "wrong":
-                    self.log(f"ИИ Оператор: {who} - вы ответили «неверно» без действия - ничего не делаю")
+                    self.log(T("ai_operator.ai_operator_you_answered_wrong", who=who))
                     return False
                 ans = d.get("correction") if d["status"] == "fixed" else d.get("answer")
                 scr2 = self.ctx.grab()
                 ls2 = self.lines(h, scr2) or ls
                 full2 = _norm(" ".join(l["text"] for l in ls2)) or full
                 return self.apply(ans or {}, ls2, game, c, who, key, full2, "по вашему ответу")
-        self.log(f"ИИ Оператор: {who} - ответа нет {self.WAIT_MIN} мин, окно не трогаю (вопрос остался в приложении)",
+        self.log(T("ai_operator.ai_operator_no_answer_for", who=who, WAIT_MIN=self.WAIT_MIN),
                  level="warn")
         self.last[key] = time.time() + 600
         return False

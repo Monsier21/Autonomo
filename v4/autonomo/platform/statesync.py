@@ -9,6 +9,7 @@ Files are copied atomically (temp file + replace). Code, logs, snapshots are nev
 """
 from __future__ import annotations
 
+from autonomo.i18n import T  # noqa: E402
 import glob
 import os
 import shutil
@@ -60,7 +61,7 @@ class StateSync:
             return False
         got = sync(self.other, self.mine)
         if self.log:
-            self.log(f"синхронизация с v3: взято свежих файлов памяти {len(got)}")
+            self.log(T("statesync.sync_with_v3_fresh_memory", v=len(got)))
         threading.Thread(target=self._loop, daemon=True, name="statesync").start()
         return True
 
@@ -73,7 +74,7 @@ class StateSync:
                 self.push()
             except Exception as e:  # sync must never break the agent
                 if self.log:
-                    self.log(f"синхронизация с v3 не вышла ({e!r})", level="warn")
+                    self.log(T("statesync.sync_with_v3_failed", e=e), level="warn")
 
     def stop(self):
         self._stop.set()
