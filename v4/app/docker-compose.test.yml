@@ -1,0 +1,44 @@
+# Test stand for v4/app: separate project, other ports, its own DB volume.
+# Production (game-tracker) is not touched.
+# Run:   docker compose -p gt-test -f docker-compose.test.yml up -d --build
+# Open:  http://localhost:5174
+# Stop:  docker compose -p gt-test -f docker-compose.test.yml down -v
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: gametracker
+      POSTGRES_PASSWORD: test_only
+      POSTGRES_DB: gametracker
+    volumes:
+      - ./backups/test_restore.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gametracker -d gametracker"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgres://gametracker:test_only@db:5432/gametracker
+      JWT_SECRET: test_only_secret
+    ports:
+      - "127.0.0.1:4001:4000"
+    volumes:
+      - ./backend/src:/app/src
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    ports:
+      - "127.0.0.1:5174:80"
+    depends_on:
+      - backend

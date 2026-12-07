@@ -76,7 +76,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-gametracker}
       PGPASSWORD: ${POSTGRES_PASSWORD:-change_me}
     volumes:
-      - ./backups:/backups
+      # BACKUP_DIR in .env keeps dumps in the old folder; default - ./backups next to this file
+      - ${BACKUP_DIR:-./backups}:/backups
       - ./backups/backup.sh:/backup.sh:ro
     entrypoint: ["sh", "/backup.sh"]
     depends_on:
