@@ -71,3 +71,17 @@ def test_accounts_config_expands_secrets_from_env(tmp_path, monkeypatch):
 def test_example_config_has_no_real_secrets():
     txt = open(os.path.join(ROOT, "config", "accounts.example.yaml"), encoding="utf-8").read()
     assert "@" not in txt.replace("${", "")  # e-mails only as ${ENV} references
+
+
+def test_launchers_are_plugins():
+    """Лаунчеры - плагины (Netmarble: RF и Vampir, Purple: L2M); core/launchers.py - только общие приёмы."""
+    import core.launchers as L
+    from plugins.launchers.netmarble.launcher import NETMARBLE_EXE, NetmarbleMixin
+    from plugins.launchers.purple.launcher import PurpleMixin
+    assert L.NETMARBLE_EXE is NETMARBLE_EXE
+    for m in ("launch_rf", "rf_launch_checked", "launch_vampir", "_launch_vampir_named"):
+        assert getattr(L.Launchers, m) is getattr(NetmarbleMixin, m)
+    for m in ("launch_l2m", "launch_l2m_profile2"):
+        assert getattr(L.Launchers, m) is getattr(PurpleMixin, m)
+    src = open(L.__file__, encoding="utf-8").read()
+    assert "def launch_" not in src
