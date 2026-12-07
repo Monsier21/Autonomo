@@ -1889,25 +1889,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin):
                     if m_:
                         left = int(m_.group(1)) * 60 + int(m_.group(2))
                         self.log(f"запас офлайна: RF {nick} - время дочитано отдельно: {m_.group(0)}")
-                    if not left:
-                        # 07.12 (ваш кадр «Время режима вне игры ⧗06:09:16»): цифры остатка чисто белые (>=230), подпись
-                        # и значок часов серые (<210). Обычное чтение цифр не видит (видело только часы игры «3:47»), поэтому
-                        # берём одно белое справа от подписи, крупно, английским OCR - как алмазы
-                        from . import diamond_ocr as DO
-                        X0, Y0 = int(lx1 + (ly1 - ly0) * 0.3), int(ly0 - pad)
-                        X1, Y1 = int(lx1 + lw * 0.8), int(ly1 + pad)
-                        a_ = self.ctx.grab().crop(X0, Y0, X1 - X0, Y1 - Y0)
-                        for thr in ((215, 200, 230) if a_ is not None else ()):
-                            tt = self.r._ocr_text(DO.binarize(a_, thr=thr, scale=4), "en")
-                            tt = tt.translate(str.maketrans("OoОоDQ", "000000"))
-                            m_ = re.search(r"(\d{1,2})\s?[:.]\s?(\d{2})\s?[:.]\s?(\d{2})", tt)
-                            if m_:
-                                left = int(m_.group(1)) * 60 + int(m_.group(2))
-                                self.log(f"запас офлайна: RF {nick} - время дочитано по белым цифрам: {m_.group(0)}")
-                                break
             except Exception as e_:
                 if isinstance(e_, Stopped):
                     raise
+        if not left:
+            left = self._left_rf_white(h, nick, dlg)
         if not left:
             shot = self.log.shot(self.ctx.grab(), "rf_offline_left")      # кадр окна - разобрать, что не прочиталось
             self.log(f"запас офлайна: RF {nick} - время в окне не прочитано; вижу: {self.full_text(dlg)[:200]}", level="warn",
@@ -1927,6 +1913,46 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin):
         if self.win.exists(h) and self.phrase(self.words(g, h), self.OFF_GO[g], exact=True):
             self.log(f"запас офлайна: RF {nick} - окно «Режим вне игры» не закрылось", level="warn")
         return left
+
+    def _left_rf_white(self, h, nick, dlg):
+        """Остаток RF по белым цифрам «⧗06:09:16» справа от «Время режима вне игры». 07.12 (ваш кадр 13:57): цифры чисто
+        белые (>=215), подпись и значок часов серые - оставляем одно белое, крупно, английским OCR (как алмазы).
+        Где искать: справа от СЛОВА «игры» этой подписи (строка OCR захватывала мусор и «Нет» - конец строки уезжал за
+        цифры), иначе - постоянное место в окне (кадр 2560x1440: цифры x 0.555-0.607, y 0.566-0.587).
+        Обычное чтение окна цифры не видит, зато видит часы игры «3:57» - их не берём."""
+        from . import diamond_ocr as DO
+        x, y, w, hh = self.rect(h)
+        regs = []
+        for t, ws in dlg or []:
+            if "вне игры" in t and ("время" in t or "режима" in t):
+                lab = [wd for wd in ws if wd["t"].startswith("игр")]
+                first = [wd for wd in ws if wd["t"].startswith(("врем", "режима"))]
+                if lab:
+                    e = lab[-1]
+                    lx1, lh = e["x"] + e["w"], e["h"]
+                    lw = lx1 - (first[0]["x"] if first else e["x"] - 6 * e["w"])
+                    regs.append((int(lx1 + lh * 0.3), int(e["y"] - lh * 0.6), int(lx1 + lw * 0.8), int(e["y"] + lh * 1.6)))
+                break
+        regs.append((int(x + w * 0.535), int(y + hh * 0.553), int(x + w * 0.66), int(y + hh * 0.60)))
+        seen = []
+        for X0, Y0, X1, Y1 in regs:
+            a_ = self.ctx.grab().crop(X0, Y0, X1 - X0, Y1 - Y0)
+            if a_ is None:
+                continue
+            from PIL import ImageFilter
+            for thr, thick in ((215, False), (215, True), (200, False), (230, True)):
+                img = DO.binarize(a_, thr=thr, scale=4)
+                if thick:                                  # штрихи шрифта в 1 пиксель - потолще (чёрное на белом)
+                    img = img.filter(ImageFilter.MinFilter(5))
+                tt = self.r._ocr_text(img, "en")
+                seen.append(tt.replace("\n", " ")[:20])
+                tt = tt.translate(str.maketrans("OoОоDQ", "000000"))
+                m_ = re.search(r"(\d{1,2})\s?[:.]\s?(\d{2})\s?[:.]\s?(\d{2})", tt)
+                if m_:
+                    self.log(f"запас офлайна: RF {nick} - время дочитано по белым цифрам: {m_.group(0)}")
+                    return int(m_.group(1)) * 60 + int(m_.group(2))
+        self.log(f"запас офлайна: RF {nick} - белые цифры не прочитаны (мест {len(regs)}), OCR дал: {seen}", level="warn")
+        return None
 
     def send_offline(self, g, h, nick, offline_set):
         """Одно окно - в офлайн. True - окно закрылось (игра ушла фармить без окна), офлайн записан с точным временем."""

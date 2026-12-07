@@ -103,3 +103,23 @@ def test_unread_time_says_not_read_and_saves_frame():
         assert any("остаток не прочитан" in w for _, _, w in c.clicks)
     finally:
         T.DLG = DLG
+
+
+def test_white_digits_region_starts_after_word_igry_not_after_ocr_junk():
+    """07.12 13:57: строка OCR «время режима вне игры 8 нет» захватывала мусор и «Нет» - конец строки уезжал за цифры.
+    Ищем справа от слова «игры»; не вышло - постоянное место в окне."""
+    import numpy as np
+    from core.collector import Collector
+    c = Collector.__new__(Collector)
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: None})()
+    c.rect = lambda h: (0, 0, 2560, 1440)
+    crops = []
+    c.ctx = type("X", (), {"grab": lambda s: type("S", (), {
+        "crop": lambda s, *a: crops.append(a) or np.zeros((20, 50, 3), np.uint8)})()})()
+    c.r = type("R", (), {"_ocr_text": lambda s, pil, lang=None: ""})()
+    line = _w("Время режима вне игры 8 нет", 1000, 830)
+    assert c._left_rf_white(1, "n", [line]) is None
+    igry = next(wd for wd in line[1] if wd["t"] == "игры")
+    x0 = crops[0][0]
+    assert igry["x"] + igry["w"] <= x0 < igry["x"] + igry["w"] + 40      # сразу за «игры», а не за «нет»
+    assert crops[-1][:2] == (int(2560 * 0.535), int(1440 * 0.553))         # запасное постоянное место
