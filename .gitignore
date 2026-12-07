@@ -67,5 +67,6 @@ __pycache__/
 /v4/data/
 
 # test stand DB dump (real data, never commit)
-/v4/app/backups/*.sql
+/v4/app/backups/*
+!/v4/app/backups/backup.sh
 /to-delete/
