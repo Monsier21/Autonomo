@@ -6,7 +6,7 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
-    allowedHosts: true, // открытие по адресу Tailscale (MagicDNS-имя или 100.x.x.x)
+    allowedHosts: true, // opening by a Tailscale address (MagicDNS name or 100.x.x.x)
     proxy: { '/api': process.env.VITE_PROXY_TARGET || 'http://localhost:4000' },
   },
 });

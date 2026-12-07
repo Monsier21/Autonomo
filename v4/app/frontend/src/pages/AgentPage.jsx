@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import './agent.css';
 import TeamScheme from './TeamScheme.jsx';
 
-import { tr, locale } from '../i18n';
+import { tr, locale, srv } from '../i18n';
 // "PC" page: the v3 agent on the computer - status, commands and the feed of runs with screenshots.
 const KINDS = [
   { kind: 'check', label: tr("AgentPage.check_the_games"), hint: tr("AgentPage.working_windows_are_not_touched") },
@@ -579,7 +579,7 @@ function AccRow({ r, gid, set, count, sendOff, sent, picked, togglePick, winOpen
               ))}
             </div>
           )}
-          {r.offline_reason && r.offline_until && <div className="muted">{tr("AgentPage.offline")} {r.offline_reason}</div>}
+          {r.offline_reason && r.offline_until && <div className="muted">{tr("AgentPage.offline")} {srv(r.offline_reason)}</div>}
           {r.offline_left_min && (
             <div className="muted">
               {tr("AgentPage.game_offline_reserve")} {hmLeft(r.offline_left_min)} {tr("AgentPage.read")} {hm(r.offline_left_at)}{leftFresh(r) ? '' : tr("AgentPage.outdated")})
@@ -831,7 +831,7 @@ function Journal({ runs, open, setOpen, setBig }) {
               </button>
               {open?.id === r.id && (
                 <div className="run-detail">
-                  {open.summary && <div className="muted run-sum">{open.summary}</div>}
+                  {open.summary && <div className="muted run-sum">{srv(open.summary)}</div>}
                   <div className="agent-events">
                     {open.events.map((e) => (
                       <div key={e.id} className={`ev ev-${e.level}`}>
@@ -1198,7 +1198,7 @@ export default function AgentPage({ diamonds }) {
                   <span className={`run-res ${runCls(r)}`}>{runRes(r)}</span>
                 </button>
               ))}
-              {lastRun && lastRun.summary && <div className="muted small-t run-sum">{String(lastRun.summary).slice(0, 220)}</div>}
+              {lastRun && lastRun.summary && <div className="muted small-t run-sum">{String(srv(lastRun.summary)).slice(0, 220)}</div>}
             </div>
           )}
           <Scoreboard />

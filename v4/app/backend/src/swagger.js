@@ -6,7 +6,7 @@ const options = {
     info: {
       title: 'Game Tracker API',
       version: '1.0.0',
-      description: 'API для учёта игровых аккаунтов и валюты',
+      description: 'API for tracking game accounts and currency',
     },
     servers: [{ url: '/api' }],
     components: {

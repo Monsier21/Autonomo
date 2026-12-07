@@ -109,7 +109,7 @@ function AuthForm({ onAuth }) {
   return (
     <div className="auth-wrap">
       <form className="card auth" onSubmit={submit}>
-        <button className="ghost lang-btn auth-lang" title="Language / Язык" aria-label="Language" onClick={() => setLang(getLang() === 'ru' ? 'en' : 'ru')}>{getLang() === 'ru' ? 'EN' : 'RU'}</button>
+        <button className="ghost lang-btn auth-lang" title="Language: RU / EN" aria-label="Language" onClick={() => setLang(getLang() === 'ru' ? 'en' : 'ru')}>{getLang() === 'ru' ? 'EN' : 'RU'}</button>
         <h1>Game Tracker</h1>
         <p className="muted">{mode === 'login' ? tr("App.sign_in_to_your_cabinet") : tr("App.creating_a_cabinet")}</p>
         <input placeholder={tr("App.login")} value={username} onChange={(e) => setUsername(e.target.value)} required />
@@ -1209,7 +1209,7 @@ function Dashboard({ user, onLogout }) {
         <div className="header-right">
           <button className={`ghost pc-btn ${activePage === 'pc' ? 'active' : ''}`} onClick={() => go('#/pc')}>{tr("App.pc")}</button>
           <span className="muted">{user?.username || settings.username}</span>
-          <button className="ghost lang-btn" title="Language / Язык" aria-label="Language" onClick={() => setLang(getLang() === 'ru' ? 'en' : 'ru')}>{getLang() === 'ru' ? 'EN' : 'RU'}</button>
+          <button className="ghost lang-btn" title="Language: RU / EN" aria-label="Language" onClick={() => setLang(getLang() === 'ru' ? 'en' : 'ru')}>{getLang() === 'ru' ? 'EN' : 'RU'}</button>
           <button className="ghost refresh-btn" title={tr("App.refresh_the_interface_pull_the")} aria-label={tr("App.refresh_the_interface")}
             onClick={() => window.location.reload()}>⟳</button>
           <button className="ghost" onClick={onLogout}>{tr("App.log_out")}</button>

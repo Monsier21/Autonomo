@@ -246,7 +246,7 @@ async function backfillGameRates() {
       ON CONFLICT (user_id, game) DO UPDATE SET rate = EXCLUDED.rate WHERE game_settings.rate = 0
     `);
   } catch (e) {
-    console.warn('Не удалось перенести курсы из старых записей:', e.message);
+    console.warn('Could not move the rates from the old records:', e.message);
   }
 }
 
@@ -254,7 +254,7 @@ async function backfillGameRates() {
 app.post('/api/auth/register', wrap(async (req, res) => {
   const { username, password } = req.body || {};
   if (!username || !password || password.length < 8) {
-    return res.status(400).json({ error: 'Нужны логин и пароль (минимум 8 символов)' });
+    return res.status(400).json({ error: 'Login and password are required (at least 8 characters)' });
   }
   try {
     const hash = await bcrypt.hash(password, 10);
@@ -264,7 +264,7 @@ app.post('/api/auth/register', wrap(async (req, res) => {
     );
     res.status(201).json({ token: sign(rows[0].id), user: rows[0] });
   } catch (e) {
-    if (e.code === '23505') return res.status(409).json({ error: 'Такой логин уже занят' });
+    if (e.code === '23505') return res.status(409).json({ error: 'This login is already taken' });
     throw e;
   }
 }));
@@ -274,7 +274,7 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   const { rows } = await pool.query('SELECT * FROM users WHERE username = $1', [username]);
   const user = rows[0];
   if (!user || !(await bcrypt.compare(password || '', user.password_hash))) {
-    return res.status(401).json({ error: 'Неверный логин или пароль' });
+    return res.status(401).json({ error: 'Wrong login or password' });
   }
   res.json({ token: sign(user.id), user: { id: user.id, username: user.username } });
 }));
@@ -285,7 +285,7 @@ app.get('/api/settings', auth, wrap(async (req, res) => {
     'SELECT username, fee_percent, rub_to_uah, usd_rate FROM users WHERE id = $1',
     [req.userId]
   );
-  if (!rows[0]) return res.status(401).json({ error: 'Пользователь не найден' });
+  if (!rows[0]) return res.status(401).json({ error: 'User not found' });
   // Fees per game: { "Game name": percent }
   const fees = await pool.query(
     'SELECT game, fee_percent, rate, rate_unit, rate_currency, sort_order, favorite FROM game_settings WHERE user_id = $1',
@@ -331,7 +331,7 @@ app.put('/api/settings', auth, wrap(async (req, res) => {
   const usd = req.body?.usd_rate == null ? null : Number(req.body.usd_rate);
   if (!(fee >= 0 && fee < 100) || !(rate > 0) || (usd !== null && !(usd >= 0))) {
     return res.status(400).json({
-      error: 'Комиссия: от 0 до 99.99, курс руб→грн: больше 0, курс доллара: не меньше 0',
+      error: 'Fee: from 0 to 99.99, rub→UAH rate: above 0, dollar rate: not below 0',
     });
   }
   await pool.query(
@@ -351,13 +351,13 @@ app.put('/api/game-fee', auth, wrap(async (req, res) => {
   const unit = req.body?.rate_unit == null ? null : Number(req.body.rate_unit);
   const currency = req.body?.rate_currency == null ? null : String(req.body.rate_currency).toUpperCase();
   if (currency !== null && !['RUB', 'UAH', 'USD'].includes(currency)) {
-    return res.status(400).json({ error: 'Валюта курса: RUB, UAH или USD' });
+    return res.status(400).json({ error: 'Rate currency: RUB, UAH or USD' });
   }
   if (!game || game.length > 100 || !(fee >= 0 && fee < 100) || !(rate >= 0)) {
-    return res.status(400).json({ error: 'Нужны название игры, комиссия от 0 до 99.99 и курс ФП не меньше 0' });
+    return res.status(400).json({ error: 'Game name, a fee from 0 to 99.99 and an FP rate not below 0 are required' });
   }
   if (unit !== null && ![1, 1000, 1000000].includes(unit)) {
-    return res.status(400).json({ error: 'Единица курса: 1 (шт), 1000 (1к) или 1000000 (1кк)' });
+    return res.status(400).json({ error: 'Rate unit: 1 (piece), 1000 (1k) or 1000000 (1kk)' });
   }
   const saved = await pool.query(
     `INSERT INTO game_settings (user_id, game, fee_percent, rate, rate_unit, rate_currency)
@@ -376,12 +376,12 @@ app.put('/api/game-fee', auth, wrap(async (req, res) => {
 // Character transfer: change only the account's server (nick, login, diamonds and history are not touched;
 // past sales keep the old server - that is how it was at the time of the sale)
 app.put('/api/accounts/:id/server', auth, wrap(async (req, res) => {
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'Аккаунт не найден' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'Account not found' });
   const server = String(req.body?.server ?? '').trim().slice(0, 100) || null;
   const { rows } = await pool.query(
     'UPDATE game_accounts SET server = $1 WHERE id = $2 AND user_id = $3 RETURNING id, game, server',
     [server, req.params.id, req.userId]);
-  if (!rows.length) return res.status(404).json({ error: 'Аккаунт не найден' });
+  if (!rows.length) return res.status(404).json({ error: 'Account not found' });
   res.json(rows[0]);
 }));
 
@@ -391,7 +391,7 @@ app.put('/api/servers/rename', auth, wrap(async (req, res) => {
   const game = String(req.body?.game ?? '').trim();
   const from = String(req.body?.from ?? '').trim();
   const to = String(req.body?.to ?? '').trim();
-  if (!game || !from || !to || to.length > 100) return res.status(400).json({ error: 'Нужны игра, старое и новое название сервера' });
+  if (!game || !from || !to || to.length > 100) return res.status(400).json({ error: 'Game, old and new server names are required' });
   if (from === to) return res.json({ moved: 0 });
   const client = await pool.connect();
   try {
@@ -420,7 +420,7 @@ app.put('/api/server-rate', auth, wrap(async (req, res) => {
   const raw = req.body?.rate;
   const rate = raw === '' || raw == null ? 0 : Number(raw);
   if (!game || !server || game.length > 100 || server.length > 100 || !(rate >= 0)) {
-    return res.status(400).json({ error: 'Нужны игра, сервер и курс не меньше 0' });
+    return res.status(400).json({ error: 'Game, server and a rate not below 0 are required' });
   }
   if (rate > 0) {
     await pool.query(
@@ -437,7 +437,7 @@ app.put('/api/games/layout', auth, wrap(async (req, res) => {
   const order = Array.isArray(req.body?.order) ? req.body.order.map((x) => String(x).trim()) : null;
   const favorites = Array.isArray(req.body?.favorites) ? req.body.favorites.map((x) => String(x).trim()) : [];
   if (!order || order.length > 200 || order.some((g) => !g || g.length > 100)) {
-    return res.status(400).json({ error: 'Нужен список игр по порядку' });
+    return res.status(400).json({ error: 'A list of games in order is required' });
   }
   const favSet = new Set(favorites);
   const client = await pool.connect();
@@ -464,7 +464,7 @@ app.put('/api/games/layout', auth, wrap(async (req, res) => {
 // Delete a game together with all its accounts and currencies (currencies are deleted by cascade)
 app.delete('/api/games', auth, wrap(async (req, res) => {
   const game = String(req.query.game ?? '').trim();
-  if (!game) return res.status(400).json({ error: 'Нужно название игры' });
+  if (!game) return res.status(400).json({ error: 'Game name is required' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -503,7 +503,7 @@ app.get('/api/accounts', auth, wrap(async (req, res) => {
 
 app.post('/api/accounts', auth, wrap(async (req, res) => {
   const { game, nickname, login, server, notes } = req.body || {};
-  if (!game || !nickname) return res.status(400).json({ error: 'Нужны игра и аккаунт' });
+  if (!game || !nickname) return res.status(400).json({ error: 'Game and account are required' });
   const { rows } = await pool.query(
     `INSERT INTO game_accounts (user_id, game, nickname, login, server, notes)
      VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
@@ -514,13 +514,13 @@ app.post('/api/accounts', auth, wrap(async (req, res) => {
 
 app.put('/api/accounts/:id', auth, wrap(async (req, res) => {
   const { game, nickname, login, server, notes } = req.body || {};
-  if (!game || !nickname) return res.status(400).json({ error: 'Нужны игра и аккаунт' });
+  if (!game || !nickname) return res.status(400).json({ error: 'Game and account are required' });
   const { rows } = await pool.query(
     `UPDATE game_accounts SET game = $1, nickname = $2, login = $3, server = $4, notes = $5
       WHERE id = $6 AND user_id = $7 RETURNING *`,
     [game.trim(), nickname.trim(), login?.trim() || null, server?.trim() || null, notes || null, req.params.id, req.userId]
   );
-  if (!rows[0]) return res.status(404).json({ error: 'Аккаунт не найден' });
+  if (!rows[0]) return res.status(404).json({ error: 'Account not found' });
   res.json(rows[0]);
 }));
 
@@ -529,7 +529,7 @@ app.delete('/api/accounts/:id', auth, wrap(async (req, res) => {
     'DELETE FROM game_accounts WHERE id = $1 AND user_id = $2',
     [req.params.id, req.userId]
   );
-  if (!rowCount) return res.status(404).json({ error: 'Аккаунт не найден' });
+  if (!rowCount) return res.status(404).json({ error: 'Account not found' });
   res.status(204).end();
 }));
 
@@ -549,10 +549,10 @@ app.put('/api/accounts/:id/currencies', auth, wrap(async (req, res) => {
   const { name, amount } = req.body || {};
   const amt = Number(amount);
   if (!name || !String(name).trim() || Number.isNaN(amt)) {
-    return res.status(400).json({ error: 'Нужны название валюты и количество (число)' });
+    return res.status(400).json({ error: 'Currency name and amount (a number) are required' });
   }
   if (!(await ownsAccount(req.userId, req.params.id))) {
-    return res.status(404).json({ error: 'Аккаунт не найден' });
+    return res.status(404).json({ error: 'Account not found' });
   }
   const cleanName = String(name).trim();
   const other = await pool.query(
@@ -560,7 +560,7 @@ app.put('/api/accounts/:id/currencies', auth, wrap(async (req, res) => {
     [req.params.id, cleanName]
   );
   if (other.rowCount > 0) {
-    return res.status(409).json({ error: 'У аккаунта уже есть запись, измените её или удалите' });
+    return res.status(409).json({ error: 'The account already has a record, edit or delete it' });
   }
   const { rows } = await pool.query(
     `INSERT INTO currencies (account_id, name, amount) VALUES ($1, $2, $3)
@@ -574,7 +574,7 @@ app.put('/api/accounts/:id/currencies', auth, wrap(async (req, res) => {
 
 app.delete('/api/accounts/:id/currencies/:currencyId', auth, wrap(async (req, res) => {
   if (!(await ownsAccount(req.userId, req.params.id))) {
-    return res.status(404).json({ error: 'Аккаунт не найден' });
+    return res.status(404).json({ error: 'Account not found' });
   }
   await pool.query('DELETE FROM currencies WHERE id = $1 AND account_id = $2', [
     req.params.currencyId,
@@ -604,7 +604,7 @@ function fileName(raw) {
 // The calculation is done here, on the server, at the current fee and rates.
 app.post('/api/sales', auth, upload.array('files', 10), wrap(async (req, res) => {
   if (!isId(req.body.currency_id)) {
-    return res.status(400).json({ error: 'Не указана запись для продажи' });
+    return res.status(400).json({ error: 'The record to sell is not specified' });
   }
   const note = String(req.body.note ?? '').trim().slice(0, 1000) || null;
 
@@ -623,12 +623,12 @@ app.post('/api/sales', auth, upload.array('files', 10), wrap(async (req, res) =>
     const row = cur.rows[0];
     if (!row) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Запись не найдена' });
+      return res.status(404).json({ error: 'Record not found' });
     }
     const amount = Number(row.amount);
     if (!(amount > 0)) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'Нечего продавать: «Грязными» уже 0' });
+      return res.status(409).json({ error: 'Nothing to sell: "Gross" is already 0' });
     }
 
     const p = await client.query(
@@ -658,7 +658,7 @@ app.post('/api/sales', auth, upload.array('files', 10), wrap(async (req, res) =>
       const requestedNet = Number(rawNet);
       if (!Number.isFinite(requestedNet) || requestedNet <= 0) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ error: '«Чистыми» должно быть больше 0' });
+        return res.status(400).json({ error: '"Net" must be greater than 0' });
       }
       const clampedNet = Math.min(requestedNet, fullR.net);
       soldGross = Math.min(grossFromNet(clampedNet, fee), amount);
@@ -741,7 +741,7 @@ app.get('/api/sales', auth, wrap(async (req, res) => {
 // Only raster images may be shown directly in the browser, everything else is served as a download.
 app.get('/api/sales/:id/files/:fileId', auth, wrap(async (req, res) => {
   if (!isId(req.params.id) || !isId(req.params.fileId)) {
-    return res.status(404).json({ error: 'Файл не найден' });
+    return res.status(404).json({ error: 'File not found' });
   }
   const { rows } = await pool.query(
     `SELECT f.filename, f.mime, f.data
@@ -751,7 +751,7 @@ app.get('/api/sales/:id/files/:fileId', auth, wrap(async (req, res) => {
     [req.params.fileId, req.params.id, req.userId]
   );
   const f = rows[0];
-  if (!f) return res.status(404).json({ error: 'Файл не найден' });
+  if (!f) return res.status(404).json({ error: 'File not found' });
 
   const inline = INLINE_TYPES.has(f.mime);
   res.setHeader('Content-Type', inline ? f.mime : 'application/octet-stream');
@@ -765,12 +765,12 @@ app.get('/api/sales/:id/files/:fileId', auth, wrap(async (req, res) => {
 
 // Delete a sale record together with its screenshots (the "Gross" value is not returned)
 app.delete('/api/sales/:id', auth, wrap(async (req, res) => {
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'Продажа не найдена' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'Sale not found' });
   const { rowCount } = await pool.query('DELETE FROM sales WHERE id = $1 AND user_id = $2', [
     req.params.id,
     req.userId,
   ]);
-  if (!rowCount) return res.status(404).json({ error: 'Продажа не найдена' });
+  if (!rowCount) return res.status(404).json({ error: 'Sale not found' });
   res.status(204).end();
 }));
 
@@ -785,23 +785,23 @@ app.put('/api/diamonds', wrap(async (req, res) => {
   const a = Buffer.from(got);
   const b = Buffer.from(expected);
   if (!expected || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return res.status(401).json({ error: 'Недействительный токен' });
+    return res.status(401).json({ error: 'Invalid token' });
   }
   const { game, nickname, amount } = req.body || {};
   const amt = Number(amount);
   if (!game || !nickname || !Number.isInteger(amt) || amt < 0 || amt > 100000000) {
-    return res.status(400).json({ error: 'Нужны game, nickname и целое amount от 0' });
+    return res.status(400).json({ error: 'game, nickname and an integer amount from 0 are required' });
   }
   const acc = await pool.query(
     'SELECT id FROM game_accounts WHERE game = $1 AND nickname = $2',
     [String(game).trim(), String(nickname).trim()]
   );
   if (acc.rowCount !== 1) {
-    return res.status(404).json({ error: `Аккаунт не найден или неоднозначен (${acc.rowCount})` });
+    return res.status(404).json({ error: `Account not found or ambiguous (${acc.rowCount})` });
   }
   const cur = await pool.query('SELECT id FROM currencies WHERE account_id = $1', [acc.rows[0].id]);
   if (cur.rowCount !== 1) {
-    return res.status(409).json({ error: 'У аккаунта нет единственной записи валюты' });
+    return res.status(409).json({ error: 'The account does not have a single currency record' });
   }
   const { rows } = await pool.query(
     'UPDATE currencies SET amount = $2, updated_at = now() WHERE id = $1 RETURNING name, amount',
@@ -828,15 +828,15 @@ app.put('/api/diamonds', wrap(async (req, res) => {
 // The script reports that the account's diamonds were NOT read (the number in the cabinet is then marked as unverified).
 // The amount does not change.
 app.put('/api/diamonds/fail', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const { game, nickname, reason } = req.body || {};
-  if (!game || !nickname) return res.status(400).json({ error: 'Нужны game и nickname' });
+  if (!game || !nickname) return res.status(400).json({ error: 'game and nickname are required' });
   const acc = await pool.query(
     'SELECT id FROM game_accounts WHERE game = $1 AND nickname = $2',
     [String(game).trim(), String(nickname).trim()]
   );
   if (acc.rowCount !== 1) {
-    return res.status(404).json({ error: `Аккаунт не найден или неоднозначен (${acc.rowCount})` });
+    return res.status(404).json({ error: `Account not found or ambiguous (${acc.rowCount})` });
   }
   await pool.query(
     `INSERT INTO diamonds_status (account_id, fail_at, fail_reason) VALUES ($1, now(), $2)
@@ -849,10 +849,10 @@ app.put('/api/diamonds/fail', wrap(async (req, res) => {
 // The script asks what is currently recorded for the account: a read 0 is justified only if it is already 0 here
 // (full sale or manual edit). Read only.
 app.get('/api/agent/diamonds/current', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const game = String(req.query.game || '').trim();
   const nickname = String(req.query.nickname || '').trim();
-  if (!game || !nickname) return res.status(400).json({ error: 'Нужны game и nickname' });
+  if (!game || !nickname) return res.status(400).json({ error: 'game and nickname are required' });
   const { rows } = await pool.query(
     `SELECT a.id, c.amount,
             (SELECT MAX(s.sold_at) FROM sales s WHERE s.account_id = a.id) AS last_sale
@@ -862,7 +862,7 @@ app.get('/api/agent/diamonds/current', wrap(async (req, res) => {
     [game, nickname]
   );
   if (rows.length !== 1 || rows[0].amount === null) {
-    return res.status(404).json({ error: `Аккаунт или запись валюты не найдены или неоднозначны (${rows.length})` });
+    return res.status(404).json({ error: `Account or currency record not found or ambiguous (${rows.length})` });
   }
   res.json({ amount: Number(rows[0].amount), last_sale: rows[0].last_sale });
 }));
@@ -870,7 +870,7 @@ app.get('/api/agent/diamonds/current', wrap(async (req, res) => {
 // Diamond measurement history of one account (in ascending time order)
 app.get('/api/accounts/:id/history', auth, wrap(async (req, res) => {
   if (!isId(req.params.id) || !(await ownsAccount(req.userId, req.params.id))) {
-    return res.status(404).json({ error: 'Аккаунт не найден' });
+    return res.status(404).json({ error: 'Account not found' });
   }
   const { rows } = await pool.query(
     `SELECT currency_name AS name, amount, recorded_at FROM diamonds_history
@@ -882,7 +882,7 @@ app.get('/api/accounts/:id/history', auth, wrap(async (req, res) => {
 
 // ---------- Undo a sale: returns the sold amount to "Gross" and removes the record from the history ----------
 app.post('/api/sales/:id/undo', auth, wrap(async (req, res) => {
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'Продажа не найдена' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'Sale not found' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -893,15 +893,15 @@ app.post('/api/sales/:id/undo', auth, wrap(async (req, res) => {
     const sale = sq.rows[0];
     if (!sale) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Продажа не найдена' });
+      return res.status(404).json({ error: 'Sale not found' });
     }
     if (Date.now() - new Date(sale.sold_at).getTime() > 24 * 3600 * 1000) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'Отменить можно только в течение суток после продажи' });
+      return res.status(409).json({ error: 'A sale can be undone only within a day after it' });
     }
     if (!sale.account_id) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'Аккаунт уже удалён, вернуть сумму некуда' });
+      return res.status(409).json({ error: 'The account is already deleted, there is nowhere to return the amount' });
     }
     const upd = await client.query(
       'UPDATE currencies SET amount = amount + $3 WHERE account_id = $1 AND name = $2 RETURNING id',
@@ -963,7 +963,7 @@ app.get('/api/export', auth, wrap(async (req, res) => {
     app: 'game-tracker',
     version: 1,
     exported_at: new Date().toISOString(),
-    note: 'Скриншоты продаж в файл не входят (они сохраняются в резервных копиях базы).',
+    note: 'Sale screenshots are not included in the file (they are kept in the database backups).',
     settings: u.rows[0],
     game_settings: gs.rows,
     server_rates: srates.rows.map((r) => ({ game: r.game, server: r.server, rate: Number(r.rate) })),
@@ -983,7 +983,7 @@ app.get('/api/export', auth, wrap(async (req, res) => {
 app.post('/api/import', auth, wrap(async (req, res) => {
   const d = req.body;
   if (!d || d.app !== 'game-tracker' || !Array.isArray(d.accounts)) {
-    return res.status(400).json({ error: 'Это не файл копии Game Tracker' });
+    return res.status(400).json({ error: 'This is not a Game Tracker copy file' });
   }
   const uid = req.userId;
   const str = (v, n) => (v == null || v === '' ? null : String(v).slice(0, n));
@@ -1120,7 +1120,7 @@ app.get('/api/diamonds/status', auth, wrap(async (req, res) => {
   res.json(diamondsView());
 }));
 app.get('/api/diamonds/pending', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   if (diamondsView().status === 'queued') {
     diamondsJob.status = 'running';
     diamondsJob.startedAt = Date.now();
@@ -1129,7 +1129,7 @@ app.get('/api/diamonds/pending', wrap(async (req, res) => {
   res.json({ pending: false });
 }));
 app.post('/api/diamonds/done', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const { ok, sent, total } = req.body || {};
   Object.assign(diamondsJob, {
     status: 'done',
@@ -1144,7 +1144,7 @@ app.post('/api/diamonds/done', wrap(async (req, res) => {
 const AGENT_KINDS = ['full', 'check', 'rf', 'vampir', 'l2m', 'pause1', 'pause2', 'pause4', 'resume', 'stop', 'offline_closed', 'collect', 'offline_send'];
 const agentState = { lastSeen: 0, state: '', health: null };
 app.get('/api/agent/next', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const wait = Math.min(Number(req.query.wait) || 0, 25) * 1000;
   const t0 = Date.now();
   agentState.lastSeen = Date.now();
@@ -1153,10 +1153,10 @@ app.get('/api/agent/next', wrap(async (req, res) => {
   // to report. Close it, otherwise the app button would hand out this "hung" command instead of a new one
   if (agentState.state === 'idle') {
     await pool.query(`UPDATE agent_commands SET status = 'done', ok = false, finished_at = now(),
-                        summary = 'прервано: агент был перезапущен'
+                        summary = 'aborted: the agent was restarted'
                        WHERE status = 'running' AND started_at < now() - interval '60 seconds'`);
     // and the run in the "Runs" list that therefore stayed "in progress…"
-    await pool.query(`UPDATE agent_runs SET finished_at = now(), ok = false, summary = 'прервано: агент был перезапущен'
+    await pool.query(`UPDATE agent_runs SET finished_at = now(), ok = false, summary = 'aborted: the agent was restarted'
                        WHERE finished_at IS NULL AND started_at < now() - interval '60 seconds'`);
   }
   let closed = false;
@@ -1180,15 +1180,15 @@ app.get('/api/agent/next', wrap(async (req, res) => {
   }
 }));
 app.post('/api/agent/commands/:id/done', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'нет команды' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'no command' });
   const { ok, summary } = req.body || {};
   await pool.query(`UPDATE agent_commands SET status = 'done', finished_at = now(), ok = $2, summary = $3 WHERE id = $1`,
     [req.params.id, !!ok, String(summary || '').slice(0, 1000)]);
   res.json({ ok: true });
 }));
 app.post('/api/agent/runs', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const { kind, source } = req.body || {};
   await pool.query(`DELETE FROM agent_runs WHERE started_at < now() - interval '30 days'`);
   const { rows } = await pool.query('INSERT INTO agent_runs (kind, source) VALUES ($1, $2) RETURNING id',
@@ -1196,8 +1196,8 @@ app.post('/api/agent/runs', wrap(async (req, res) => {
   res.json({ id: rows[0].id });
 }));
 app.post('/api/agent/runs/:id/events', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'нет прогона' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'no run' });
   const e = req.body || {};
   await pool.query(
     'INSERT INTO agent_events (run_id, ts, level, game, client, msg, image) VALUES ($1, COALESCE($2::timestamptz, now()), $3, $4, $5, $6, $7)',
@@ -1208,8 +1208,8 @@ app.post('/api/agent/runs/:id/events', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 app.post('/api/agent/runs/:id/finish', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'нет прогона' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'no run' });
   const { ok, summary, ready, total, metrics } = req.body || {};
   const m = metrics && typeof metrics === 'object' && JSON.stringify(metrics).length < 20000 ? metrics : null;
   await pool.query('UPDATE agent_runs SET finished_at = now(), ok = $2, summary = $3, ready = $4, total = $5, metrics = $6 WHERE id = $1',
@@ -1260,26 +1260,26 @@ async function scoreboard() {
 }
 // one-off backfill: the agent computes metrics of old runs from its journal
 app.get('/api/agent/runs/nometrics', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const { rows } = await pool.query(`SELECT id, kind, started_at, finished_at FROM agent_runs
      WHERE metrics IS NULL AND finished_at IS NOT NULL AND started_at > now() - interval '15 days' ORDER BY id`);
   res.json(rows);
 }));
 app.post('/api/agent/runs/:id/metrics', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'нет прогона' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'no run' });
   const m = req.body && typeof req.body === 'object' && JSON.stringify(req.body).length < 20000 ? req.body : null;
-  if (!m) return res.status(400).json({ error: 'нет метрик' });
+  if (!m) return res.status(400).json({ error: 'no metrics' });
   await pool.query('UPDATE agent_runs SET metrics = $2 WHERE id = $1 AND metrics IS NULL', [req.params.id, m]);
   res.json({ ok: true });
 }));
 app.get('/api/agent/scoreboard', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   res.json(await scoreboard());
 }));
 // The PC watchdog sends a health snapshot every 5 minutes (only the last one is kept - for the "PC" page)
 app.post('/api/agent/health', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const b = req.body || {};
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
   const g = b.gpu && typeof b.gpu === 'object' ? b.gpu : null;
@@ -1316,7 +1316,7 @@ function byServer(rows, extra = () => ({})) {
 
 // Morning summary of the Secretary: diamonds per game with the change over a day and the agent's runs over a day
 app.get('/api/agent/digest', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const games = await pool.query(
     `WITH accs AS (
        SELECT a.id, a.game, COALESCE(NULLIF(a.server, ''), '—') AS server, c.amount AS cur, COALESCE(gs.fee_percent, u.fee_percent) AS fee
@@ -1339,7 +1339,7 @@ app.get('/api/agent/digest', wrap(async (req, res) => {
     `SELECT kind, source, started_at, ok, summary FROM agent_runs
       WHERE started_at > now() - interval '24 hours' AND finished_at IS NOT NULL ORDER BY started_at`
   );
-  const names = { full: 'полный цикл', check: 'проверка', diamonds: 'алмазы', rf: 'RF', vampir: 'Vampir', l2m: 'L2M' };
+  const names = { full: 'full cycle', check: 'check', diamonds: 'diamonds', rf: 'RF', vampir: 'Vampir', l2m: 'L2M' };
   const hm = (d) => new Date(d).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
   res.json({
     games: byServer(games.rows, (r) => ({ delta: Number(r.delta) })),
@@ -1355,7 +1355,7 @@ app.get('/api/agent/digest', wrap(async (req, res) => {
 // The agent takes from here which launcher profiles to start and check. An account without a profile (pc_slot empty) is not touched by the agent.
 const PC_SLOTS = [1, 2]; // so far the launchers support 2 profiles per game; the third - after the agent learns to pick it
 app.get('/api/agent/accounts', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const { rows } = await pool.query(
     `SELECT id, game, nickname, server, pc_slot AS slot, pc_enabled AS enabled, pc_order AS ord, offline_left_min, offline_left_at,
             CASE WHEN offline_until > now() THEN offline_until END AS offline_until,
@@ -1369,29 +1369,29 @@ app.get('/api/agent/accounts', wrap(async (req, res) => {
 }));
 // Offline farming: the agent sets (you closed the window) or removes an account's offline. hours: number of hours or null - remove
 app.put('/api/agent/accounts/offline', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const b = req.body || {};
-  if (!isId(String(b.id))) return res.status(400).json({ error: 'нужен id' });
+  if (!isId(String(b.id))) return res.status(400).json({ error: 'id is required' });
   const h = b.hours === null || b.hours === undefined ? null : Number(b.hours);
-  if (h !== null && !(h > 0 && h <= 48)) return res.status(400).json({ error: 'hours: 0..48 или null' });
+  if (h !== null && !(h > 0 && h <= 48)) return res.status(400).json({ error: 'hours: 0..48 or null' });
   const { rows } = await pool.query(
     `UPDATE game_accounts SET offline_until = CASE WHEN $2::float IS NULL THEN NULL ELSE now() + make_interval(secs => $2::float * 3600) END,
             offline_reason = CASE WHEN $2::float IS NULL THEN NULL ELSE $3 END
       WHERE id = $1 RETURNING offline_until`, [b.id, h, String(b.reason || '').slice(0, 200)]);
-  if (!rows.length) return res.status(404).json({ error: 'нет аккаунта' });
+  if (!rows.length) return res.status(404).json({ error: 'no account' });
   res.json({ ok: true, offline_until: rows[0].offline_until });
 }));
 app.put('/api/agent/accounts/offline_left', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const b = req.body || {};
   const m = Number(b.minutes);
-  if (!isId(String(b.id)) || !(m >= 1 && m <= 1440)) return res.status(400).json({ error: 'нужны id и minutes 1..1440' });
+  if (!isId(String(b.id)) || !(m >= 1 && m <= 1440)) return res.status(400).json({ error: 'id and minutes 1..1440 are required' });
   await pool.query('UPDATE game_accounts SET offline_left_min = $2, offline_left_at = now() WHERE id = $1', [b.id, Math.round(m)]);
   res.json({ ok: true });
 }));
 // ---------- Reward Collector skills ----------
 app.post('/api/agent/collector/catalog', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const items = Array.isArray((req.body || {}).skills) ? req.body.skills.slice(0, 100) : [];
   let i = 0;
   for (const it of items) {
@@ -1407,7 +1407,7 @@ app.post('/api/agent/collector/catalog', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 app.get('/api/agent/collector/skills', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const { rows } = await pool.query('SELECT game, skill, mode FROM collector_skills WHERE mode IS NOT NULL');
   res.json(Object.fromEntries(rows.map((r) => [`${r.game}.${r.skill}`, r.mode])));
 }));
@@ -1417,7 +1417,7 @@ app.get('/api/collector/skills', auth, wrap(async (req, res) => {
 }));
 app.post('/api/collector/skills', auth, wrap(async (req, res) => {
   const b = req.body || {};
-  if (!b.game || !b.skill || !['off', 'learn', 'auto'].includes(b.mode)) return res.status(400).json({ error: 'нужны game, skill, mode (off/learn/auto)' });
+  if (!b.game || !b.skill || !['off', 'learn', 'auto'].includes(b.mode)) return res.status(400).json({ error: 'game, skill, mode (off/learn/auto) are required' });
   await pool.query('UPDATE collector_skills SET mode = $3, enabled = $4, updated_at = now() WHERE game = $1 AND skill = $2 AND status <> \'record\'',
     [String(b.game), String(b.skill), b.mode, b.mode !== 'off']);
   res.json({ ok: true });
@@ -1431,13 +1431,13 @@ const scenRows = async () => {
   return out;
 };
 app.get('/api/agent/scenarios', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   res.json(await scenRows());
 }));
 app.get('/api/scenarios', auth, wrap(async (req, res) => res.json(await scenRows())));
 app.post('/api/scenarios', auth, wrap(async (req, res) => {
   const b = req.body || {};
-  if (!SCEN_MODES.includes(b.mode)) return res.status(400).json({ error: 'mode: morning или collect' });
+  if (!SCEN_MODES.includes(b.mode)) return res.status(400).json({ error: 'mode: morning or collect' });
   const clean = (a) => (Array.isArray(a) ? a.map(String).filter((x) => /^[a-z0-9_.]{1,60}$/.test(x)).slice(0, 200) : []);
   await pool.query(
     `INSERT INTO scenario_config (mode, games_off, skills_off, game_order) VALUES ($1, $2, $3, $4)
@@ -1448,7 +1448,7 @@ app.post('/api/scenarios', auth, wrap(async (req, res) => {
 }));
 // Initial queue from the agent's config.ini - only for accounts that have no queue yet
 app.post('/api/agent/accounts/order', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const items = Array.isArray((req.body || {}).items) ? req.body.items.slice(0, 50) : [];
   let set = 0;
   for (const it of items) {
@@ -1461,7 +1461,7 @@ app.post('/api/agent/accounts/order', wrap(async (req, res) => {
 }));
 // First markup: the agent sends its current layout (from diamonds.txt) - set only where there is no profile yet
 app.post('/api/agent/accounts/seed', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const items = Array.isArray((req.body || {}).items) ? req.body.items.slice(0, 50) : [];
   let set = 0;
   for (const it of items) {
@@ -1487,14 +1487,14 @@ app.get('/api/pc/accounts', auth, wrap(async (req, res) => {
   res.json(rows);
 }));
 app.post('/api/pc/accounts/:id', auth, wrap(async (req, res) => {
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'нет аккаунта' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'no account' });
   const b = req.body || {};
   const hasSlot = Object.prototype.hasOwnProperty.call(b, 'slot');
   const slot = !hasSlot || b.slot === null || b.slot === '' ? null : Number(b.slot);
   // 0 - "I open it myself": the agent does not launch but checks and repairs; a game can have any number of such accounts
-  if (slot !== null && slot !== 0 && !PC_SLOTS.includes(slot)) return res.status(400).json({ error: 'профиль: 0, 1 или 2' });
+  if (slot !== null && slot !== 0 && !PC_SLOTS.includes(slot)) return res.status(400).json({ error: 'profile: 0, 1 or 2' });
   const acc = await pool.query('SELECT id, game FROM game_accounts WHERE id = $1 AND user_id = $2', [req.params.id, req.userId]);
-  if (!acc.rowCount) return res.status(404).json({ error: 'нет аккаунта' });
+  if (!acc.rowCount) return res.status(404).json({ error: 'no account' });
   if (slot) {
     // the profile is taken by another account of this game - free it (swap)
     await pool.query(`UPDATE game_accounts SET pc_slot = NULL WHERE game = $1 AND pc_slot = $2 AND id <> $3 AND user_id = $4`,
@@ -1507,7 +1507,7 @@ app.post('/api/pc/accounts/:id', auth, wrap(async (req, res) => {
   if (Object.prototype.hasOwnProperty.call(b, 'order')) {
     // queue: the place is taken by another account of this game - swap
     const ord = b.order === null ? null : Number(b.order);
-    if (ord !== null && !(ord >= 1 && ord <= 50)) return res.status(400).json({ error: 'очередь: 1..50' });
+    if (ord !== null && !(ord >= 1 && ord <= 50)) return res.status(400).json({ error: 'queue: 1..50' });
     const cur = await pool.query('SELECT pc_order FROM game_accounts WHERE id = $1', [req.params.id]);
     if (ord !== null) {
       await pool.query('UPDATE game_accounts SET pc_order = $1 WHERE game = $2 AND user_id = $3 AND pc_order = $4 AND id <> $5',
@@ -1518,10 +1518,10 @@ app.post('/api/pc/accounts/:id', auth, wrap(async (req, res) => {
   if (Object.prototype.hasOwnProperty.call(b, 'offline_hours')) {
     // "💤 offline" / "return" in the app: null - remove offline (the agent opens the window on the nearest check)
     const h = b.offline_hours === null ? null : Number(b.offline_hours);
-    if (h !== null && !(h > 0 && h <= 48)) return res.status(400).json({ error: 'офлайн: 1..48 часов' });
+    if (h !== null && !(h > 0 && h <= 48)) return res.status(400).json({ error: 'offline: 1..48 hours' });
     await pool.query(
       `UPDATE game_accounts SET offline_until = CASE WHEN $2::float IS NULL THEN NULL ELSE now() + make_interval(secs => $2::float * 3600) END,
-              offline_reason = CASE WHEN $2::float IS NULL THEN NULL ELSE 'поставлено в приложении' END WHERE id = $1`,
+              offline_reason = CASE WHEN $2::float IS NULL THEN NULL ELSE 'set in the app' END WHERE id = $1`,
       [req.params.id, h]);
   }
   res.json({ ok: true });
@@ -1536,15 +1536,15 @@ const AI_STATUSES = ['right', 'wrong', 'fixed'];
 const aiText = (v, n) => (v == null ? null : String(v).slice(0, n));
 const aiJson = (v) => (v && typeof v === 'object' && JSON.stringify(v).length < 20000 ? v : null);
 app.get('/api/agent/ai/levels', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const { rows } = await pool.query('SELECT agent, level FROM ai_agents');
   res.json(Object.fromEntries(rows.map((r) => [r.agent, r.level])));
 }));
 app.post('/api/agent/ai/decisions', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const b = req.body || {};
   const agent = aiText(b.agent, 30);
-  if (!agent) return res.status(400).json({ error: 'нужен agent' });
+  if (!agent) return res.status(400).json({ error: 'agent is required' });
   await pool.query(`INSERT INTO ai_agents (agent) VALUES ($1) ON CONFLICT DO NOTHING`, [agent]);
   await pool.query(`DELETE FROM ai_decisions WHERE created_at < now() - interval '60 days' AND status IN ('new', 'right')`);
   const image = typeof b.image === 'string' && b.image.length < 400000 ? b.image : null;
@@ -1556,15 +1556,15 @@ app.post('/api/agent/ai/decisions', wrap(async (req, res) => {
   res.json({ id: rows[0].id });
 }));
 app.get('/api/agent/ai/decisions/:id', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'нет решения' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'no decision' });
   const { rows } = await pool.query('SELECT id, status, answer, correction, note FROM ai_decisions WHERE id = $1', [req.params.id]);
-  if (!rows.length) return res.status(404).json({ error: 'нет решения' });
+  if (!rows.length) return res.status(404).json({ error: 'no decision' });
   res.json(rows[0]);
 }));
 // Agent memory: everything you confirmed or fixed (the latest per key)
 app.get('/api/agent/ai/memory', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const agent = aiText(req.query.agent, 30) || '';
   const { rows } = await pool.query(
     `SELECT DISTINCT ON (key) key, status, answer, correction, note, question FROM ai_decisions
@@ -1575,15 +1575,15 @@ app.get('/api/agent/ai/memory', wrap(async (req, res) => {
 // Operator rules: the agent reads the active ones and reports successful presses; a rule becomes active
 // only after 2 successful applications (one random "helped" does not teach forever)
 app.get('/api/agent/ai/rules', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const { rows } = await pool.query('SELECT id, game, trigger, button, hits, active FROM ai_rules ORDER BY id');
   res.json(rows);
 }));
 app.post('/api/agent/ai/rules', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const b = req.body || {};
   const game = aiText(b.game, 20), trigger = aiText(b.trigger, 400), button = aiText(b.button, 80);
-  if (!game || !trigger || !button) return res.status(400).json({ error: 'нужны game, trigger, button' });
+  if (!game || !trigger || !button) return res.status(400).json({ error: 'game, trigger, button are required' });
   const { rows } = await pool.query(
     `INSERT INTO ai_rules (game, trigger, button) VALUES ($1, $2, $3)
      ON CONFLICT (agent, game, trigger, button) DO UPDATE SET hits = ai_rules.hits + 1, updated_at = now(),
@@ -1597,13 +1597,13 @@ app.get('/api/ai/rules', auth, wrap(async (req, res) => {
   res.json(rows);
 }));
 app.delete('/api/ai/rules/:id', auth, wrap(async (req, res) => {
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'нет правила' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'no rule' });
   await pool.query('DELETE FROM ai_rules WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
 }));
 // "Forget" your answer (the agent memory takes only confirmed decisions - the deleted one is no longer applied)
 app.delete('/api/ai/decisions/:id', auth, wrap(async (req, res) => {
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'нет решения' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'no decision' });
   await pool.query('DELETE FROM ai_decisions WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
 }));
@@ -1620,7 +1620,7 @@ app.get('/api/ai/agents', auth, wrap(async (req, res) => {
 }));
 app.post('/api/ai/agents/:agent/level', auth, wrap(async (req, res) => {
   const level = String((req.body || {}).level || '');
-  if (!AI_LEVELS.includes(level)) return res.status(400).json({ error: 'неизвестный уровень' });
+  if (!AI_LEVELS.includes(level)) return res.status(400).json({ error: 'unknown level' });
   await pool.query(`INSERT INTO ai_agents (agent, level) VALUES ($1, $2) ON CONFLICT (agent) DO UPDATE SET level = $2`,
     [aiText(req.params.agent, 30), level]);
   res.json({ ok: true });
@@ -1635,9 +1635,9 @@ app.get('/api/ai/decisions', auth, wrap(async (req, res) => {
   res.json(rows);
 }));
 app.post('/api/ai/decisions/:id', auth, wrap(async (req, res) => {
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'нет решения' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'no decision' });
   const b = req.body || {};
-  if (!AI_STATUSES.includes(b.status)) return res.status(400).json({ error: 'статус: right, wrong или fixed' });
+  if (!AI_STATUSES.includes(b.status)) return res.status(400).json({ error: 'status: right, wrong or fixed' });
   await pool.query(
     `UPDATE ai_decisions SET status = $2, correction = $3, note = COALESCE($4, note), decided_at = now() WHERE id = $1`,
     [req.params.id, b.status, b.status === 'fixed' ? aiJson(b.correction) : null, aiText(b.note, 1000)]);
@@ -1647,7 +1647,7 @@ app.post('/api/ai/decisions/:id', auth, wrap(async (req, res) => {
 // Diamond totals per game (gross and net - minus the game's fee, as in the cabinet) - for the Telegram message.
 // Games whose accounts the script updates are taken; all accounts of these games are included in the sum.
 app.get('/api/agent/diamond-totals', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const { rows } = await pool.query(
     `SELECT a.game, COALESCE(NULLIF(a.server, ''), '—') AS server, COUNT(DISTINCT a.id)::int AS accounts, SUM(c.amount) AS gross,
             SUM(c.amount * (1 - COALESCE(gs.fee_percent, u.fee_percent) / 100)) AS net,
@@ -1670,7 +1670,7 @@ function offAccounts(list) {
 }
 app.post('/api/agent/commands', auth, wrap(async (req, res) => {
   const kind = String((req.body || {}).kind || '');
-  if (!AGENT_KINDS.includes(kind)) return res.status(400).json({ error: 'Неизвестная команда' });
+  if (!AGENT_KINDS.includes(kind)) return res.status(400).json({ error: 'Unknown command' });
   const accounts = (kind === 'offline_send' || kind === 'collect') ? offAccounts((req.body.args || {}).accounts) : [];
   const force = kind === 'collect' && !!(req.body.args || {}).force;
   const cargs = force ? { accounts, force: true } : { accounts };
@@ -1691,9 +1691,9 @@ app.post('/api/agent/commands', auth, wrap(async (req, res) => {
 // ---------- Offline on schedule ----------
 function offRule(b) {
   const t = String(b?.time || '');
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return { error: 'Время: ЧЧ:ММ' };
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return { error: 'Time: HH:MM' };
   const days = [...new Set((Array.isArray(b?.days) ? b.days : []).map(Number).filter((d) => d >= 1 && d <= 7))].sort();
-  if (!days.length) return { error: 'Выберите хотя бы один день' };
+  if (!days.length) return { error: 'Select at least one day' };
   return { time: t, days, accounts: offAccounts(b?.accounts), enabled: b?.enabled !== false };
 }
 const offRow = (r) => ({ id: r.id, time: r.time_hm, days: r.days, accounts: r.accounts || [], enabled: r.enabled });
@@ -1710,28 +1710,28 @@ app.post('/api/offline-schedule', auth, wrap(async (req, res) => {
   res.json(offRow(rows[0]));
 }));
 app.put('/api/offline-schedule/:id', auth, wrap(async (req, res) => {
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'нет правила' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'no rule' });
   const r = offRule(req.body);
   if (r.error) return res.status(400).json(r);
   const { rows } = await pool.query(
     'UPDATE offline_schedule SET time_hm = $2, days = $3, accounts = $4, enabled = $5 WHERE id = $1 RETURNING *',
     [req.params.id, r.time, r.days, JSON.stringify(r.accounts), r.enabled]);
-  if (!rows.length) return res.status(404).json({ error: 'нет правила' });
+  if (!rows.length) return res.status(404).json({ error: 'no rule' });
   res.json(offRow(rows[0]));
 }));
 app.delete('/api/offline-schedule/:id', auth, wrap(async (req, res) => {
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'нет правила' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'no rule' });
   await pool.query('DELETE FROM offline_schedule WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
 }));
 app.get('/api/agent/offline-schedule', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const { rows } = await pool.query('SELECT * FROM offline_schedule WHERE enabled ORDER BY time_hm, id');
   res.json(rows.map(offRow));
 }));
 app.get('/api/agent/status', auth, wrap(async (req, res) => {
   // the command "hung" (the PC was turned off mid-run) - after 2 hours count it as failed
-  await pool.query(`UPDATE agent_commands SET status = 'done', ok = false, summary = 'нет ответа от ПК'
+  await pool.query(`UPDATE agent_commands SET status = 'done', ok = false, summary = 'no response from the PC'
                      WHERE status IN ('queued','running') AND created_at < now() - interval '2 hours'`);
   const cmds = await pool.query('SELECT * FROM agent_commands ORDER BY id DESC LIMIT 5');
   // the agent re-asks the server every ≤25 s: silence longer than 40 s means it is switched off
@@ -1746,9 +1746,9 @@ app.get('/api/agent/runs', auth, wrap(async (req, res) => {
   res.json(rows);
 }));
 app.get('/api/agent/runs/:id', auth, wrap(async (req, res) => {
-  if (!isId(req.params.id)) return res.status(404).json({ error: 'нет прогона' });
+  if (!isId(req.params.id)) return res.status(404).json({ error: 'no run' });
   const run = await pool.query('SELECT * FROM agent_runs WHERE id = $1', [req.params.id]);
-  if (!run.rows.length) return res.status(404).json({ error: 'нет прогона' });
+  if (!run.rows.length) return res.status(404).json({ error: 'no run' });
   const ev = await pool.query('SELECT id, ts, level, game, client, msg, image FROM agent_events WHERE run_id = $1 ORDER BY id LIMIT 1000', [req.params.id]);
   res.json({ ...run.rows[0], events: ev.rows });
 }));
@@ -1774,7 +1774,7 @@ app.get('/api/cycle/status', auth, wrap(async (req, res) => {
   res.json(cycleView());
 }));
 app.get('/api/cycle/pending', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   if (cycleView().status === 'queued') {
     cycleJob.status = 'running';
     cycleJob.startedAt = Date.now();
@@ -1783,7 +1783,7 @@ app.get('/api/cycle/pending', wrap(async (req, res) => {
   res.json({ pending: false });
 }));
 app.post('/api/cycle/done', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const { ok, ready, total, summary } = req.body || {};
   Object.assign(cycleJob, {
     status: 'done',
@@ -1796,9 +1796,9 @@ app.post('/api/cycle/done', wrap(async (req, res) => {
 // Diamond reports: the script on the PC sends ready HTML (base64), the app shows it in a window (works from a phone too).
 // The last 40 runs are kept - so that what went wrong in earlier runs can be analyzed.
 app.post('/api/diamonds/report', wrap(async (req, res) => {
-  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
+  if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Invalid token' });
   const b64 = String((req.body || {}).b64 || '');
-  if (!b64) return res.status(400).json({ error: 'Пустой отчёт' });
+  if (!b64) return res.status(400).json({ error: 'Empty report' });
   await pool.query('INSERT INTO diamonds_reports (html) VALUES ($1)', [Buffer.from(b64, 'base64').toString('utf8')]);
   await pool.query('DELETE FROM diamonds_reports WHERE id NOT IN (SELECT id FROM diamonds_reports ORDER BY id DESC LIMIT 40)');
   res.json({ ok: true });
@@ -1812,7 +1812,7 @@ app.get('/api/diamonds/report', auth, wrap(async (req, res) => {
   const r = Number.isInteger(id)
     ? await pool.query('SELECT id, created_at, html FROM diamonds_reports WHERE id = $1', [id])
     : await pool.query('SELECT id, created_at, html FROM diamonds_reports ORDER BY id DESC LIMIT 1');
-  if (!r.rows.length) return res.status(404).json({ error: 'Отчётов пока нет - обновите алмазы' });
+  if (!r.rows.length) return res.status(404).json({ error: 'No reports yet - update the diamonds' });
   res.json(r.rows[0]);
 }));
 
@@ -1820,14 +1820,14 @@ app.get('/api/diamonds/report', auth, wrap(async (req, res) => {
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     const messages = {
-      LIMIT_FILE_SIZE: 'Файл больше 10 МБ',
-      LIMIT_FILE_COUNT: 'Можно прикрепить не больше 10 файлов',
-      LIMIT_UNEXPECTED_FILE: 'Можно прикрепить не больше 10 файлов',
+      LIMIT_FILE_SIZE: 'The file is larger than 10 MB',
+      LIMIT_FILE_COUNT: 'At most 10 files can be attached',
+      LIMIT_UNEXPECTED_FILE: 'At most 10 files can be attached',
     };
-    return res.status(400).json({ error: messages[err.code] || 'Не удалось принять файлы' });
+    return res.status(400).json({ error: messages[err.code] || 'Could not accept the files' });
   }
   console.error(err);
-  res.status(500).json({ error: 'Ошибка сервера' });
+  res.status(500).json({ error: 'Server error' });
 });
 
 const port = process.env.PORT || 4000;
@@ -1839,15 +1839,15 @@ async function startWithRetry() {
       return;
     } catch (e) {
       if (attempt >= 60) throw e;
-      console.error(`База данных пока недоступна (${e.message}), попытка ${attempt}/60, повтор через 3 с`);
+      console.error(`The database is not available yet (${e.message}), attempt ${attempt}/60, retry in 3 s`);
       await new Promise((r) => setTimeout(r, 3000));
     }
   }
 }
 startWithRetry()
   .then(backfillGameRates)
-  .then(() => app.listen(port, () => console.log(`API запущен на http://localhost:${port}`)))
+  .then(() => app.listen(port, () => console.log(`API started at http://localhost:${port}`)))
   .catch((e) => {
-    console.error('Не удалось подключиться к базе данных:', e.message);
+    console.error('Could not connect to the database:', e.message);
     process.exit(1);
   });

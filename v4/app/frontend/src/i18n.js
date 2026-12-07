@@ -35,3 +35,11 @@ export function tr(id, params) {
 
 // Locale for Intl / toLocale*String calls
 export const locale = () => (lang === 'ru' ? 'ru-RU' : 'en-GB');
+
+// Server-supplied texts (API errors, stored run summaries): the backend speaks English; known messages
+// have catalog entries `srv.<key>` (key = lowercase, digits -> n, non-alphanumerics -> _), others pass through.
+const skey = (t) => 'srv.' + String(t).toLowerCase().replace(/\d+/g, 'n').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 90);
+export function srv(text) {
+  if (typeof text !== 'string' || !text) return text;
+  return CATS[lang][skey(text)] ?? text;
+}

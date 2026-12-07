@@ -1,4 +1,4 @@
-import { tr } from './i18n';
+import { tr, srv } from './i18n';
 const TOKEN_KEY = 'gt_token';
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
@@ -14,7 +14,7 @@ async function parse(res) {
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error || tr("api.request_error_http", { status: res.status, p1: res.status >= 500 ? tr("api.the_server_is_unavailable_or") : '' }));
+    const err = new Error(srv(data.error) || tr("api.request_error_http", { status: res.status, p1: res.status >= 500 ? tr("api.the_server_is_unavailable_or") : '' }));
     err.status = res.status;
     throw err;
   }
