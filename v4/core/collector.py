@@ -1529,270 +1529,33 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.log(f"проверка итога: сон окна не проверен ({e!r})", level="warn")
 
     def _hooks_for(self, g):
-        """Autonomo: плагин игры с крючками прогона окна, если в config.ini [autonomo] <игра> = on. Иначе None -
-        работает прежний _one. Сломанный плагин - None и предупреждение (прогон не падает)."""
+        """Autonomo: крючки прогона окна - плагин игры (plugins/<игра>/plugin.py). 07.12: старый _one удалён, плагин
+        обязателен; [autonomo] в config.ini больше не читается. Нет плагина / сломан - None (окно пропускаем с ошибкой)."""
         cache = self.__dict__.setdefault("_hooks_cache", {})
         if g in cache:
             return cache[g]
         hooks = None
         try:
-            cfg = getattr(self.r, "cfg", None)
-            on = cfg is not None and cfg.has_section("autonomo") and cfg.get("autonomo", g, fallback="off").strip() == "on"
-            if on:
-                from autonomo.plugins import discover
-                base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-                hooks = discover([os.path.join(base, "plugins")], log=self.log).get(g)
-                self.log(f"сборщик: {TITLE.get(g, g)} - прогон окна по плагину Autonomo" if hooks else
-                         f"сборщик: {TITLE.get(g, g)} - плагин Autonomo не найден, работаю по-старому", level="info" if hooks else "warn")
+            from autonomo.plugins import discover
+            base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            hooks = discover([os.path.join(base, "plugins")], log=self.log).get(g)
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
-            self.log(f"сборщик: плагин Autonomo для {g} не загрузился ({e!r}) - работаю по-старому", level="warn")
+            self.log(f"сборщик: плагин {g} не загрузился ({e!r})", level="error")
             hooks = None
         cache[g] = hooks
         return hooks
 
     def _one(self, g, h, nick):
         hooks = self._hooks_for(g)
-        if hooks is not None:
-            from .routine import run_window
-            return run_window(self, hooks, g, h, nick)
-        self.cur_h = h                                 # для нажатий без явного окна (закрыть, ОК)
-        self._dropped_now = False
-        self._bag_full, self._nick = False, nick
-        self._packs_dirty = False
-        self._mail_retry, self._mail_second = False, False
-        self._bag_free = None                          # свободных клеток по последнему чтению сумки (None - не знаем)
-        self._menu_up = False
-        self.stats.setdefault(g, {"ok": 0, "all": 0, "got": 0})
-        self.stats[g]["all"] += 1
-        try:
-            # 29.11: окно осталось на результате алхимии - сначала довести его (тёмная анимация похожа на сон)
-            if g == "l2m" and not self._alch_stuck(h):
-                self.wake(g, h)
-                self._alch_stuck(h)
-            elif g != "l2m":
-                self.wake(g, h)
-            self.back(g, h, 4)                       # остался открытым раздел/окно - сначала в мир
-            got = 0
-            self._draw_done = False
-            done = set()
-            if g == "l2m" and not getattr(self, "only", None) and (self.on(g, "cards") or self.on(g, "souls")) \
-                    and self._bag_tight(nick):
-                # 29.11 23:12: в прошлый раз сумка была забита - сначала карты и души (освобождают место), потом магазин и разделы
-                self.log(f"сборщик: L2M {nick} - сумка в прошлый раз была почти полна: сначала карты и души")
-                got += self._open_packs(g, h, nick)
-            if g == "l2m" and self.on(g, "shop"):
-                try:
-                    self.l2m_shop(h, nick)
-                except SectionStop:
-                    self.log(f"сборщик: L2M {nick} магазин - закончили по вашему ответу")
-                    self.back(g, h, 3)
-                only = getattr(self, "only", None)
-                if only and only[1] == "shop":            # проверка одного навыка - остальное не трогаем
-                    self.stats[g]["ok"] += 1
-                    return
-            only = getattr(self, "only", None)
-            if g == "l2m" and only and only[1] == "alchemy":
-                try:
-                    got += self.l2m_alchemy(h, nick)
-                except SectionStop:
-                    self.back(g, h, 3)
-                self.stats[g]["ok"] += 1
-                return
-            if g == "rf" and only and only[1] == "dismantle":      # проверка одного навыка из трея
-                got += self.rf_dismantle(h, nick)
-                self.stats[g]["ok"] += 1
-                return
-            if g == "vampir" and only and only[1] in ("chests", "dismantle"):   # проверка одного навыка из трея
-                got += self.vampir_bag(h, nick)
-                self.stats[g]["ok"] += 1
-                return
-            if g == "l2m" and only and only[1] in ("cards", "souls"):   # проверка одного навыка
-                got += self._cards_safe(h, nick, (self.CARDS,) if only[1] == "cards" else (self.SOULS,))
-                self.stats[g]["ok"] += 1
-                return
-            if g == "rf" and only and only[1] == "events":       # проверка одного навыка: меню не трогаем
-                got += self.rf_event_bar(h, nick)
-                self.stats[g]["ok"] += 1
-                return
-            if g == "rf":
-                if self.on("rf", "events"):
-                    got += self.rf_event_bar(h, nick)
-                done.add("событие")
-            starved = []                                    # разделы, где не хватило места в сумке
-            lines = self.open_menu(g, h)
-            todo = self.dotted(g, h, lines) if lines else []
-            self.log(f"сборщик: {TITLE[g]} {nick} - красные точки в меню: {', '.join(todo) or 'нет'}")
-            if lines and not todo and (getattr(self, "only", None) or self.mode == "learn"):
-                # разбор «точек нет»: полный снимок меню + что прочитано (подписи) и что найдено (точки)
-                want = tuple(l for l in VISIT[g] + PAID[g] if self.label_on(g, l))
-                seen = [(c[3], int(c[1]), int(c[2])) for c in self.phrase(lines, want)]
-                x, y, w, hh = self.rect(h)
-                a = self.ctx.grab().crop(x, y, w, hh)
-                dots = [(int(dx), int(dy)) for dx, dy, _ in (reddots.find_dots(a, scale=w / 2560, game=g) if a is not None else [])]
-                self.trace("меню_без_точек", lines, lossless=True)
-                self.log(f"сборщик: разбор меню - ищу {want}, подписи прочитаны: {seen or 'ни одной'}; "
-                         f"красные точки (в окне): {dots[:12]}", level="warn")
-            can_free = g == "l2m" and (self.on(g, "cards") or self.on(g, "souls") or self.on(g, "alchemy"))
-            for label in todo:
-                self.log.check_stop()
-                if label in done:
-                    continue
-                if can_free and getattr(self, "_bag_full", False):
-                    # 29.11 (ваше правило): сумка полна - не ходим по остальным разделам впустую, сразу освобождаем место
-                    rest = [l for l in todo if l not in done and l not in starved]
-                    starved.extend(rest)
-                    self.log(f"сборщик: L2M {nick} - сумка полна: остальные разделы ({', '.join(rest)}) отложены, "
-                             "сначала освобождаю место")
-                    break
-                done.add(label)
-                try:
-                    if label in PAID[g]:                       # меню уже открыто - сценарий жмёт значок в нём
-                        getattr(self, f"paid_{g}")(h, nick, only=label, lines=lines)
-                        continue
-                    got += self._claim_section(g, h, nick, label, lines)
-                except SectionStop:
-                    self.log(f"сборщик: {TITLE[g]} {nick} «{label}» - закончили по вашему ответу")
-                if getattr(self, "_bag_full", False) and label not in starved:
-                    starved.append(label)                   # сумка кончилась на этом разделе - вернёмся после освобождения места
-                if not [l for l in todo if l not in done]:
-                    break                                   # разделов больше нет - меню заново не открываем
-                if can_free and getattr(self, "_bag_full", False):
-                    continue                                # следующий проход цикла отложит остальное; меню не листаем
-                self.back(g, h, 3, to_menu=True)
-                lines = self.menu_open(g, h) or self.open_menu(g, h)   # следующий раздел - из меню (свежий снимок)
-                if lines is None:
-                    break
-            self._verify_menu(g, h, nick, todo, done, starved)   # слой 2: погасли ли точки у пройденных разделов
-            # 29.11 (ваше правило): «нет места в сумке» - не бросаем, а открываем карты/души и гоняем алхимию (освобождает
-            # места), потом добираем разделы, где места не хватило
-            if g == "l2m" and getattr(self, "_bag_full", False) and (
-                    self.on(g, "cards") or self.on(g, "souls") or self.on(g, "alchemy")):
-                self.log(f"сборщик: L2M {nick} - сумка полна: сначала карты/души и алхимия (освободят место), "
-                         "потом доберу пропущенное")
-                self.close_menu(g, h)
-                self.back(g, h, 3)
-                # флаг снимаем ПОСЛЕ выхода в мир: на открытом разделе (сезонный, аукцион) постоянно висит текст
-                # «сумка переполнена» и тут же поднимал флаг снова - карты, души и алхимия пропускались (29.11 18:56)
-                self._bag_full = False
-                recovering = True
-            else:
-                recovering = False
-            # карты - последними: в бонусах и сезонном пропуске их тоже дают (так открываются за один проход)
-            def _alch_run():
-                try:
-                    return self.l2m_alchemy(h, nick)
-                except SectionStop:
-                    self.back(g, h, 3)
-                    return 0
-            # 29.11 22:21 (ваш ответ): при ПОЛНОМ инвентаре алхимию начать нельзя, души и карты работают всегда -
-            # сначала они (место), потом алхимия, потом добор разделов
-            if g == "l2m":
-                got += self._open_packs(g, h, nick)
-            if g == "l2m" and self.on(g, "alchemy"):
-                got += _alch_run()
-            if g == "l2m" and recovering and starved:
-                again = self._claim_again(g, h, nick, starved)
-                got += again
-                if again:                                   # добранное (почта, бонусы, пропуск) тоже даёт карты и души - открываем
-                    got += self._open_packs(g, h, nick)
-            if g == "l2m" and recovering and self.on(g, "shop") and not self.shop_done(nick) \
-                    and not getattr(self, "_bag_full", False):
-                # 29.11 23:00: магазин шёл при полной сумке - покупки не прошли и не отмечены; место освободили - повторяем
-                self.log(f"сборщик: L2M {nick} - место освободилось: повторяю магазин (покупки при полной сумке не прошли)")
-                try:
-                    self.close_menu(g, h)
-                    self.back(g, h, 4)
-                    got += self.l2m_shop(h, nick)
-                except SectionStop:
-                    self.back(g, h, 3)
-            if g == "l2m" and getattr(self, "_mail_retry", False) and not (only and only[1] not in ("morning",)):
-                got += self._mail_again(g, h, nick)
-            if g == "l2m":
-                self._bag_state_put(nick, full_hit=bool(recovering))
-            if g == "rf" and not (only and only[1] not in ("morning",)):
-                try:
-                    got += self.rf_dismantle(h, nick)
-                except SectionStop:
-                    self.back(g, h, 3)
-                except Exception as e:
-                    if isinstance(e, Stopped):
-                        raise
-                    self.log(f"сборщик: RF {nick} - инвентарь: сбой {e!r}", level="warn")
-            if g == "vampir" and not (only and only[1] not in ("morning",)):
-                try:
-                    got += self.vampir_bag(h, nick)
-                except SectionStop:
-                    self.back(g, h, 3)
-                except Exception as e:
-                    if isinstance(e, Stopped):
-                        raise
-                    self.log(f"сборщик: Vampir {nick} - сумка: сбой {e!r}", level="warn")
-            try:                                            # панель алмазов видна только в мире - выходим из меню/раздела
-                self.close_menu(g, h)
-                self.back(g, h, 4)
-            except Exception as e:
-                if isinstance(e, Stopped):
-                    raise
-            only_ = getattr(self, "only", None)
-            if not (only_ and only_[1] != "morning"):        # проверка одного навыка - алмазы не читаем
-                self._diamonds_after(g, h, nick)             # алмазы окна - в таблицу (аукцион и награды их меняют)
-            self.stats[g]["got"] += got
-            self.stats[g]["ok"] += 1
-            if not getattr(self, "only", None) or self.only[1] == "morning":
-                self.day_mark(g, nick)                      # окно прогнано в эти игровые сутки
-            self.log(f"сборщик: {TITLE[g]} {nick} - готово, нажато «получить/забрать»: {got}")
-        except ClientDropped:
-            if getattr(self, "_recovered", False):
-                return
-            self.stats.setdefault("notes", []).append(f"{TITLE[g]} {nick}: вылет клиента - окно поднимется само")
-        except Exception as e:
-            if isinstance(e, Stopped):
-                raise
-            shot = self.log.shot(self.ctx.grab(), f"collector_fail_{g}")
-            self.log(f"сборщик: {TITLE[g]} {nick} - ошибка {e!r}", level="error", shot=shot)
-            self.stats.setdefault("notes", []).append(f"{TITLE[g]} {nick}: ошибка, снимок в журнале")
-        finally:
-            if getattr(self, "_dropped_now", False):
-                self._dropped_now = False         # клиента выбило: закрывать/укладывать нечего
-            else:
-                self.close_menu(g, h)
-                self.back(g, h, 4)
-                only_ = getattr(self, "only", None)
-                if not (only_ and only_[1] != "morning"):    # проверка одного навыка из трея: окно оставляем как есть (30.11)
-                    try:
-                        if g == "l2m":
-                            lost_d = self.r.__dict__.setdefault("_l2m_lost", {})
-                            if lost_d.get(h):                # расписание кончилось (увидели при пробуждении) - запускаем из этого окна
-                                lost_d[h] = False
-                                try:
-                                    if not self.l2m_restart_schedule(h, nick):
-                                        self.log(f"сборщик: L2M {nick} - запустить расписание не вышло, нужна ручная проверка", level="warn")
-                                except Exception as e_:
-                                    if isinstance(e_, Stopped):
-                                        raise
-                                    self.log(f"сборщик: L2M {nick} - расписание не запущено: {e_!r}", level="warn")
-                            self.r.l2m_sleep_if_awake(h, resched=lambda: self.l2m_restart_schedule(h, nick))     # L2M: сразу режим экономии энергии (проверка темноты внутри)
-                        elif g == "rf" and h in self.__dict__.get("_rf_sched_over", set()):
-                            # 06.12 15:53 RF Brinisbar (вы: «в сон не кинули»): расписание кончилось (было окно итогов), а
-                            # укладка увидела «В режиме ожидания» (это сон БЕЗ автобоя) и сочла окно готовым. Если были итоги -
-                            # будим и проводим окно обычным путём агента: меню -> расписание -> «Начать» -> сон.
-                            self._rf_sched_over.discard(h)
-                            self.log(f"сборщик: RF {nick} - расписание закончилось (было окно итогов) - запускаю заново")
-                            self.wake(g, h)
-                            ok_, _ = self.r.run_client(g, h, 1)
-                            self._settle_ok = ok_
-                            self._verify(g, h, nick, "расписание RF запущено заново", bool(ok_),
-                                         "движок прошёл до конца" if ok_ else "движок не дошёл до конца")
-                        else:
-                            self._settle_ok = self.r.settle_window(g, h)   # RF/Vampir: обычным путём агента - расписание/поддержка + сон
-                        self._verify_sleep(g, h, nick)       # слой 2: окно правда спит (только запись)
-                        self.r.park(g, h)                    # 05.12: окно отработало и спит - сразу сворачиваем (раньше все висели развёрнутыми до конца прогона и лагали)
-                    except Exception as e:
-                        if isinstance(e, Stopped):
-                            raise
-                        self.log(f"сборщик: окно {h} не уложено ({e!r})", level="warn")
+        if hooks is None:
+            self.log(f"сборщик: {TITLE.get(g, g)} {nick} - нет плагина игры (plugins/{g}/plugin.py), окно пропускаю",
+                     level="error")
+            self.stats.setdefault("notes", []).append(f"{TITLE.get(g, g)} {nick}: нет плагина игры")
+            return
+        from .routine import run_window
+        return run_window(self, hooks, g, h, nick)
 
     # ---------- Офлайн-кач: отправить окна в офлайн самому (кнопки - по вашим скриншотам) ----------
     # RF: меню ≡ -> «Вне сети» -> окно «Выйти из игры?» (время «Время режима вне игры 12:56:24») -> «Режим вне игры»

@@ -7,6 +7,11 @@ from plugins.vampir.plugin import PLUGIN
 from tests.test_autonomo_scenarios import _make
 
 
+def _js(o):
+    """Для сравнения с эталоном: множество - отсортированным списком (порядок set меняется от запуска к запуску)."""
+    return sorted(o) if isinstance(o, (set, frozenset)) else repr(o)
+
+
 def _make_v(rec, sc):
     c = _make(rec, dict(sc, todo=sc.get("todo", ["достижения", "портреты", "почта"])))
     c.on = lambda g, s: s in sc.get("skills", ("chests", "dismantle"))
@@ -36,14 +41,15 @@ SCENARIOS = {
 
 @pytest.mark.parametrize("name", list(SCENARIOS))
 def test_vampir_scenario_same_calls(name):
+    """07.12: старый Collector._one удалён; эталон - его вызовы в этих сценариях (tests/data/autonomo_golden_scenarios.json)."""
+    import json
+    import os
+    gold = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "autonomo_golden_scenarios.json"),
+                          encoding="utf-8"))["vampir|" + name]
     sc = SCENARIOS[name]
-    old, new = [], []
-    c1 = _make_v(old, sc)
-    c1._hooks_for = lambda g: None
-    c1._one("vampir", 1, "n")
-    c2 = _make_v(new, sc)
-    c2._hooks_for = lambda g: PLUGIN
-    c2._one("vampir", 1, "n")
-    assert new == old
-    assert c1.stats == c2.stats
-    assert old                                          # сценарий реально что-то сделал
+    new = []
+    c = _make_v(new, sc)
+    c._one("vampir", 1, "n")
+    assert json.loads(json.dumps(new, ensure_ascii=False, default=_js)) == gold["calls"]
+    assert json.loads(json.dumps(c.stats, ensure_ascii=False, default=_js)) == gold["stats"]
+    assert new

@@ -16,7 +16,8 @@ def _col_src():
     """Сборщик разбит на collector.py + col_rf/col_vampir/col_l2m + collector_common: правила проверяем по всем."""
     names = ["collector", "collector_common"]
     # Autonomo: навыки L2M и RF переехали в плагины (core/col_l2m.py, core/col_rf.py - только ссылки на них)
-    return "\n".join([_src(f"core/{n}.py") for n in names] + [_src("plugins/l2m/skills.py"), _src("plugins/l2m/sections.py"),
+    # 07.12: прогон окна (бывший Collector._one) - core/routine.py
+    return "\n".join([_src(f"core/{n}.py") for n in names] + [_src("core/routine.py"), _src("plugins/l2m/skills.py"), _src("plugins/l2m/sections.py"),
                                                                  _src("plugins/rf/skills.py"), _src("plugins/vampir/skills.py")])
 
 
@@ -110,8 +111,8 @@ def test_r13_broad_except_does_not_grow():
     # в плагины число только уменьшаем (журнал/проверки должны молчать, но не все места - должны)
     # +8 на переходе Autonomo: копия _one в core/routine.py (3, уйдут вместе со старым _one после RF/Vampir),
     # крючок укладки L2M, загрузка плагина, синхронизация памяти с v3 (уйдёт после перехода)
-    # +1 крючок after_menu плагина RF, +1 Vampir (копии веток старого _one - уйдут вместе с ним)
-    assert broad <= 251, f"широких except стало {broad} (было 251)"
+    # 07.12: старый Collector._one удалён (его копии в плагинах остались единственными) - 251 -> 245
+    assert broad <= 245, f"широких except стало {broad} (было 245)"
     assert silent <= 61, f"молчаливых except-pass стало {silent} (было 61)"
 
 

@@ -6,6 +6,11 @@ from core.collector import Collector
 from plugins.l2m.plugin import PLUGIN
 
 
+def _js(o):
+    """Для сравнения с эталоном: множество - отсортированным списком (порядок set меняется от запуска к запуску)."""
+    return sorted(o) if isinstance(o, (set, frozenset)) else repr(o)
+
+
 class _Log:
     def __init__(self, rec):
         self.rec = rec
@@ -90,13 +95,15 @@ SCENARIOS = {
 
 @pytest.mark.parametrize("name", list(SCENARIOS))
 def test_scenario_same_calls(name):
+    """07.12: старый Collector._one удалён; эталон - его вызовы в этих сценариях (tests/data/autonomo_golden_scenarios.json)."""
+    import json
+    import os
+    gold = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "autonomo_golden_scenarios.json"),
+                          encoding="utf-8"))["l2m|" + name]
     sc = SCENARIOS[name]
-    old, new = [], []
-    c1 = _make(old, sc)
-    c1._hooks_for = lambda g: None
-    c1._one("l2m", 1, "n")
-    c2 = _make(new, sc)
-    c2._hooks_for = lambda g: PLUGIN
-    c2._one("l2m", 1, "n")
-    assert new == old
-    assert c1.stats == c2.stats
+    new = []
+    c = _make(new, sc)
+    c._one("l2m", 1, "n")
+    assert json.loads(json.dumps(new, ensure_ascii=False, default=_js)) == gold["calls"]
+    assert json.loads(json.dumps(c.stats, ensure_ascii=False, default=_js)) == gold["stats"]
+    assert new

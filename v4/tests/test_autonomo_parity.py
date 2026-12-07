@@ -15,22 +15,33 @@ RECS = sorted(d for d in os.listdir(REC) if d.split("_")[0] in PLUGIN_GAMES and 
     if os.path.isdir(REC) else []          # запись без кадров (rf_20261127_154859 - только steps.json) не проигрывается
 
 
+def _js(o):
+    """Для сравнения с эталоном: множество - отсортированным списком (порядок set меняется от запуска к запуску)."""
+    return sorted(o) if isinstance(o, (set, frozenset)) else repr(o)
+
+
 def _trace(w):
     return [d if not isinstance(d, dict) else (d.get("kind"), d.get("why")) for d in w.done], list(w.extra), w.cur
 
 
+GOLDEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "autonomo_golden_recordings.json")
+
+
 @pytest.mark.parametrize("rec", RECS)
-def test_plugin_window_run_matches_legacy(rec, monkeypatch):
-    import core.routine as R
-    calls = []
-    orig = R.run_window
-    monkeypatch.setattr(R, "run_window", lambda *a, **k: calls.append(1) or orig(*a, **k))
-    _rep1, w1 = rehearse(os.path.join(REC, rec), BASE)
-    assert not calls                                   # по-старому - плагин не трогали
-    _rep2, w2 = rehearse(os.path.join(REC, rec), BASE, autonomo=True)
-    if "offline" not in rec:                           # офлайн идёт мимо прогона окна (send_offline)
-        assert calls, "прогон по плагину не включился"
-    assert _trace(w2) == _trace(w1)
-    if w1.cur == 0 and rec in KNOWN_DIVERGENT:
-        pytest.skip(f"запись не проигрывается и по-старому ({KNOWN_DIVERGENT[rec]}) - сверять нечего")
-    assert w1.cur > 0                                  # запись реально проигралась, а не обе пустые
+def test_plugin_window_run_matches_legacy(rec):
+    """07.12: старый Collector._one удалён. Эталон - его шаги на этих записях (снято перед удалением,
+    tests/data/autonomo_golden_recordings.json): прогон по плагину должен давать ровно их."""
+    import json
+    gold = json.load(open(GOLDEN, encoding="utf-8"))
+    assert rec in gold, "новая запись - добавьте эталон"
+    for _t in range(3):                                # чтение кадров с диска изредка обрывается - повторяем
+        try:
+            _rep, w = rehearse(os.path.join(REC, rec), BASE)
+            break
+        except OSError:
+            if _t == 2:
+                raise
+    assert json.loads(json.dumps(_trace(w), ensure_ascii=False, default=_js)) == gold[rec]
+    if w.cur == 0 and rec in KNOWN_DIVERGENT:
+        pytest.skip(f"запись не проигрывается ({KNOWN_DIVERGENT[rec]}) - сверять нечего")
+    assert w.cur > 0
