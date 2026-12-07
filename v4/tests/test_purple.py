@@ -300,3 +300,69 @@ def test_purple_profiles_only_from_config():
     src = open(os.path.join(os.path.dirname(__file__), "..", "plugins", "launchers", "purple", "launcher.py"),
                encoding="utf-8").read()
     assert "PU_PROFILES = {1:" not in src
+
+
+def _rows_harness(tmp_path, monkeypatch, accounts, names_on_button, running):
+    """Шестерёнка из accounts [(метка, ник)]; names_on_button - что читается у кнопки (ник или ""); running - открытые окна."""
+    import hashlib
+    st = {"sel": accounts[0][0], "windows": list(running), "launched": []}
+    L = _launcher(None, lambda: [], [])
+    L.l2m_order = ORDER
+    L.find_launcher = lambda *a: 1
+    L.win = type("W", (), {"rect": staticmethod(lambda h: (726, 349, 1266, 820)), "activate": staticmethod(lambda h: None),
+                           "is_min": staticmethod(lambda h: False), "is_max": staticmethod(lambda h: False),
+                           "move": staticmethod(lambda *a: None)})()
+    for k, v in {"pu_is_profile": lambda ph, n: True, "pu_main_running": lambda ph, raw: True,
+                 "pu_login_prompt": lambda ph: False, "pu_state": lambda ph: ("multi", True),
+                 "pu_panel_open": lambda ph: True, "pu_open_panel": lambda ph: True, "_pu_gear": lambda ph: True,
+                 "_pu_close_gear": lambda ph: True, "grab": lambda: None, "notify": lambda t: None}.items():
+        setattr(L, k, v)
+    L.log.shot = lambda *a: None
+    L.log.check_stop = lambda: None
+    monkeypatch.setattr(Launchers, "_pu_emap_path", lambda self: str(tmp_path / "emails.json"))
+    sig = lambda k: hashlib.sha384(k.encode()).hexdigest()
+    L._pu_rows = lambda ph: [(600 + 52 * j, k == st["sel"], "", sig(k)) for j, (k, _) in enumerate(accounts)]
+
+    def select(ph, i):
+        st["sel"] = accounts[i][0]
+        return True, len(accounts)
+    L.pu_select_row = select
+    L._pu_panel_name = lambda ph: names_on_button.get(st["sel"], "")
+
+    def launch(ph, raw, nick):
+        st["launched"].append(dict(accounts)[st["sel"]])
+        st["windows"].append(dict(accounts)[st["sel"]])
+        return True
+    L.launch_selected = launch
+    raw = lambda: list(range(len(st["windows"])))
+    nick_of = lambda h: st["windows"][h]
+    return L, st, raw, nick_of
+
+
+def test_unreadable_unknown_row_not_launched_when_it_may_be_open_account(tmp_path, monkeypatch):
+    """07.12 (ваше правило): строка незнакомая, ник у кнопки не читается, а где строка открытого 1715 - неизвестно.
+    Это может быть сам 1715 - не запускаем (двойной вход выбил бы окно), ищем дальше."""
+    accounts = [("aa", "1715"), ("bb", "Brinisbar")]
+    L, st, raw, nick_of = _rows_harness(tmp_path, monkeypatch, accounts, {"aa": "", "bb": "Brinisbar"}, ["1715"])
+    assert L.launch_l2m_profile2(raw, ["Brinisbar"], nick_of)
+    assert st["launched"] == ["Brinisbar"]
+
+
+def test_unreadable_unknown_row_launched_when_all_open_accounts_are_elsewhere(tmp_path, monkeypatch):
+    """Открытый 1715 прочитан в другой строке - значит незнакомая нечитаемая строка не он, её можно запустить."""
+    accounts = [("aa", "1715"), ("bb", "Brinisbar")]
+    L, st, raw, nick_of = _rows_harness(tmp_path, monkeypatch, accounts, {"aa": "1715", "bb": ""}, ["1715"])
+    import hashlib, json
+    sig = lambda k: hashlib.sha384(k.encode()).hexdigest()
+    json.dump({sig("aa"): {"nick": "1715", "label": ""}}, open(tmp_path / "emails.json", "w", encoding="utf-8"))
+    assert L.launch_l2m_profile2(raw, ["Brinisbar"], nick_of)
+    assert st["launched"] == ["Brinisbar"]
+
+
+def test_purple_memory_files_in_agent_root():
+    """07.12: после переноса в плагин память Purple считалась от plugins/launchers - строки забылись."""
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    L = _launcher(None, lambda: [], [])
+    assert os.path.normcase(L._pu_emap_path()) == os.path.normcase(os.path.join(root, "purple_accounts.json"))
+    assert os.path.normcase(L._pu_rowmap_path()) == os.path.normcase(os.path.join(root, "purple_rows.json"))

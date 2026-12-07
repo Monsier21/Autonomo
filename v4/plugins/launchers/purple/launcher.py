@@ -11,6 +11,11 @@ PURPLE_EXE = "purple.exe"
 PURPLE_PATH = r"C:\Program Files (x86)\NCSOFT\Purple\PurpleLauncher.exe"
 
 
+# корень агента (v4/): память Purple (purple_accounts.json, purple_rows.json) лежит там, а не рядом с плагином.
+# 07.12: после переноса путь считался от plugins/launchers - выученные строки не находились, все строки «не знаю»
+AGENT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+
 def profiles_from_cfg(cfg):
     """config.ini [purple] profileN = Имя в шапке, начало почты -> {N: (имя, почта)}. Нет строк - {}."""
     out = {}
@@ -510,7 +515,7 @@ class PurpleMixin:
         return False, 0
 
     def _pu_rowmap_path(self):
-        return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "purple_rows.json")
+        return os.path.join(AGENT_ROOT, "purple_rows.json")
 
     def _pu_rowmap(self):
         import json
@@ -594,7 +599,7 @@ class PurpleMixin:
         return before_set is not None and any(h not in before_set for h in raw())
 
     def _pu_emap_path(self):
-        return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "purple_accounts.json")
+        return os.path.join(AGENT_ROOT, "purple_accounts.json")
 
     def _emap_lookup(self, emap, sig):
         """Ник по отпечатку строки (допускаем мелкие отличия отрисовки)."""
@@ -822,11 +827,20 @@ class PurpleMixin:
                             self.log(f"запуск L2M: ник у кнопки не прочитался, но «{tag}» - это {nick} по прошлому опыту - запускаю")
                         break
                     if not cn and not known:
-                        # строка незнакомая и ник у кнопки не читается (бывает у ников с редкими буквами): запускаем
-                        # и узнаём аккаунт по заголовку открывшегося окна - иначе этот аккаунт не запустится никогда
-                        found = True
-                        self.log(f"запуск L2M: «{tag}» - ник у кнопки не читается, запускаю и узнаю по заголовку окна")
-                        break
+                        # строка незнакомая и ник у кнопки не читается (бывает у ников с редкими буквами). 07.12 (ваше
+                        # правило): запускать её можно, только если это точно не уже открытый аккаунт - то есть каждый
+                        # открытый аккаунт известен в ДРУГОЙ строке. Иначе не трогаем: двойной вход выбьет работающее окно.
+                        running = {self.canon(nick_of(h), names) for h in raw()} - {""}
+                        located = {who[j][0] for j in range(len(who)) if j != i and who[j][0]}
+                        if running <= located:
+                            found = True
+                            self.log(f"запуск L2M: «{tag}» - ник у кнопки не читается; все открытые аккаунты в других "
+                                     "строках - значит это не они, запускаю и узнаю по заголовку окна")
+                            break
+                        unsure = ", ".join(sorted(running - located))
+                        self.log(f"запуск L2M: «{tag}» - ник у кнопки не читается, а строки открытых {unsure} не знаю - "
+                                 "это может быть уже открытый аккаунт, не запускаю", level="warn")
+                        continue
                     self.log(f"запуск L2M: «{tag}» - это {cn or '«' + (raw_name or '?') + '»'}, а нужен {nick} - ищу дальше")
                 if not found:
                     shot = self.log.shot(self.grab(), "purple_nick_notfound")
