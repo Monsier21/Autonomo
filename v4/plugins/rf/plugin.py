@@ -30,6 +30,41 @@ class RFPlugin(GamePlugin, GameHooks):
     wake_swipe = 0.22
     sleep_anchors = ("rf_sleep", "rf_done")
 
+    # ---------- меню, разделы, возврат в мир ----------
+    def label_on(self, col, label):
+        if label == "аукцион":
+            return col.on("rf", "auction_pay") or col.on("rf", "auction_relist")
+        return None
+
+    def safe_nav(self, key):
+        # 30.11: открыть пункт списка событий - просмотр (запись 19:47), награды - отдельное «получить»;
+        # открыть инвентарь/окно разбора - только просмотр, ничего не тратит
+        return key.startswith("rf|RF «событие»|") or key.startswith("rf|инвентарь|")
+
+    def popup(self, col, h, lines, txt):
+        if "итоги расписания" in txt:
+            # 05.12: окно итогов расписания развед. (как у лаунчера - кнопка «Проверка», она же закрывает). Раньше «Нет» из
+            # надписи «Нет смертей» принималось за кнопку и жалось 7 раз впустую
+            chk = col.phrase(lines, ("проверка",), exact=True)
+            if chk:
+                col.click(chk[0][1], chk[0][2], "RF: окно итогов расписания - «Проверка»")
+                if h:                                   # расписание кончилось - при укладке окна запустить его заново
+                    col.__dict__.setdefault("_rf_sched_over", set()).add(h)
+                # 06.12 (журнал шагов, кадры 0210-0215): итоги висели ПОВЕРХ экрана энергосбережения - после «Проверка»
+                # окно спит («Проведите, чтобы выйти…»), а сбор жал меню/инвентарь по спящему экрану. Будим ещё раз.
+                try:
+                    if h and col.asleep_text("rf", h):
+                        col.log("сборщик: RF - под итогами расписания экран сна, бужу")
+                        col.wake("rf", h)
+                except Exception as e_:
+                    if isinstance(e_, Stopped):
+                        raise
+                return True
+        return None
+
+    def crawl_extra(self, col, g, h, lines, where):
+        return col.rf_draw(g, h, lines, where)
+
     # ---------- алмазы (фасад для Runner) ----------
     def read_diamonds(self, runner, idx, game, nick, h, inline=False):
         return runner.read_rf_diamond(idx, game, nick, h)

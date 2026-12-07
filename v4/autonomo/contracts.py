@@ -111,6 +111,51 @@ class GamePlugin(ABC):
         """Game-specific way to sleep from a recognised screen: result, or None - go the usual way."""
         return None
 
+    # Menu, sections, back to the world.
+    not_menu_words: tuple = ()         # words of an open SECTION that also contains two menu words
+    close_menu_blind = False           # close the menu by its button without checking that it is open
+    exit_direct = False                # leave a section by the exit button straight away (no Esc / popup tries)
+    retry_section = None               # section to visit again at the end of the window if its dot stays/appears
+
+    def menu_pos(self, col: Any, h: Any) -> Optional[tuple]:
+        """Screen point of the menu button, or None - the common layout table."""
+        return None
+
+    def exit_pos(self, col: Any, h: Any) -> Optional[tuple]:
+        """Screen point of the section exit button, or None - the common layout table."""
+        return None
+
+    def label_on(self, col: Any, label: str) -> Optional[bool]:
+        """Is the menu section enabled, or None - by its skill."""
+        return None
+
+    def safe_nav(self, key: str) -> bool:
+        """Navigation that only looks (spends nothing) - allowed without approval."""
+        return False
+
+    def popup(self, col: Any, h: Any, lines: Any, txt: str) -> Optional[bool]:
+        """Game-specific popup handled (True) or None."""
+        return None
+
+    def crawl_extra(self, col: Any, g: str, h: Any, lines: Any, where: str) -> bool:
+        """Something game-specific claimed while crawling a section."""
+        return False
+
+    def drop_reason(self, txt: str) -> str:
+        """Why the client was dropped (game-specific screens), '' - not dropped."""
+        return ""
+
+    def recover_drop(self, col: Any, why: str, nick: str) -> bool:
+        """Try to get back into the game after a drop; True - back, run the account again."""
+        return False
+
+    def claim_section(self, col: Any, g: str, h: Any, nick: str, label: str) -> Optional[int]:
+        """Claim inside an opened menu section the game's way; None - the common crawl."""
+        return None
+
+    def after_claim(self, col: Any, label: str) -> None:
+        """Something was claimed in this section."""
+
     def offline_left(self, ctx: SkillContext) -> Optional[int]:
         """Offline farming time left, minutes."""
         return None

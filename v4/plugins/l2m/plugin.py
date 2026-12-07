@@ -5,7 +5,7 @@ core/col_l2m.py и core/collector.py - переезжает сюда частя�
 Включается в config.ini: [autonomo] l2m = on (по умолчанию - прежний Collector._one).
 """
 from autonomo.contracts import GamePlugin
-from core.collector_common import SectionStop, Stopped
+from core.collector_common import L2M_EXIT, SectionStop, Stopped, TITLE
 from core.routine import GameHooks
 
 
@@ -58,6 +58,40 @@ class L2MPlugin(GamePlugin, GameHooks):
         if state == "ok" and what == "l2m_done":
             return runner.l2m_to_sleep(h)
         return None
+
+    # ---------- меню, разделы, возврат в мир ----------
+    close_menu_blind = True
+    exit_direct = True                       # как вы показали - стрелка выхода справа сверху (Esc в мире открывает «выйти из игры?»)
+    retry_section = "почта"                  # ваше решение 06.12: точка почты осталась/появилась - вернуться к почте в конце окна
+
+    def menu_pos(self, col, h):
+        _, cpos = col.r.games["l2m"].frame(col.win, h)
+        return cpos(1852, 38)                # красный круг с ≡ справа сверху игровой области
+
+    def exit_pos(self, col, h):
+        _, cpos = col.r.games["l2m"].frame(col.win, h)
+        return cpos(*L2M_EXIT)
+
+    def safe_nav(self, key):
+        # 05.12: запуск расписания L2M - основная работа агента (то же делает сценарий запуска), не трата
+        return key in ("l2m|меню|расписание", "l2m|расписание|начать")
+
+    def claim_section(self, col, g, h, nick, label):
+        where = f"{TITLE[g]} «{label}»"
+        if label == "бонусы":
+            return col.side_tabs_claim(g, h, where)
+        if label == "сезонный":
+            return col.season_claim(g, h, where)
+        if label == "аукцион":
+            return col.auction_claim(g, h, where)
+        if label == "почта":
+            return col.claim_all_button(g, h, where, "почта")
+        return None
+
+    def after_claim(self, col, label):
+        if label in ("бонусы", "почта", "сезонный"):
+            col.packs_touch()                # ваше правило 01.12: пометка «карты/души открыты» сбрасывается только
+                                             # если сработали навыки «бонусы» или «почта» (там приходят карты/души)
 
     # ---------- алмазы (фасад для Runner) ----------
     diamonds_defer_unseen_inline = True      # во время цикла панели не видно (телепорт) - дочитает конец цикла

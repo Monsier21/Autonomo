@@ -4,7 +4,7 @@
 Включается в config.ini: [autonomo] vampir = on (по умолчанию - прежний Collector._one).
 """
 from autonomo.contracts import GamePlugin
-from core.collector_common import SectionStop, Stopped
+from core.collector_common import SectionStop, Stopped, TITLE
 from core.routine import GameHooks
 
 
@@ -35,6 +35,32 @@ class VampirPlugin(GamePlugin, GameHooks):
         if state == "bad" and what in ("v_support_toast", "world_menu"):
             if runner.vampir_quick_eco(h):
                 return True
+        return None
+
+    # ---------- меню, разделы, возврат в мир ----------
+    # признаки открытого РАЗДЕЛА (не меню): на экране почты Vampir есть «Почта» и «Клан» - два слова меню; без этой проверки
+    # открывшийся раздел принимался за «меню всё ещё открыто» и значок жали второй раз (30.11, Brinisbar)
+    not_menu_words = ("учетная запись", "учётная запись", "удалить все", "забрать все", "забрать всё",
+                      # рынок: его вкладка «Клан» и заголовок «Рынок» давали два слова меню -> раздел считался закрытым (30.11)
+                      "история сделок", "налоговая ставка", "поиск предметов")
+
+    def safe_nav(self, key):
+        return key.startswith("vampir|сумка|")      # 30.11: открыть сумку/окно массового действия - только просмотр
+
+    def drop_reason(self, txt):
+        # 05.12: экран выбора персонажа (агент 2 минуты жал кнопку выхода по пустому экрану)
+        if "выбор персонажа" in txt and "создать персонажа" in txt:
+            return "клиент выбило на экран выбора персонажа"
+        return ""
+
+    def recover_drop(self, col, why, nick):
+        return "выбора персонажа" in why and col.enter_from_charselect("vampir", nick)
+
+    def claim_section(self, col, g, h, nick, label):
+        if label == "достижения":
+            return col.tabs_claim_all(g, h, f"{TITLE[g]} «{label}»")
+        if label == "портреты":
+            return col.vampir_portraits(h, nick)
         return None
 
     # ---------- алмазы (фасад для Runner) ----------
