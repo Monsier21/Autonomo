@@ -1,5 +1,6 @@
 """Architecture guard: the platform must stay game-agnostic, plugins are isolated, config holds no secrets."""
 import ast
+import glob
 import os
 import textwrap
 
@@ -144,3 +145,42 @@ def test_games_are_plugin_folders():
         src = open(os.path.join(ROOT, rel), encoding="utf-8").read()
         assert not re.search(r'"(?:l2m|rf|vampir)"', src), rel
     assert not os.path.isdir(os.path.join(ROOT, "games"))
+
+
+# 07.12: общий код не знает названий игр. Исключения - явно: тонкие прокладки-шимы (старые имена модулей, их тела
+# в plugins/<игра>), сборка классов Collector/Runner из миксинов плагинов и ключ секции config.ini [l2m] order.
+_NAME_EXEMPT = {
+    "core/col_l2m.py", "core/col_rf.py", "core/col_vampir.py", "core/guide.py", "core/itemcat.py",
+    "core/l2m_diamonds.py", "core/rf_calendar.py", "core/vdigits.py", "core/crew.py",
+}
+_MIXIN_FILES = {"core/collector.py", "core/cycle.py"}      # только импорт миксинов plugins.<игра>.*
+_CONFIG_KEY_FILES = {"core/cycle.py"}                      # [l2m] order, [purple] - имена в config.ini и тексте предупреждения
+
+
+def test_no_game_names_in_common_code():
+    """07.12: в core/, autonomo/ и agent.py нет названий игр в коде (строки, импорты) - только через плагины."""
+    import ast
+    import re
+    rx = re.compile(r"\b(rf|vampir|l2m|RF|Vampir|L2M|Lineage2M|RF Online)\b")
+    files = glob.glob(os.path.join(ROOT, "core", "*.py")) + glob.glob(os.path.join(ROOT, "autonomo", "**", "*.py"), recursive=True)
+    files.append(os.path.join(ROOT, "agent.py"))
+    bad = []
+    for f in files:
+        rel = os.path.relpath(f, ROOT).replace("\\", "/")
+        if rel in _NAME_EXEMPT:
+            continue
+        tree = ast.parse(open(f, encoding="utf-8").read())
+        docs = set()
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef)) and n.body \
+                    and isinstance(n.body[0], ast.Expr) and isinstance(getattr(n.body[0], "value", None), ast.Constant):
+                docs.add(id(n.body[0].value))
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs and rx.search(n.value):
+                if rel in _CONFIG_KEY_FILES:
+                    continue
+                bad.append((rel, n.lineno, n.value[:40]))
+            if isinstance(n, ast.ImportFrom) and n.module and re.match(r"plugins\.(rf|vampir|l2m)", n.module) \
+                    and rel not in _MIXIN_FILES:
+                bad.append((rel, n.lineno, n.module))
+    assert not bad, bad

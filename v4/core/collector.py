@@ -580,11 +580,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         if not (cancel and conf):
             return False
         if "эйнхасад" in txt and einhasad_ok:      # 29.11 22:43 (ваше правило): почту и бонусы забираем ВСЕ - «ОК» всегда
-            self.click(conf[0][1], conf[0][2], "L2M: энергия Эйнхасад переполнена - всё равно забираю («ОК», как в записи)")
+            self.click(conf[0][1], conf[0][2], f"{TITLE[g]}: энергия Эйнхасад переполнена - всё равно забираю («ОК», как в записи)")
             return True
         if "эйнхасад" in txt:                       # L2M: «превысили макс. энергии… получите лишь часть» - не теряем
-            self.click(cancel[0][1], cancel[0][2], "L2M: энергия Эйнхасад переполнена - «Отмена» (письмо подождёт)")
-            self.stats.setdefault("notes", []).append("L2M: почта с энергией Эйнхасад не забрана (переполнение)")
+            self.click(cancel[0][1], cancel[0][2], f"{TITLE[g]}: энергия Эйнхасад переполнена - «Отмена» (письмо подождёт)")
+            self.stats.setdefault("notes", []).append(f"{TITLE[g]}: почта с энергией Эйнхасад не забрана (переполнение)")
             return "stop"
         if any(q in txt for q in SAFE_QUESTIONS) and not paid_ok:
             q = next((q for q in SAFE_QUESTIONS if q in txt), "вопрос")

@@ -114,7 +114,7 @@ class Scout:
                 if "Lang:en" in (a.get("metaTags") or []):        # у L2M каждое объявление дублируется на английском
                     continue
                 aid = a.get("id")
-                out.append((f"l2m/{aid}", a.get("title", ""), 0,
+                out.append((f"{g}/{aid}", a.get("title", ""), 0,
                             f"https://lineage2m.plaync.com/ru/board/notice/view?articleId={aid}",
                             lambda aid=aid, api=api: strip_html(((self.s.get(f"{api}/article/{aid}", timeout=20).json()
                                                                   .get("article") or {}).get("content") or {}).get("content", ""))))
