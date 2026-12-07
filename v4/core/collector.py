@@ -1416,7 +1416,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 self.log.sleep(3.0)
                 line = self.r.read_diamond_for(g, h, nick) or line
             if line:
-                self.log(("сборщик: " + line.replace(" | ", " ").split(' {"')[0]),
+                self.log((T("collector.relay", line=line.replace(' | ', ' ').split(' {"')[0])),
                          level="info" if ("отправлено:" in line or "отложено:" in line) else "warn")
         except Exception as e:
             if isinstance(e, Stopped):

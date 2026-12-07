@@ -180,8 +180,7 @@ class Tester:
         elif bad:
             lines = [f"• {p}: ждал «{e}», узнал «{n or 'ничего'}»" for p, e, n in bad[:12]]
             self.log(T("tester.tester_of_screens_are_not", why=why, v=len(bad), v2=len(res)), level="warn")
-            self.notify(f"🧪 Тестировщик ({why}): после изменений НЕ узнаются {len(bad)} из {len(res)} сохранённых экранов:\n"
-                        + "\n".join(lines) + "\nСкажите об этом - откатим изменение (старые версии в old-versions).")
+            self.notify(T("tester.screens_not_recognized", why=why, bad=len(bad), res=len(res), lines='\n'.join(lines)))
         elif not quiet_ok:
             self.log(T("tester.tester_all_saved_screens_are", why=why, v=len(res)))
         self.check_text(why)
@@ -318,8 +317,7 @@ class Tester:
         if time.time() - (self._st().get("text_notified") or 0) < 6 * 3600:
             return                                              # new snapshots accumulate every day - at most once per 6 hours
         self._put(text_notified=time.time())
-        self.notify(f"🧪 Тестировщик ({why}): распознавание текста - подписи не находятся на {len(bad)} из {len(res)} "
-                    f"снимков (новых: {len(fresh)}):\n" + "\n".join(lines))
+        self.notify(T("tester.ocr_labels", why=why, bad=len(bad), res=len(res), fresh=len(fresh), lines='\n'.join(lines)))
 
     def _put(self, **kw):
         st = self._st()
@@ -359,8 +357,7 @@ class Tester:
                      level="warn")
             if known and not fresh:
                 return                                      # the same discrepancies as before - we do not repeat them in Telegram
-            self.notify(f"🧪 Тестировщик ({why}): навыки разошлись с записями показом ({len(bad)} из {len(recs)}):\n"
-                        + "\n".join(bad[:6]))
+            self.notify(T("tester.skills_diverged", why=why, bad=len(bad), recs=len(recs), lines='\n'.join(bad[:6])))
         else:
             self.log(T("tester.tester_rehearsals_all_demonstration_reco", why=why, v=len(recs)))
 

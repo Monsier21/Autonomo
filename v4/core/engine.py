@@ -320,8 +320,7 @@ class ClientRun:
                     last_shot = time.time()
                     _, txt = self.text_state(scr) if self.ctx.ocr and self.ctx.ocr.available else (None, "")
                     shot = log.shot(scr, f"unknown_{g.id}{self.c}")
-                    log(f"{g.title} клиент {self.c}: {int(time.time() - last_seen)} с экран не узнан"
-                        + (f"; текст на экране: «{txt[:200]}»" if txt else ""), level="warn", shot=shot)
+                    log(T("engine.screen_unknown", title=g.title, c=self.c, secs=int(time.time() - last_seen), text=T("engine.screen_text", txt=txt[:200]) if txt else ''), level="warn", shot=shot)
                     self.ctx.on_unknown(g, self.c, shot, txt)
                 for b in g.blind:
                     lasts = b["after_state"] if isinstance(b["after_state"], list) else [b["after_state"]]

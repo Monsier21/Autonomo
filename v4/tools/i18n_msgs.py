@@ -194,7 +194,8 @@ def mput(items, lines):
     for ln in lines:
         if not ln.strip() or ln.startswith("#"):
             continue
-        parts = ln.split("|")
+        head = ln.split("|", 2)
+        parts = ln.split("|", 2 if (head[0] != "+" and head[1] in ("=", "!")) else 3 if head[0] == "+" else 4)
         if parts[0] == "+":
             pend.append(parts[1:4])
             continue

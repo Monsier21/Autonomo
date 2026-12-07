@@ -23,4 +23,8 @@ rf.skills.collector_rf_the_event_icon: "сборщик: RF {nick} - у знач�
 rf.skills.collector_rf_the_payment_tab: "сборщик: RF {nick} - вкладка «Оплата» в разделе «{sec}» не найдена"
 rf.skills.collector_rf_the_section_in: "сборщик: RF {nick} - раздел «{sec}» в аукционе не открылся"
 rf.skills.collector_scrolling_the_events_list: "сборщик: {where} - листаю список событий ({scrolls})"
+rf.skills.inventory: "сборщик: RF {nick} - инвентарь {what}"
+rf.skills.inventory_count: "{a}/{b} ({pct:.0f}%)"
+rf.skills.inventory_unread: "заполнение не прочитано (проверка навыка)"
+rf.skills.not_calendar: "не календарь"
 rf.skills.the_field_did_not_open: "{where}: поле не открылось - купонов больше нет"

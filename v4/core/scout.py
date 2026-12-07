@@ -165,9 +165,7 @@ class Scout:
         # pulse: shows the scout is working even when there is nothing new
         self.st["last"] = {"at": time.strftime("%H:%M"), "games": ok_games, "of": len(SOURCES), "new": fresh,
                            "maint": len(new_windows)}
-        self.log(f"Разведчик: проверил объявления {ok_games} из {len(SOURCES)} игр - "
-                 + (f"новых {fresh}" + (f", техработ {len(new_windows)}" if new_windows else ", техработ нет")
-                    if fresh else "нового нет"))
+        self.log(T("scout.checked_maint", ok=ok_games, total=len(SOURCES), fresh=fresh, m=len(new_windows)) if fresh and new_windows else T("scout.checked_clear", ok=ok_games, total=len(SOURCES), fresh=fresh) if fresh else T("scout.checked_nothing", ok=ok_games, total=len(SOURCES)))
         self._save()
         for w in new_windows:
             if w["act"]:

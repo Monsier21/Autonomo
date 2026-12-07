@@ -585,8 +585,7 @@ class L2MSectionsMixin:
         got = 0
         try:
             wait = 62 - (time.time() - getattr(self, "_mail_t", 0))
-            self.log(f"сборщик: L2M {nick} - почта не забралась (точка осталась) - захожу ещё раз"
-                     + (f", жду {int(wait)} с (игра даёт «Получить все» раз в минуту)" if wait > 0 else ""))
+            self.log(T("l2m.sections.mail_not_taken", nick=nick, wait=T("l2m.sections.mail_wait", wait=int(wait)) if wait > 0 else ''))
             if wait > 0:
                 self.log.sleep(wait)
             self.close_menu(g, h)

@@ -158,7 +158,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             t = time.time()
             ok, r = self.run_client(g, h, i)
             out.append((n, ok, int(time.time() - t), "" if ok else r.fail_reason))
-            self.log(T("cycle.in_s", title=self.games[g].title, n=n, watch_label=plug.watch_label, v='ГОТОВО' if ok else 'ПРОВАЛ', v2=int(time.time() - t)))
+            self.log(T('cycle.in_s', title=self.games[g].title, n=n, watch_label=plug.watch_label, v=T("common.done_caps") if ok else T("common.failed_caps"), v2=int(time.time() - t1)))
         return out
 
     def raw_clients(self, g):
@@ -463,7 +463,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 if not good and "НЕ РАСПОЗНАНО" in line and plug.diamonds_defer_unseen_inline:
                     self.log(T("cycle.diamonds_not_visible_during_the", game=game, nick=nick))
                     return
-                self.log(line.replace(" | ", " ").split(' {"')[0] + " (во время цикла)", level="info" if good else "warn")
+                self.log(T("cycle.line_during_cycle", line=line.replace(' | ', ' ').split(' {"')[0]), level="info" if good else "warn")
                 if good:
                     st["done"][idx] = line
                 if plug.diamonds_settle_after_inline:
@@ -962,7 +962,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             if current != 0:
                 return self._diamond_zero_unexplained(idx, game, nick, current, reread, shot)
             sus = ""
-            self.log(f"{tag}0 объясним: в приложении уже 0" + (f" (последняя продажа {last_sale[:10]})" if last_sale else ""))
+            self.log(T("cycle.zero_explained", tag=tag, sale=T("cycle.last_sale", d=last_sale[:10]) if last_sale else ''))
         if sus and reread:
             # a doubtful number - re-read once more after a second; if different - do not send at all
             self.log.sleep(1.0)
@@ -1267,7 +1267,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                     ready += 1
                     if st == "?" and plug.report_unknown_check:
                         shot = self.log.shot(self.ctx.grab(), f"unknown_check_{g}")
-                        self.log(f"проверка: {name} - экран не узнан" + (f" («{what}»)" if what else "") + ", не трогаю",
+                        self.log(T("cycle.check_screen_unknown", name=name, what=T("cycle.check_what", what=what) if what else ''),
                                  level="warn", shot=shot)
                         self.ctx.on_unknown(gd, 0, shot, what)
                         lines.append(f"❔ {name}: экран не узнал, не трогал (снимок отдельно)")

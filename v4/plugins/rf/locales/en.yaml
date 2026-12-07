@@ -23,4 +23,8 @@ rf.skills.collector_rf_the_event_icon: "collector: RF {nick} - the \"Event\" ico
 rf.skills.collector_rf_the_payment_tab: "collector: RF {nick} - the \"Payment\" tab in the section \"{sec}\" was not found"
 rf.skills.collector_rf_the_section_in: "collector: RF {nick} - the section \"{sec}\" in the auction did not open"
 rf.skills.collector_scrolling_the_events_list: "collector: {where} - scrolling the events list ({scrolls})"
+rf.skills.inventory: "collector: RF {nick} - inventory {what}"
+rf.skills.inventory_count: "{a}/{b} ({pct:.0f}%)"
+rf.skills.inventory_unread: "fill level not read (skill check)"
+rf.skills.not_calendar: "not a calendar"
 rf.skills.the_field_did_not_open: "{where}: the field did not open - no more coupons"

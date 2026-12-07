@@ -158,7 +158,7 @@ class RFMixin:
                 self.log.sleep(1.5)
                 continue
             if not got:
-                self.log(T("rf.skills.collector_nothing_to_collect_in", where=where, v=getattr(self, '_cal_info', '') or 'не календарь'))
+                self.log(T('rf.skills.collector_nothing_to_collect_in', where=where, v=getattr(self, '_cal_info', '') or T("rf.skills.not_calendar")))
                 self.trace("событие_ничего_не_нашли", lines, lossless=True)
             break
         return got
@@ -251,7 +251,7 @@ class RFMixin:
         sec_dots = self._rf_auc_dots(h, 0.0, 0.075)
         worlds = [d for d in sec_dots if d[0] < 0.31]
         usual = [d for d in sec_dots if d[0] >= 0.31]
-        self.log(T("rf.skills.collector_rf_auction_dots_in", nick=nick, v='да' if worlds else 'нет', v2='да' if usual else 'нет'))
+        self.log(T('rf.skills.collector_rf_auction_dots_in', nick=nick, v=T("common.yes") if worlds else T("common.no"), v2=T("common.yes") if usual else T("common.no")))
         for sec, has in (("мировой рынок", worlds), ("обычный аукцион", usual)):
             self.log.check_stop()
             # 05.12: the "ordinary auction" dot in the header is dim and was not found (ordinary=no with a dot in the menu) - the section
@@ -315,7 +315,7 @@ class RFMixin:
             left = [(c, lab) for lab, c in centers.items() if c <= dx + 0.01]
             if left:
                 owners.add(max(left)[1])
-        self.log(T("rf.skills.collector_rf_dots_on_the", nick=nick, sec=sec, v=', '.join(sorted(owners)) or 'нет'))
+        self.log(T('rf.skills.collector_rf_dots_on_the', nick=nick, sec=sec, v=', '.join(sorted(owners)) or T("common.no")))
         if "оплата" not in owners:
             return 0
         if not self.tab(g, h, "оплата"):
@@ -398,7 +398,7 @@ class RFMixin:
                 break
         cnt = cnt or (0, 0)
         pct = 100.0 * cnt[0] / cnt[1] if cnt[1] else 100.0
-        self.log(f"сборщик: RF {nick} - инвентарь " + (f"{cnt[0]}/{cnt[1]} ({pct:.0f}%)" if cnt[1] else "заполнение не прочитано (проверка навыка)"))
+        self.log(T("rf.skills.inventory", nick=nick, what=T("rf.skills.inventory_count", a=cnt[0], b=cnt[1], pct=pct) if cnt[1] else T("rf.skills.inventory_unread")))
         got = 0
         try:
             if self.click(*self._vp(h, RB["recycle"]), f"RF {nick}: инвентарь - значок переработки", g, h, "инвентарь", "значок переработки", "nav"):

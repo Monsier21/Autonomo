@@ -110,7 +110,7 @@ class NetmarbleMixin:
         for idx in (1, 2):
             cur = self.rf_acc(lh)
             key = cur or f"акк{idx}"
-            self.log(f"запуск RF: аккаунт в лаунчере '{key}'" + ("" if idx in want else " - выключен в приложении, не запускаю"))
+            self.log(T("launchers.netmarble.rf_account", key=key, off='' if idx in want else T("launchers.netmarble.disabled_in_app")))
             if key not in done and idx in want:
                 r = self.rf_launch_checked(lh, key, clients, save_map, quick=(idx == 2))
                 if r == "wrong":
@@ -145,7 +145,7 @@ class NetmarbleMixin:
             self.dismiss_dialog("перед запуском RF " + key)
             self.win.activate(lh)
             self.lclick(lh, 225, 888)
-            self.log(f"запуск RF: нажал 'Запустить игру' для '{key}'" + (f" (повтор {att})" if att > 1 else ""))
+            self.log(T("launchers.netmarble.rf_pressed", key=key, rep=T("launchers.netmarble.retry_n", att=att) if att > 1 else ''))
             self.log.sleep(2.5)
             dlg = self.dismiss_dialog("после запуска RF " + key)
             h = 0
@@ -192,8 +192,7 @@ class NetmarbleMixin:
                 else:
                     self.log.sleep(0.4)
             if st in ("ok", ""):
-                self.log(f"запуск RF: '{key}' " + ("загружается нормально" if st else "- экран игры за 60 с не распознан, продолжаю")
-                         + f" ({int(time.time() - t1)} с)")
+                self.log(T("launchers.netmarble.rf_loading", key=key, what=T("launchers.netmarble.loading_ok") if st else T("launchers.netmarble.loading_unknown"), secs=int(time.time() - t1)))
                 return True
             if st == "patch":
                 self.log(T("launchers.netmarble.launcher.launch_rf_the_launcher_is", key=key), level="warn")
@@ -240,7 +239,7 @@ class NetmarbleMixin:
         for idx in (1, 2):
             cur = self.cur_acc_vampir()
             key = cur or f"акк{idx}"
-            self.log(f"запуск: аккаунт в лаунчере '{key}'" + ("" if idx in want else " - выключен в приложении, не запускаю"))
+            self.log(T("launchers.netmarble.account", key=key, off='' if idx in want else T("launchers.netmarble.disabled_in_app")))
             if key not in done and idx in want:
                 if not self.vram_ok(f"Vampir {key}"):
                     break
@@ -287,7 +286,7 @@ class NetmarbleMixin:
                 if cur and nick_key(cur) == tkey:
                     ok = True
                     break
-                self.log(T("launchers.netmarble.launcher.launch_the_launcher_shows_is", v=cur or 'не опознан', nick=nick, att=att))
+                self.log(T('launchers.netmarble.launcher.launch_the_launcher_shows_is', v=cur or T("launchers.netmarble.unidentified"), nick=nick, att=att))
                 self.dismiss_dialog("перед переключением")
                 self.win.activate(lh)
                 # profile icons in the launcher: the selected one is expanded into a row with the nick, the second is an icon beside it. Profile 1 on the left (58,799),

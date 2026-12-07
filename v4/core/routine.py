@@ -59,7 +59,7 @@ def run_window(col, hooks, g, h, nick):
             return
         lines = col.open_menu(g, h)
         todo = col.dotted(g, h, lines) if lines else []
-        col.log(T("routine.collector_red_dots_in_the", v=TITLE[g], nick=nick, v2=', '.join(todo) or 'нет'))
+        col.log(T('routine.collector_red_dots_in_the', v=TITLE[g], nick=nick, v2=', '.join(todo) or T("common.no")))
         if lines and not todo and (getattr(col, "only", None) or col.mode == "learn"):
             # analysis of "no dots": a full menu snapshot + what was read (captions) and what was found (dots)
             want = tuple(lb for lb in VISIT[g] + PAID[g] if col.label_on(g, lb))
@@ -68,7 +68,7 @@ def run_window(col, hooks, g, h, nick):
             a = col.ctx.grab().crop(x, y, w, hh)
             dots = [(int(dx), int(dy)) for dx, dy, _ in (reddots.find_dots(a, scale=w / 2560, game=g) if a is not None else [])]
             col.trace("меню_без_точек", lines, lossless=True)
-            col.log(T("routine.collector_menu_analysis_looking_for", want=want, v=seen or 'ни одной', v2=dots[:12]), level="warn")
+            col.log(T('routine.collector_menu_analysis_looking_for', want=want, v=seen or T("common.none_at_all"), v2=dots[:12]), level="warn")
         can_free = hooks.can_free(col, g)
         for label in todo:
             col.log.check_stop()

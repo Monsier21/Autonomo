@@ -146,7 +146,7 @@ class L2MMixin:
                         still = False
                         break
                 if still:
-                    self.log(f"сборщик: L2M {nick} - {what} в сумке больше нет" + (f" (открыто {opened})" if opened else ""))
+                    self.log(T("l2m.skills.not_in_bag", nick=nick, what=what, opened=T("l2m.skills.opened_n", opened=opened) if opened else ''))
                     self._word_empty = True
                     break
                 fx, fy = self._at(h, self._slot_pt(slot))
@@ -618,7 +618,7 @@ class L2MMixin:
         except Exception as e:
             self.log(T("l2m.skills.collector_l2m_the_alchemy_result", nick=nick, e=e), level="warn")
         slot = self._alch_slot(h)
-        self.log(T("l2m.skills.collector_l2m_alchemy_result_slot", nick=nick, v=won or 'не прочитан', v2=slot or '?'))
+        self.log(T('l2m.skills.collector_l2m_alchemy_result_slot', nick=nick, v=won or T("l2m.skills.not_read"), v2=slot or '?'))
         self.__dict__.setdefault("_alch_won", {}).setdefault(nick, []).append(won)
         self.__dict__.setdefault("_alch_slots", {}).setdefault(nick, []).append(slot)
     def _alch_result(self, h, nick):
@@ -955,7 +955,7 @@ class L2MMixin:
             want = i < 2 or bool(getattr(self, "_alch_want_plus", {}).get(i))
             has = mf >= 0.04
             if has != want:
-                self.log(T("l2m.skills.collector_l2m_alchemy_circle_has", nick=nick, v=i + 1, v2='есть' if has else 'нет', v3='быть' if want else 'отсутствовать'), level="warn")
+                self.log(T('l2m.skills.collector_l2m_alchemy_circle_has', nick=nick, v=i + 1, v2=T("common.present") if has else T("common.no"), v3=T("l2m.skills.should_be") if want else T("l2m.skills.should_absent")), level="warn")
                 return False
         return True
     def _cell_plus_ex(self, h, cx, cy, snap=None):
@@ -1183,11 +1183,10 @@ class L2MMixin:
             pass
         if ok:
             if len(gear) < 3:
-                self.log(f"сборщик: L2M {nick} - вещей +0 только {len(gear)}, добираю бижутерией +0: "
-                         + ", ".join(n for _, _, n in fill[len(gear):]))
+                self.log(T("l2m.skills.fill_with_jewelry", nick=nick, gear=len(gear), names=', '.join((n for (_, _, n) in fill[len(gear):]))))
             self._alch_cells, self._alch_meta = cells, meta
             return chosen
-        self.log("сборщик: разбор сумки: " + "; ".join(trace))
+        self.log(T("l2m.skills.bag_trace", trace='; '.join(trace)))
         self.log(T("l2m.skills.collector_l2m_not_enough_items", nick=nick, v=len(jewel), v2=len(fill)))
         self._alch_short = True
         return None

@@ -173,7 +173,7 @@ class PurpleMixin:
             if len({round(cy / 10) for _, _, cy in mails}) == 1 and mails:
                 # the list has one mail (the second account) - it is that one, even if the start was read crookedly
                 return mails[0][1:]
-        self.log(T("launchers.purple.launcher.launch_l2m_read_in_the", v=' | '.join((t for (t, _, _) in found))[:200] or 'ничего'))
+        self.log(T('launchers.purple.launcher.launch_l2m_read_in_the', v=' | '.join((t for (t, _, _) in found))[:200] or T("common.nothing")))
         return None
 
     def pu_panel_open(self, ph):
@@ -223,7 +223,7 @@ class PurpleMixin:
                     t1 = time.time()
                     while time.time() - t1 < 90 and len(raw()) <= before:
                         self.log.sleep(1)
-                    self.log(T("launchers.purple.launcher.launch_l2m_the_main_account", v='открылось' if len(raw()) > before else 'НЕ открылось'))
+                    self.log(T('launchers.purple.launcher.launch_l2m_the_main_account', v=T("launchers.purple.opened") if len(raw()) > before else T("launchers.purple.not_opened_caps")))
                     self._handover(raw, before_set)
                 return True
             if st == "home":
@@ -247,7 +247,7 @@ class PurpleMixin:
             else:
                 if time.time() - t0 > 20 and not getattr(self, "_pu_wait_said", False):
                     self._pu_wait_said = True
-                    self.log(T("launchers.purple.launcher.launch_l2m_waiting_for_the", v=st or 'не узнан'), level="warn",
+                    self.log(T('launchers.purple.launcher.launch_l2m_waiting_for_the', v=st or T("launchers.purple.not_recognized")), level="warn",
                              shot=self.log.shot(self.grab(), "purple_main_wait"))
                 self.log.sleep(1.5)
         self._pu_wait_said = False
@@ -500,7 +500,7 @@ class PurpleMixin:
             good = len(rows2) == len(rows) and [r[1] for r in rows2] == [j == i for j in range(len(rows))]
             if not good:
                 self.log.shot(self.grab(), f"purple_sel{i + 1}_a{att}_after")
-                self.log(T("launchers.purple.launcher.launch_l2m_after_clicks_rows", v=len(rows2), v2=[j + 1 for (j, r) in enumerate(rows2) if r[1]] or 'ни одна'), level="warn")
+                self.log(T('launchers.purple.launcher.launch_l2m_after_clicks_rows', v=len(rows2), v2=[j + 1 for (j, r) in enumerate(rows2) if r[1]] or T("common.none_f")), level="warn")
             if not good:
                 self.log(T("launchers.purple.launcher.launch_l2m_the_ticks_are", att=att), level="warn")
                 continue                              # we do not close the window - on the next attempt we fix the ticks in it
@@ -550,7 +550,7 @@ class PurpleMixin:
             self.lclick(ph, 849, 172, 1266, 820)              # the cross in the top right corner of the sign-in window
             self.log.sleep(1.2)
         shot = self.log.shot(self.grab(), "purple_login")
-        self.log(T("launchers.purple.launcher.launch_l2m_purple_asks_to", v=nick or 'аккаунт'), level="warn", shot=shot)
+        self.log(T('launchers.purple.launcher.launch_l2m_purple_asks_to', v=nick or T("common.account")), level="warn", shot=shot)
         if nick:
             self.say(T("launchers.purple.launcher.l2m_purple_asks_to_sign", nick=nick))
 
@@ -575,7 +575,7 @@ class PurpleMixin:
             if not self.vram_ok(f"L2M {nick}"):
                 return False
             before_set = set(raw())
-            self.log(f"запуск L2M: {nick} - запускаю" + (" (вторая попытка)" if att > 1 else ""))
+            self.log(T("launchers.purple.launching", nick=nick, second=T("launchers.purple.second_try") if att > 1 else ''))
             self.win.activate(ph)
             self.lclick(ph, 1195, 622, 1266, 820)
             t1 = time.time()
@@ -662,8 +662,7 @@ class PurpleMixin:
                 changed = True
         if changed:
             self._pu_emap_save(emap)
-            self.log("запуск L2M: связь почта -> ник взята из приложения: "
-                     + ", ".join(f"{k}={v}" for k, v in emap.items()))
+            self.log(T("launchers.purple.email_map", pairs=', '.join((f'{k}={v}' for (k, v) in emap.items()))))
 
     def _pu_wait_name(self, ph, names, prev="", timeout=6):
         """The nick at the launch button after choosing a row: we wait until Purple updates it and read twice the same.
@@ -811,8 +810,7 @@ class PurpleMixin:
                     known, label, sig = who[i]
                     tried.add(sig or str(i))
                     tag = label or f"строка {i + 1}"
-                    self.log(f"запуск L2M: {nick} - выбираю «{tag}»" + ("" if known == nick else
-                             f" (по прошлому опыту это {known})" if known else " (ещё не знаю, чей это аккаунт)"))
+                    self.log(T("launchers.purple.choosing", nick=nick, tag=tag, note='' if known == nick else T("launchers.purple.known_from_experience", known=known) if known else T("launchers.purple.unknown_account")))
                     ok, _ = self.pu_select_row(ph, i)
                     if not ok:
                         continue
@@ -909,7 +907,7 @@ class PurpleMixin:
             t1 = time.time()
             while time.time() - t1 < 4:
                 if not self.pu_violet(ph):
-                    self.log("запуск L2M: второй аккаунт запущен (кнопка посерела" + (f", с {i}-го клика" if i > 1 else "") + ")")
+                    self.log(T("launchers.purple.second_started", click=T("launchers.purple.from_click", i=i) if i > 1 else ''))
                     return True
                 self.log.sleep(0.2)
             self.log(T("launchers.purple.launcher.launch_l2m_purple_did_not"), level="warn")
@@ -984,13 +982,13 @@ class PurpleMixin:
                         diag = f" (окно {ph}, место {self.win.rect(ph)}, на переднем плане {self.win.foreground() == ph})"
                     except Exception:
                         diag = ""
-                    self.log("запуск L2M: экран Purple не распознан 30 циклов" + diag, level="warn", shot=shot)
+                    self.log(T("launchers.purple.screen_unrecognized", diag=diag), level="warn", shot=shot)
                     on_unknown(None, 0, shot, "")
                 self.log.sleep(1.5)
                 continue
             unk = 0
             if st != last_st:
-                self.log(f"запуск L2M: экран Purple '{st}', клиентов {len(clients())}" + (", основной запущен" if prun else ""))
+                self.log(T("launchers.purple.screen_state", st=st, n=len(clients()), main=T("launchers.purple.main_running") if prun else ''))
                 last_st = st
             before = len(clients())
             if st == "home":
@@ -1012,9 +1010,9 @@ class PurpleMixin:
                     while time.time() - t1 < 90 and len(clients()) < 1:
                         self.log.sleep(0.5)
                     if need == 1:
-                        self.log(T("launchers.purple.launcher.launch_l2m_the_main_client", v='открылся' if clients() else 'не открылся', v2=int(time.time() - t1)))
+                        self.log(T('launchers.purple.launcher.launch_l2m_the_main_client', v=T("launchers.purple.client_opened") if clients() else T("launchers.purple.client_not_opened"), v2=int(time.time() - t1)))
                         continue
-                    self.log(T("launchers.purple.launcher.launch_l2m_the_main_client", v='открылся' if clients() else 'не открылся', v2=int(time.time() - t1)))
+                    self.log(T('launchers.purple.launcher.launch_l2m_the_main_client', v=T("launchers.purple.client_opened") if clients() else T("launchers.purple.client_not_opened"), v2=int(time.time() - t1)))
                     self.log.sleep(2.5)
                     self.lclick(ph, 1215, 719, 1266, 820)
                     self.log.sleep(1)

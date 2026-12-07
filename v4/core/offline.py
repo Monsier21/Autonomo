@@ -102,8 +102,7 @@ class OfflineWatch:
             if self.present(g, nick, slot) is False:
                 out.append((g, nick, self.put(g, nick, f"закрыто вами ({source})")))
         if out:
-            self.notify("💤 Офлайн-кач · " + str(len(out)) + "\n\n" + "\n".join(self.group(out))
-                        + "\n\nне открываю и не читаю алмазы, по времени открою сам")
+            self.notify(T("offline.report", n=len(out), groups='\n'.join(self.group(out))))
         else:
             self.notify(T("offline.offline_farming_no_closed_windows"))
         for g, n, u in out:

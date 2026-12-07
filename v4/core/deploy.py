@@ -188,7 +188,7 @@ class Deployer:
                 self.run(req)
             except Exception as e:
                 self.log(T("deploy.deploy_interrupted_by_an_error", e=e), level="error")
-                self.notify(f"⚠️ Обновление прервано: {e!r}"[:300] + "\nНичего не перезапущено, работает прежняя версия.")
+                self.notify(T("deploy.update_aborted", err=repr(e)[:276]))
         finally:
             self.busy = False
         return True
@@ -350,7 +350,7 @@ class Deployer:
             restore_tree(self.good_back, os.path.join(self.app_dir, "backend", "src"))
             self.dc("restart", "backend", timeout=120)
             back = self.wait(ok, 60)
-            self.log(T("deploy.deploy_the_working_copy_of", v='отвечает' if back else 'всё ещё не отвечает'),
+            self.log(T('deploy.deploy_the_working_copy_of', v=T("deploy.answers") if back else T("deploy.still_silent")),
                      level="warn" if back else "error")
             return (f"сервер ✗ ({why}) - вернул прошлую рабочую версию" + ("" if back else ", но он всё ещё не работает")
                     + (f"; база до правки - backups\\{self.db_copy}" if self.db_copy else ""))
@@ -376,7 +376,7 @@ class Deployer:
             return "приложение ✗ - сборка дольше 15 мин, прервал (работает прежняя версия)"
         if r.returncode != 0:
             tail = (r.stderr or r.stdout or "").strip().splitlines()[-6:]
-            self.log("деплой: сборка приложения не удалась:\n" + "\n".join(tail), level="error")
+            self.log(T("deploy.build_failed", tail='\n'.join(tail)), level="error")
             return "приложение ✗ - сборка не удалась, работает прежняя версия (подробности в журнале)"
         if not self.wait(self.front_works, 90):
             return "приложение ⚠️ - собрано, но страница или её скрипт не загружаются"
@@ -395,7 +395,7 @@ class Deployer:
             freed = [l.split(":", 1)[1].strip() for r in (a, b) for l in (r.stdout or "").splitlines()
                      if l.lower().startswith("total reclaimed space")]
             if freed:
-                self.log("деплой: очистка Docker - освобождено " + " + ".join(freed))
+                self.log(T("deploy.docker_cleanup", freed=' + '.join(freed)))
         except Exception as e:
             self.log(T("deploy.deploy_docker_cleanup_failed", e=e), level="warn")
 
@@ -416,7 +416,7 @@ class Deployer:
     def restart_agent(self):
         ok, err = self.agent_precheck()
         if not ok:
-            self.log("деплой: новый код агента не импортируется - не перезапускаю:\n" + "\n".join(err), level="error")
+            self.log(T("deploy.import_failed", err='\n'.join(err)), level="error")
             return "агент ✗ - новый код с ошибкой, работаю на прежнем (подробности в журнале)"
         if os.path.isdir(self.good_agent):
             cur = [f for f in code_files(self.base)
@@ -429,7 +429,7 @@ class Deployer:
         return "агент - перезапускаюсь"
 
     def run(self, req):
-        self.log(T("deploy.deploy_applying_the_update", v=req['reason'] or 'без описания'))
+        self.log(T('deploy.deploy_applying_the_update', v=req['reason'] or T("deploy.no_description")))
         res, self.changes = [], []
         if req["backend"]:
             res.append(self.backend())
@@ -447,7 +447,7 @@ class Deployer:
         if self.changes:
             ch = self.changes[:8] + ([f"… и ещё {len(self.changes) - 8}"] if len(self.changes) > 8 else [])
             text += "\n\nизменено:\n" + "\n".join("• " + c for c in ch)
-        self.log("деплой: " + "; ".join(res), level="warn" if any("✗" in r for r in res) else "info")
+        self.log(T("deploy.result", res='; '.join(res)), level="warn" if any("✗" in r for r in res) else "info")
         self.notify(text)
         try:                                     # for the team diagram in the app
             with open(os.path.join(self.dir, "last_result.json"), "w", encoding="utf-8") as f:
@@ -469,8 +469,8 @@ class Deployer:
             with open(rb, encoding="utf-8") as f:
                 txt = f.read().strip()
             os.replace(rb, rb + ".seen")
-            self.log("деплой: " + txt, level="error")
-            self.notify("⚠️ Обновление агента откатено\n" + txt)
+            self.log(T("deploy.text", txt=txt), level="error")
+            self.notify(T("deploy.rolled_back", txt=txt))
 
         def later():
             time.sleep(120)

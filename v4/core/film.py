@@ -115,9 +115,7 @@ class Film:
             rows, end = analyze(self.dir)
             lost = sum(r[0] for r in rows)
             worst = sorted(rows, reverse=True)[:3]
-            self.log(f"плёнка: прогон {end:.0f} с, ожидали зря ~{lost:.0f} с"
-                     + ("; дольше всего после: " + "; ".join(f"«{r[2][:40]}» +{r[0]:.0f} с" for r in worst if r[0] >= 1)
-                        if any(r[0] >= 1 for r in worst) else ""))
+            self.log(T("film.summary", end=end, lost=lost, tail=T("film.longest_after", items='; '.join(T("film.item", t=r[2][:40], s=r[0]) for r in worst if r[0] >= 1)) if any(r[0] >= 1 for r in worst) else ''))
         except Exception as e:
             self.log(T("film.film_the_analysis_failed", e=e), level="warn")
         return self.dir

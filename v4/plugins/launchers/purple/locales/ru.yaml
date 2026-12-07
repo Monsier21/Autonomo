@@ -1,3 +1,9 @@
+launchers.purple.choosing: "запуск L2M: {nick} - выбираю «{tag}»{note}"
+launchers.purple.client_not_opened: "не открылся"
+launchers.purple.client_opened: "открылся"
+launchers.purple.email_map: "запуск L2M: связь почта -> ник взята из приложения: {pairs}"
+launchers.purple.from_click: ", с {i}-го клика"
+launchers.purple.known_from_experience: {t: " (по прошлому опыту это {known})", codes: ["learn.reused"]}
 launchers.purple.launcher.l2m_did_not_find_this: "L2M {nick}: не нашёл этот аккаунт в шестерёнке Purple - пропустил"
 launchers.purple.launcher.l2m_purple_asks_to_sign: {t: "L2M {nick}: Purple просит войти заново (пароль) - пропустил. Зайдите в этот аккаунт вручную один раз.", codes: ["human.manual"]}
 launchers.purple.launcher.l2m_the_account_is_selected: "L2M {nick}: аккаунт выбран и запущен в Purple, но окно игры не открылось (2 попытки). Снимок в журнале."
@@ -41,3 +47,13 @@ launchers.purple.launcher.launch_l2m_the_window_opened: "запуск L2M: {nick
 launchers.purple.launcher.launch_l2m_the_window_with: "запуск L2M: окно «Войти через другую учетную запись?» с кнопкой OK не найдено - ничего не нажимаю"
 launchers.purple.launcher.launch_l2m_this_is_not: "запуск L2M: это не окно шестерёнки - OK не нажимаю"
 launchers.purple.launcher.launch_l2m_waiting_for_the: "запуск L2M: жду страницу игры в Purple (сейчас экран «{v}»)"
+launchers.purple.launching: "запуск L2M: {nick} - запускаю{second}"
+launchers.purple.main_running: ", основной запущен"
+launchers.purple.not_opened_caps: "НЕ открылось"
+launchers.purple.not_recognized: "не узнан"
+launchers.purple.opened: "открылось"
+launchers.purple.screen_state: "запуск L2M: экран Purple '{st}', клиентов {n}{main}"
+launchers.purple.screen_unrecognized: "запуск L2M: экран Purple не распознан 30 циклов{diag}"
+launchers.purple.second_started: "запуск L2M: второй аккаунт запущен (кнопка посерела{click})"
+launchers.purple.second_try: {t: " (вторая попытка)", codes: ["guess.retry"]}
+launchers.purple.unknown_account: " (ещё не знаю, чей это аккаунт)"

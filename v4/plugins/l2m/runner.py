@@ -70,8 +70,7 @@ class L2MRunnerMixin:
             if lost and not guard:
                 # the schedule ended: start again. If this became known on waking - right from the awake
                 # window, without an extra "sleep - wake" cycle
-                self.log(f"Lineage2M окно {h}: расписание кончилось (на экране экономии было «Идет автоохота») - запускаю заново"
-                         + (" прямо из бодрствующего окна" if known else ""))
+                self.log(T("l2m.runner.schedule_ended", h=h, awake=T("l2m.runner.from_awake") if known else ''))
                 self._resched = True
                 try:
                     if resched is not None:
@@ -190,8 +189,7 @@ class L2MRunnerMixin:
             while time.time() - t0 < 4 * k:
                 self.log.sleep(0.4)
                 if dark() and panel() is not True:
-                    self.log(f"проверка: Lineage2M окно {h} - переведено в режим экономии энергии"
-                             + (f" (с {att}-й попытки)" if att > 1 else ""))
+                    self.log(T("l2m.runner.power_save_set", h=h, att=T("l2m.runner.from_attempt", att=att) if att > 1 else ''))
                     self.log.sleep(0.5)
                     self.read_offline_left("l2m", h)
                     return True

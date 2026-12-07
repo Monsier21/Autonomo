@@ -69,7 +69,7 @@ class Priorities:
                 continue
         mode = "low" if low else "normal"
         if n and mode != self.mode:
-            self.log(T("resources.resources_games_priority_cores", v='ниже обычного, диск низкий' if low else 'обычный (вы играете)', n=n))
+            self.log(T('resources.resources_games_priority_cores', v=T("resources.prio_low") if low else T("resources.prio_normal"), n=n))
         self.mode = mode
         return n
 
@@ -102,9 +102,7 @@ class VramGate:
         others = [r["what"] for r in self.launches if r is not rec and rec["t"] < r["t"] <= time.time()]
         took = rec["before"] - now
         rec["after"], rec["took"] = now, took
-        self.log(f"ресурсы: {rec['what']} - видеопамяти до запуска {rec['before']} МБ, через "
-                 f"{self.after_sec // 60} мин {now} МБ: окно заняло примерно {took} МБ"
-                 + (f" (за это время запускались ещё: {', '.join(others)} - число общее)" if others else ""))
+        self.log(T("resources.vram_after", what=rec['what'], before=rec['before'], mins=self.after_sec // 60, now=now, took=took, others=T("resources.others", others=', '.join(others)) if others else ''))
 
     def ok(self, what):
         """Whether the next game window may be launched. Waits up to wait_sec for video memory to free up."""

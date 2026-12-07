@@ -93,14 +93,7 @@ class Recorder:
         threading.Thread(target=self._watch, daemon=True).start()
         threading.Thread(target=self._saver, daemon=True).start()
         self.log(T("recorder.demonstration_recording_started_folder", v=TITLE[game], dir=self.dir))
-        self.notify(f"🎬 Запись показом: {TITLE[game]}" + (f" - навык «{skill}»" if skill else "") +
-                    f". Пройдите {'этот навык' if skill else 'сбор наград'} в ОДНОМ окне {TITLE[game]}:\n" +
-                    ("• начните из открытого мира и дойдите до ухода в офлайн; когда окно закроется, запись остановится сама;\n"
-                     if skill == "offline" else "• начните из открытого мира, закончите снова в мире;\n") +
-                    "• по одному действию, дождитесь реакции игры;\n"
-                    "• листайте протяжкой, не колесом мыши;\n"
-                    "• записывается только окно первого клика.\n"
-                    "Закончили - в трее «Остановить запись».")
+        self.notify(T("recorder.instructions", title=TITLE[game], skill=T("recorder.skill_part", skill=skill) if skill else '', what=T("recorder.this_skill") if skill else T("recorder.collect_rewards"), start=T("recorder.start_offline") if skill == 'offline' else T("recorder.start_world")))
         return True
 
     def stop(self, why="вы остановили"):
