@@ -134,3 +134,18 @@ def test_tester_alch_results_dump(tmp_path):
     d = json.load(open(tmp_path / "reports" / "alch_ocr_check.json", encoding="utf-8"))
     b = d["frames"][0]["below"][0]
     assert b["clean"] == "Кольцо Гермункуса" and b["accepted_now"] is False and d["frames"][0]["header"]
+
+
+def test_tester_quiet_on_same_known_problems(tmp_path, monkeypatch):
+    from core import tester as T
+    logs, sent = [], []
+    t = T.Tester(str(tmp_path), {}, lambda m, level="info", **k: logs.append((level, m)), lambda m: sent.append(m))
+    monkeypatch.setattr(T, "check_samples", lambda g, r: [("rf/a.png", "rf_done", None), ("rf/b.png", "rf_world", "rf_world")])
+    monkeypatch.setattr(T, "code_hash", lambda b: "h")
+    t.check_text = lambda why: None
+    t.check_rehearsals = lambda why: None
+    t.run("агент обновлён")
+    assert len(sent) == 1                          # впервые - сообщаем
+    logs.clear()
+    t.run("агент обновлён")
+    assert len(sent) == 1 and all(l == "info" for l, _ in logs)     # то же самое - без Telegram и предупреждений

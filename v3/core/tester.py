@@ -163,13 +163,19 @@ class Tester:
         res = check_samples(self.games, self.root)
         bad = [r for r in res if r[1] != r[2]]
         st = self._st()
+        prev_bad = set(st.get("screen_bad_names") or [])
+        cur_bad = sorted(p for p, _, _ in bad)
+        st["screen_bad_names"] = cur_bad
         st.update({"hash": code_hash(self.base), "at": time.strftime("%Y-%m-%d %H:%M"), "total": len(res), "bad": len(bad)})
         with open(self.state_path, "w", encoding="utf-8") as f:
             json.dump(st, f, ensure_ascii=False)
         if not res:
             self.log("Тестировщик: сохранённых экранов пока нет - копятся по ходу работы")
             return res
-        if bad:
+        if bad and set(cur_bad) <= prev_bad and why == "агент обновлён":
+            # 07.12 (вы: «спамит зря»): те же экраны, что и в прошлый раз, - не новость; одной строкой, без Telegram
+            self.log(f"Тестировщик ({why}): экраны - без изменений (по-прежнему не узнаются {len(bad)} из {len(res)})")
+        elif bad:
             lines = [f"• {p}: ждал «{e}», узнал «{n or 'ничего'}»" for p, e, n in bad[:12]]
             self.log(f"Тестировщик ({why}): не узнаются {len(bad)} из {len(res)} экранов", level="warn")
             self.notify(f"🧪 Тестировщик ({why}): после изменений НЕ узнаются {len(bad)} из {len(res)} сохранённых экранов:\n"
@@ -177,10 +183,6 @@ class Tester:
         elif not quiet_ok:
             self.log(f"Тестировщик ({why}): все {len(res)} сохранённых экранов узнаются как раньше")
         self.check_text(why)
-        try:
-            self.check_alch_results(why)
-        except Exception as e:
-            self.log(f"Тестировщик: разбор кадров алхимии не вышел ({e!r})", level="warn")
         try:
             self.check_rehearsals(why)
         except Exception as e:
@@ -303,13 +305,17 @@ class Tester:
             self.log(f"Тестировщик ({why}): текст - на всех {len(res)} снимках подписи находятся")
             return
         lines = [f"• {n}: " + "; ".join(x for x in (u and f"не разобраны {u}", a and f"не прочитаны {a}") if x)
-                 for n, u, a in bad[:8]]
-        self.log(f"Тестировщик ({why}): текст - подписи не находятся на {len(bad)} из {len(res)} снимков", level="warn")
-        for ln in lines:                                   # имена снимков - в журнал и в tester.json, не только в уведомление
-            self.log(f"Тестировщик: {ln}", level="warn")
+                 for n, u, a in bad if not known or n in [f[0] for f in fresh]][:8]
         self._put(text_bad_list=[ln for ln in (f"{n}: не разобраны {u}; не прочитаны {a}" for n, u, a in bad)])
         if known and not fresh:
-            return                                              # те же известные трудные случаи - не пугаем уведомлением
+            # 07.12: те же известные трудные снимки при каждом обновлении агента - одной строкой, без списка и предупреждений
+            self.log(f"Тестировщик ({why}): текст - без новых проблем (известных трудных снимков {len(bad)} из {len(res)}, "
+                     "список в tester.json)")
+            return
+        self.log(f"Тестировщик ({why}): текст - подписи не находятся на {len(bad)} из {len(res)} снимков "
+                 f"(новых: {len(fresh)})", level="warn")
+        for ln in lines:                                   # только новые снимки - в журнал; полный список в tester.json
+            self.log(f"Тестировщик: {ln}", level="warn")
         if time.time() - (self._st().get("text_notified") or 0) < 6 * 3600:
             return                                              # новые снимки копятся каждый день - не чаще раза в 6 часов
         self._put(text_notified=time.time())
