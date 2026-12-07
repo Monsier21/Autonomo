@@ -11,7 +11,8 @@
 ## Switching
 - The "Agent v4" shortcut - closes the running agent (v3) and starts v4.
 - The "Agent v3" shortcut - closes v4 and starts v3.
-- The morning autostart always starts v3.
+- The morning autostart: `setup_morning.bat` (as administrator) makes it start v4 (task "GameLauncher v4 AGENT", the v3 task is only disabled);
+  `setup_morning.bat v3` rolls back.
 
 ## Before making v4 the main one
 Copy the fresh memory files from v3 (*.json in the v3 root, training/items) - in v4 they are as of 07.12.
