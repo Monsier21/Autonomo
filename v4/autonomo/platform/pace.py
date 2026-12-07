@@ -202,6 +202,6 @@ class Pace:
             if i == retries or (still_there is not None and not still_there()):
                 break
             if self.log:
-                self.log(T("pace.pace_no_reaction_to_in", v=why or 'нажатие', v2=self.timeout(h), v3=i + 2),
+                self.log(T('pace.pace_no_reaction_to_in', v=why or T("pace.press"), v2=self.timeout(h), v3=i + 2),
                          level="warn")
         return False

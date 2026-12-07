@@ -119,8 +119,7 @@ class Operator:
         if not p or time.time() - p["t"] > 30 or not p.get("trigger"):
             return
         r = self.learn(p["game"], p["trigger"], p["button"]) or {}
-        self.log(f"ИИ Оператор: нажатие «{p['button']}» помогло (дальше экран «{state}») - "
-                 + ("правило теперь рабочее" if r.get("active") else "отметил, правило заработает после ещё одного успеха"))
+        self.log(T("ai_operator.press_helped", button=p['button'], state=state, rule=T("ai_operator.rule_active") if r.get('active') else T("ai_operator.rule_noted")))
         if r.get("active"):
             self.notify(T("ai_operator.operator_learned_screen_review_delete", title=game.title, v=p['trigger'][:70], v2=p['button']))
 
@@ -181,8 +180,7 @@ class Operator:
                 return False
             if not allowed(btn["text"], full):
                 why = screen_danger(full)
-                self.log(f"ИИ Оператор: {who} - «{btn['text']}» нажимать нельзя"
-                         + (f" (на экране «{why}» - разрешены только Отмена/Нет/Закрыть)" if why else " (не из белого списка)"),
+                self.log(T("ai_operator.pressing_forbidden", who=who, button=btn['text'], why=T("ai_operator.only_cancel_allowed", why=why) if why else T("ai_operator.not_whitelisted")),
                          level="warn")
                 return False
             self.log(T("ai_operator.ai_operator_pressing", who=who, v=btn['text'], src=src))
@@ -228,7 +226,7 @@ class Operator:
             return False
         if not d.do:
             btn = self._find(ls, d.args) if d.action == "click" else None
-            self.log(T("ai_operator.ai_operator_observes_level", who=who, v='нажал бы «' + btn['text'] + '»' if btn else d.action))
+            self.log(T('ai_operator.ai_operator_observes_level', who=who, v=T("ai_operator.would_press", button=btn['text']) if btn else d.action))
             return False
         return self.apply({"action": d.action, "args": d.args}, ls, game, c, who, key, full, d.why or d.source)
 

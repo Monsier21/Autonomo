@@ -184,6 +184,7 @@ def mput(items, lines):
     """Manual migration of complex messages. Lines:
          N|ID|RU template|EN template|kwargs      replace item N's message argument by T("ID", kwargs); writes the catalog entries
          +|ID|RU template|EN template             catalog entry only (a sub-message used inside kwargs)
+         N|!|python expression   replace the message argument by an expression (sub-messages come from + lines)
          N|=|kwargs                               item N is already T("id", ...) with Russian literals: replace the whole call's kwargs
        The catalog area follows the file of the previous N line (a `+` line goes to the area of the next N line)."""
     import yaml
@@ -223,7 +224,9 @@ def mput(items, lines):
         for it, parts, subs in lst:
             for sid, sru, sen in subs:
                 add(sid, sru.replace("⏎", "\n"), sen.replace("⏎", "\n"))
-            if parts[0] == "=":
+            if parts[0] == "!":
+                new = parts[1]
+            elif parts[0] == "=":
                 new = it["src"]
                 m = re.match(r"T\((['\"][^'\"]+['\"])", new)
                 new = f"T({m.group(1)}, {parts[1]})"

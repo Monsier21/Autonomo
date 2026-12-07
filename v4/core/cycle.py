@@ -47,8 +47,7 @@ class Context:
             return
         self.unknown_sent.add(key)
         title = game.title if game else "лаунчер"
-        self.notify(f"Неизвестный экран: {title}" + (f" клиент {c}" if c else "")
-                    + (f"\nТекст на экране: {txt[:300]}" if txt else "") + "\nСкрипт пробует дальше.", shot)
+        self.notify(T("cycle.unknown_screen", title=title, client=T("cycle.client_suffix", c=c) if c else '', text=T("cycle.screen_text", txt=txt[:300]) if txt else ''), shot)
 
 
 class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsMixin):
@@ -539,7 +538,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
     def full_cycle(self, only=None, source="вручную", diamonds=True):
         self.log.cleanup()
         t_all = time.time()
-        self.log(f"=== ПОЛНЫЙ ЦИКЛ v3 начат ({source})" + (f", только {only}" if only else "") + " ===")
+        self.log(T("cycle.full_cycle_start", source=source, only=T("cycle.only_suffix", only=only) if only else ''))
         self._dia, self._dia_done = None, {}
         if not only:
             try:
@@ -1097,7 +1096,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         """After the full cycle - the same reading one window at a time, the result to Telegram."""
         self.log.sleep(3)
         sent, total, summary = self.read_diamonds(from_app=False, pre=getattr(self, "_dia_done", {}))
-        self.ctx.notify("\n".join([f"{'💎' if sent == total else '⚠️'} Алмазы · {sent}/{total}", ""] + getattr(self, "diamond_lines", [])))
+        self.ctx.notify('\n'.join([T("cycle.diamonds_head", icon='💎' if sent == total else '⚠️', sent=sent, total=total), ''] + getattr(self, 'diamond_lines', [])))
 
     # ---------- smart check: healthy windows are not touched ----------
     # "all works" / "bad" screens and texts - in the game plugin (good_screens, bad_screens, good_text, bad_text)

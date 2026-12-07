@@ -184,7 +184,7 @@ class Predictor:
             r = self.study()
             if r["warnings"]:
                 self.say("predictor:" + dt.date.today().isoformat(),
-                         "🔮 Предсказатель (14 дней):\n" + "\n".join("• " + w for w in r["warnings"]), False)
+                         T("analyst.predictor_report", items='\n'.join('• ' + w for w in r['warnings'])), False)
             self.log(T("analyst.predictor_failures_in_14_days", v=r['fails'], v2=len(r['warnings'])))
         except Exception as e:
             self.log(T("analyst.predictor_error", e=e), level="warn")

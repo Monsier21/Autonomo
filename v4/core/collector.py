@@ -252,7 +252,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                     ans = (dd.get("correction") or {}).get("action") or "skip"
                 note = str(dd.get("note") or "").strip()[:200]
                 self.mem_put(key, ans)
-                self.log(f"сборщик: ваш ответ на «{why}» - {ans}" + (f" («{note}»)" if note else ""))
+                self.log(T("collector.your_answer", why=why, ans=ans, note=f' («{note}»)' if note else ''))
                 return self._answer(g, h, x, y, why, key, kind, ans, note, img)
         self.log(T("collector.collector_no_answer_for_min", v=self.ASK_TIMEOUT // 60, why=why), level="warn")
         self.stats.setdefault("notes", []).append(f"без ответа: {why}")
@@ -526,8 +526,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             # A real miss is always caught by the next step with its own warning ("menu did not open", "analysis window did not
             # open", "exit does not help", "window did not close", the result check) - so here it is only a reference.
             miss = getattr(getattr(self.ctx, "pace", None), "last_miss", None)
-            self.log(f"сборщик: «{why}» - нет реакции на кадре, итог проверит следующий шаг" + (f" (кадр изменился на "
-                     f"{miss['diff']} при пороге {miss['thr']}, фон {miss['base']}, ждали {miss['wait']} с)" if miss else ""))
+            self.log(T("collector.no_reaction", why=why, detail=T("collector.no_reaction_detail", diff=miss['diff'], thr=miss['thr'], base=miss['base'], wait=miss['wait']) if miss else ''))
             self.stats.setdefault("noreact", 0)
             self.stats["noreact"] += 1
             self._trace_noreact(why)
@@ -1079,8 +1078,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 raise
             self.log(T("collector.collector_did_not_enter_from", v=TITLE[g], nick=nick, e=e), level="warn")
             return False
-        self.log(f"сборщик: {TITLE[g]} {nick} - " + ("вошёл в игру, продолжаю сбор" if ok else
-                 "не вошёл с выбора персонажа"), level="info" if ok else "warn")
+        self.log(T("collector.char_select_result", game=TITLE[g], nick=nick, what=T("collector.entered_game") if ok else T("collector.not_entered")), level="info" if ok else "warn")
         return bool(ok)
 
     def check_dropped(self, g, h, lines):
@@ -1462,7 +1460,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             if not self._verify_on():
                 return
             mark = "подтверждено" if ok else "НЕ подтверждено"
-            self.log(f"проверка итога: {TITLE.get(g, g)} {nick} - {what}: {mark}" + (f" ({detail})" if detail else ""),
+            self.log(T("collector.outcome_check", game=TITLE.get(g, g), nick=nick, what=what, mark=mark, detail=f' ({detail})' if detail else ''),
                      level="info" if ok else "warn")
             self.stats.setdefault("verify", []).append({"g": g, "nick": nick, "what": what, "ok": bool(ok), "detail": detail,
                                                         "t": time.strftime("%H:%M:%S")})
@@ -1692,7 +1690,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.log(T("collector.collector_the_window_did_not", v=TITLE[g], nick=nick), level="warn", shot=shot)
             return False
         offline_set(g, nick, left)
-        self.log(f"сборщик: {TITLE[g]} {nick} - ушёл в офлайн" + (f" на {left // 60} ч {left % 60} мин" if left else ""))
+        self.log(T("collector.went_offline", game=TITLE[g], nick=nick, span=T("collector.went_offline_span", h=left // 60, m=left % 60) if left else ''))
         return True
 
     # steps without which the window will not go offline (Vampir's confirmation - not always): on schedule at night
@@ -1797,8 +1795,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         self.mode = "learn" if any(v not in ("off", "auto") for v in lvls.values()) else "auto"
         self.load_skills()
         self.tracing = self.mode == "learn"          # while learning - a detailed trace of every step (snapshot + text)
-        self.log(f"=== СБОРЩИК НАГРАД начат ({'сам' if self.mode == 'auto' else 'обучение: каждое новое действие - вопрос в приложении'})"
-                 + (f", {'утренний прогон' if only[1] == 'morning' else 'проверка навыка «' + only[1] + '»'} на окне {only[2]}" if only else "") + " ===")
+        self.log(T("collector.start", mode=T("collector.mode_auto") if self.mode == 'auto' else T("collector.mode_learning"), target=T("collector.start_target", what=T("collector.target_morning") if only[1] == 'morning' else T("collector.target_skill", skill=only[1]), nick=only[2]) if only else ''))
         if self.mode == "learn":
             self.notify(T("collector.reward_collector_learning_mode_questions"))
         for g in self.scen_order():
@@ -1853,11 +1850,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             tm = self.log.tm
             parts = [f"{k} {v[0]:.0f} с ({v[1]})" for k, v in sorted(tm.items(), key=lambda kv: -kv[1][0])]
             other = max(0.0, (time.time() - t0) - sum(v[0] for v in tm.values()))
-            self.log(f"сборщик: тайминг прогона {secs} с: " + "; ".join(parts) + f"; снимки/расчёты/прочее {other:.0f} с")
+            self.log(T("collector.run_timing", secs=secs, parts='; '.join(parts), other=other))
             rep = self.sampler.stop() if getattr(self, 'sampler', None) else None
             if rep:
-                self.log("сборщик: профиль прогона, строки (где стоял поток): " + rep[0])
-                self.log("сборщик: профиль прогона, функции (доля времени внутри): " + rep[1])
+                self.log(T("collector.profile_lines", rep=rep[0]))
+                self.log(T("collector.profile_functions", rep=rep[1]))
         except Exception:
             pass
         try:                                                 # comparison with previous runs: did it get worse after an edit?

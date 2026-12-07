@@ -218,7 +218,7 @@ class Agent:
                     continue
                 if names and names != self.runner.l2m_order:
                     self.runner.l2m_order[:] = names            # the same list for launching (launch.l2m_order)
-                    self.log(f"очередь {TITLE[g]} из приложения: " + ", ".join(names))
+                    self.log(T("agent.queue_from_app", game=TITLE[g], names=', '.join(names)))
         reg.on_rows = _order
         self.runner.registry_rows = lambda: self.registry.rows
         self.runner.diamonds_app = self.diamonds_app
@@ -447,10 +447,8 @@ class Agent:
             todo = ["full"]
         else:
             todo = [k for i, k in enumerate(kinds) if k not in kinds[:i] and k != "check"] + ["check"]
-        self.log("«я играю»: пауза закончилась - " + ", ".join(KIND_TITLES.get(k, k) for k in todo))
-        self.notify("▶️ Пауза «я играю» закончилась - " + ("запускаю отложенный полный цикл" if todo == ["full"]
-                                                         else "проверю окна, когда отойдёте от ПК"
-                                                         if win.idle_seconds() < self.AWAY_SEC else "проверяю окна"))
+        self.log(T("agent.pause_ended_log", what=', '.join(KIND_TITLES.get(k, k) for k in todo)))
+        self.notify(T("agent.pause_ended_notify", what=T("agent.pause_ended_start_full") if todo == ['full'] else T("agent.pause_ended_check_later") if win.idle_seconds() < self.AWAY_SEC else T("agent.pause_ended_checking")))
         for k in todo:
             self.submit(k, "после паузы «я играю»")
         self.update_icon()
@@ -561,7 +559,7 @@ class Agent:
                 self._finish(rid, t_run, False, summary)
             except Exception as e:
                 summary = f"ошибка: {e!r}"
-                self.log("ОШИБКА агента: " + traceback.format_exc(), level="error")
+                self.log(T("agent.agent_error", tb=traceback.format_exc()), level="error")
                 self._finish(rid, t_run, False, summary)
             finally:
                 if getattr(self.runner, "launch_lost", False):     # closing the launcher took the windows down - bring them back up
@@ -622,15 +620,14 @@ class Agent:
                                           "пауза до " + time.strftime("%H:%M", time.localtime(self.pause_until)))
                 elif kind == "offline_send":
                     pick = [(a.get("game"), a.get("nick")) for a in ((c.get("args") or {}).get("accounts") or [])]
-                    self.log("приложение: «в офлайн» - " + (", ".join(f"{g} {n}" for g, n in pick) if pick else "все окна"))
+                    self.log(T("agent.app_offline", what=', '.join(f'{g} {n}' for (g, n) in pick) if pick else T("agent.all_windows")))
                     self.offline_submit({"pick": pick or None}, "по кнопке из приложения", c.get("id"))
                 elif kind == "collect" and ((c.get("args") or {}).get("accounts")):
                     # "Run" selected windows from the app: in "Queue" order, those already run in this game day
                     # are skipped (unless "Anyway")
                     a = c.get("args") or {}
                     picks = [(x.get("game"), x.get("nick")) for x in a["accounts"] if x.get("game") and x.get("nick")]
-                    self.log("приложение: прогон окон - " + ", ".join(f"{g} {n}" for g, n in picks)
-                             + (" (всё равно)" if a.get("force") else ""))
+                    self.log(T("agent.app_run_windows", names=', '.join(f'{g} {n}' for (g, n) in picks), force=T("agent.anyway") if a.get('force') else ''))
                     self.pick_jobs.append({"picks": picks, "force": bool(a.get("force"))})
                     self.submit("collect_pick", "по кнопке из приложения", c.get("id"))
                 elif kind in KIND_TITLES:
@@ -689,7 +686,7 @@ class Agent:
 
     def crew_summary(self):
         lines = self.crew.store.summary() or ["запас материалов: данных пока нет (появятся после разбора сумки в алхимии)"]
-        self.notify("📦 Кладовщик:\n" + "\n".join(lines) + "\n🕐 Сверщик: " + self.crew.time.describe())
+        self.notify(T("agent.storekeeper_report", lines='\n'.join(lines), timekeeper=self.crew.time.describe()))
 
     def team_status(self):
         from core import safedel as _safedel
@@ -927,8 +924,7 @@ class Agent:
         for k in owed:
             debt[k]["n"] += 1
             debt[k]["next"] = now + 120
-        self.log("Сборщик наград (умная очередь): долг на сутки - " + ", ".join(
-            f"{g} {n} (попытка {debt[(g, n)]['n']} из 3)" for g, n in owed))
+        self.log(T("agent.smart_queue_debt", items=', '.join(T("agent.debt_item", g=g, n=n, att=debt[g, n]['n']) for (g, n) in owed)))
         self.pick_jobs.append({"picks": owed, "force": False, "unattended": True})
         self.submit("collect_pick", "умная очередь: долг сбора")
 
@@ -1047,7 +1043,7 @@ class Agent:
         except Exception as e:
             self.log(T("agent.offline_farming_could_not_be", e=e), level="warn")
         if n:
-            self.log(f"офлайн-кач: {why} - снимаю офлайн у {n}: " + ", ".join(names))
+            self.log(T("agent.offline_lifting", why=why, n=n, names=', '.join(names)))
             self.notify(T("agent.offline_farming_lifted_acc_i", why=why, n=n))
         return n
 
@@ -1075,8 +1071,8 @@ class Agent:
             self.registry.set_offline(g, nick, (until - now) / 3600, "окно не открылось - офлайн в игре идёт")
             back.append(f"{g} {nick}")
         if back:
-            self.log("офлайн-кач: окно не открылось, офлайн в игре идёт - возвращаю отметку: " + ", ".join(back), level="warn")
-            self.notify("💤 Окна не открылись (не хватило ресурсов), они остались в офлайне до конца срока:\n" + "\n".join(back))
+            self.log(T("agent.offline_window_not_opened", names=', '.join(back)), level="warn")
+            self.notify(T("agent.windows_not_opened_notify", names='\n'.join(back)))
         return back
 
     # ---------- tray ----------
@@ -1358,7 +1354,7 @@ class Agent:
                 self.log(T("agent.ai_could_not_start_ollama", e=e), level="warn")
         # in the background: after the PC is switched on we wait up to 3 minutes for Ollama to autostart - the agent is already working meanwhile
         threading.Thread(target=_ollama, daemon=True).start()
-        self.log(T("agent.agent_v3_started_ocr_app", v='есть' if self.ocr.available else 'нет', v2='подключено' if self.api.enabled else 'нет токена', v3='есть' if self.tg.token else 'нет', v4=self.ai.status()[1]))
+        self.log(T('agent.agent_v3_started_ocr_app', v=T("common.present") if self.ocr.available else T("common.no"), v2=T("common.connected") if self.api.enabled else T("common.no_token"), v3=T("common.present") if self.tg.token else T("common.no"), v4=self.ai.status()[1]))
         def _skills():                      # skill list - to the app at start (before - only during a Collector run)
             try:
                 time.sleep(6)
