@@ -1831,7 +1831,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin):
                 if left:
                     save(g, nick, left)
                     got += 1
-                    self.log(f"офлайн-кач: {TITLE[g]} {nick} - запас офлайна {left // 60} ч {left % 60} мин (утреннее чтение)")
+                    self.log(f"офлайн-кач: {TITLE[g]} {nick} - запас офлайна {left // 60} ч {left % 60} мин (прочитано в окне игры)")
                 try:
                     self.r.park(g, h)
                 except Exception:
