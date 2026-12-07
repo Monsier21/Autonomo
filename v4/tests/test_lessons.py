@@ -14,10 +14,10 @@ def _src(rel):
 
 def _col_src():
     """Сборщик разбит на collector.py + col_rf/col_vampir/col_l2m + collector_common: правила проверяем по всем."""
-    names = ["collector", "collector_common", "col_vampir"]
+    names = ["collector", "collector_common"]
     # Autonomo: навыки L2M и RF переехали в плагины (core/col_l2m.py, core/col_rf.py - только ссылки на них)
     return "\n".join([_src(f"core/{n}.py") for n in names] + [_src("plugins/l2m/skills.py"), _src("plugins/l2m/sections.py"),
-                                                                 _src("plugins/rf/skills.py")])
+                                                                 _src("plugins/rf/skills.py"), _src("plugins/vampir/skills.py")])
 
 
 def test_r1_no_skip_on_unread_number_or_threshold():

@@ -1,4 +1,4 @@
-"""Сборка core/data/vampir_digits.json из кадров shots/*diamond_fail_vampir.png с известными значениями."""
+"""Сборка plugins/vampir/data/vampir_digits.json из кадров shots/*diamond_fail_vampir.png с известными значениями."""
 import json, os, sys
 import numpy as np
 from PIL import Image
