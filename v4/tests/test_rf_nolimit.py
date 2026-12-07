@@ -7,7 +7,7 @@ import yaml
 from core.engine import ClientRun
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ST = yaml.safe_load(open(os.path.join(ROOT, "games", "rf.yaml"), encoding="utf-8"))["states"]
+ST = yaml.safe_load(open(os.path.join(ROOT, "plugins", "rf", "game.yaml"), encoding="utf-8"))["states"]
 
 
 def _run():

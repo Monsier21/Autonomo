@@ -40,7 +40,7 @@ def _screen_with(g, name, shift=0, add=0):
 
 
 def test_replay_roundtrip(tmp_path):
-    g = GameDef(os.path.join(BASE, "games", "l2m.yaml"), os.path.join(BASE, "anchors"))
+    g = GameDef(os.path.join(BASE, "plugins", "l2m", "game.yaml"), os.path.join(BASE, "anchors"))
     scr = _screen_with(g, "l2m_done")
     st = T.ReplayStore(str(tmp_path), lambda *a, **k: None)
     st._save("l2m", "l2m_done", scr, RECT)
@@ -50,7 +50,7 @@ def test_replay_roundtrip(tmp_path):
 
 def test_fixer_proposes_and_applies(tmp_path):
     shutil.copytree(os.path.join(BASE, "anchors", "l2m"), tmp_path / "anchors" / "l2m")
-    g = GameDef(os.path.join(BASE, "games", "l2m.yaml"), str(tmp_path / "anchors"))
+    g = GameDef(os.path.join(BASE, "plugins", "l2m", "game.yaml"), str(tmp_path / "anchors"))
     scr = _screen_with(g, "l2m_done", shift=6, add=58)             # игра обновилась: чуть ярче и сдвинулось
     apos, _ = g.frame(W, 0)
     a = g.anchors["l2m_done"]
@@ -67,7 +67,7 @@ def test_fixer_proposes_and_applies(tmp_path):
     assert fx.on_unknown(g, 1, 0, scr) == 7
     assert posts[0]["agent"] == "fixer" and posts[0]["answer"]["options"][0]["id"] == "accept"
     fx.poll()
-    g2 = GameDef(os.path.join(BASE, "games", "l2m.yaml"), str(tmp_path / "anchors"))
+    g2 = GameDef(os.path.join(BASE, "plugins", "l2m", "game.yaml"), str(tmp_path / "anchors"))
     a2 = g2.anchors["l2m_done"]
     assert a2.find(scr, *g2.frame(W, 0)[0](a2), 40)                # новая картинка узнаётся
     assert os.listdir(tmp_path / "anchors" / "_backup" / "l2m")
@@ -103,7 +103,7 @@ def test_predictor_hot_hours(tmp_path):
 
 def test_fixer_rolls_back_when_tester_fails(tmp_path):
     shutil.copytree(os.path.join(BASE, "anchors", "l2m"), tmp_path / "anchors" / "l2m")
-    g = GameDef(os.path.join(BASE, "games", "l2m.yaml"), str(tmp_path / "anchors"))
+    g = GameDef(os.path.join(BASE, "plugins", "l2m", "game.yaml"), str(tmp_path / "anchors"))
     scr = _screen_with(g, "l2m_done", shift=6, add=58)
     old = (tmp_path / "anchors" / "l2m" / "l2m_done.png").read_bytes()
 

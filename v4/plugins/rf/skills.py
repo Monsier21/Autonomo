@@ -1,5 +1,6 @@
 """Сборщик, RF: аукцион (красные точки), событие, разбор инвентаря. Методы подмешиваются в Collector."""
-from core.collector_common import (CLAIM, RB, RF_BOARD, RF_EVENT_CLOSE, RF_EVENT_DOT, RF_EVENT_ICON, SectionStop, Stopped, TAP_CLOSE, np, re, reddots, time)
+from core.collector_common import (CLAIM, SectionStop, Stopped, TAP_CLOSE, np, re, reddots, time)
+from plugins.rf.layout import RB, RF_BOARD, RF_EVENT_CLOSE, RF_EVENT_DOT, RF_EVENT_ICON
 
 
 def rf_auc_dots(arr, y0, y1, xmax=0.55):

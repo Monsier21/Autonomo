@@ -1,0 +1,35 @@
+# L2M: раскладка экрана и описание игры для агента (читает core/layout.py; игра = папка плагина).
+# Любое изменение числа здесь - как правка кода: проверяется tests/test_layout.py (эталон) и записью-показом.
+order: 3            # место игры в прогонах (меньше - раньше)
+title: L2M
+
+menu_btn: [0.9625, 0.107]
+menu_words: ["магазин", "почта", "аукцион", "клан", "бонусы", "задания"]
+visit: ["почта", "сезонный", "бонусы", "аукцион"]
+ocr_scale: 2
+menu_region: [0.7, 0.0, 1.0, 1.0]
+paid: []
+icon_dy: 0.03
+dot_box: [-0.006, 0.022, -0.062, -0.024]
+world: ["l2m_world", "l2m_world2", "l2m_done", "l2m_sched"]
+bag:   # сумка L2M (запись 29.11): пиксели игры 1920x1080
+  icon: [1636, 30]   # запись 29.11
+  search: [1599, 186]
+  first: [1590, 262]
+  close: [1855, 110]
+  pitch: 82   # клетки сумки: шаг 82 px, 4 в ряд
+  cols: 4
+shop_icon: [1565, 39]
+exit: [1840, 53]
+
+# навыки Сборщика этой игры (галочки в приложении). status: ready / learn / record; label - подпись раздела меню
+skills:
+  - {"id": "offline", "title": "Уход в офлайн-кач (после запуска)", "status": "learn", "label": null, "rehearse": false, "system": true}
+  - {"id": "mail", "title": "Почта: «Получить всё»", "status": "ready", "label": "почта"}
+  - {"id": "season", "title": "Сезонный пропуск", "status": "learn", "label": "сезонный"}
+  - {"id": "bonuses", "title": "Бонусы («Ежедневная помощь»)", "status": "learn", "label": "бонусы"}
+  - {"id": "shop", "title": "Магазин: «Купить все» за адены", "status": "learn", "label": "магазин"}
+  - {"id": "cards", "title": "Открытие карт", "status": "learn", "label": null}
+  - {"id": "souls", "title": "Открытие душ", "status": "learn", "label": null}
+  - {"id": "alchemy", "title": "Алхимия", "status": "learn", "label": null, "rehearse": false}
+  - {"id": "auction", "title": "Аукцион «Продано»: получить алмазы", "status": "learn", "label": "аукцион"}

@@ -1,5 +1,7 @@
 """Сборщик, Lineage2M: карты и души, алхимия, магазин адены. Методы подмешиваются в Collector."""
-from core.collector_common import (ALCH, ALCH_PLUS6_AS_JEWEL, ALCH_RESET_LEFTOVER, ALCH_TARGETS, CANCEL, JEWEL_RX, L2M_BAG, L2M_SHOP_ICON, L2M_SHOP_SUBS, NOT_GEAR_RX, OCR_SCALE, SectionStop, TUNING, WEAPON_RX, json, np, os, re, time)
+from core.collector_common import (CANCEL, OCR_SCALE, SectionStop, TUNING, json, np, os, re, time)
+from plugins.l2m.layout import L2M_BAG, L2M_SHOP_ICON
+from plugins.l2m.alchemy_rules import ALCH, ALCH_PLUS6_AS_JEWEL, ALCH_RESET_LEFTOVER, ALCH_TARGETS, JEWEL_RX, L2M_SHOP_SUBS, NOT_GEAR_RX, WEAPON_RX
 from core.errors import Stopped
 
 

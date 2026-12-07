@@ -12,7 +12,7 @@
     (цены за алмазы/реальные деньги маленькие - такие покупки отменяются).
 Каждое нажатие пишется в журнал прогона; непонятный экран - снимок и переход к следующему разделу.
 """
-from .collector_common import (ALCH, ALCH_PLUS6_AS_JEWEL, ALCH_RESET_LEFTOVER, ALCH_TARGETS, BLOCK, CANCEL, CLAIM, CONFIRM, DOT_BOX, EXIT_BTN, EXIT_Q, EXTRA_LABELS, GAMES_ORDER, ICON_DY, JEWEL_RX, L2M_BAG, L2M_EXIT, L2M_SHOP_ICON, L2M_SHOP_SUBS, MENU_BTN, MENU_REGION, MENU_WORDS, NOT_GEAR_RX, NickMap, OCR_SCALE, PAID, RB, RF_BOARD, RF_EVENT_CLOSE, RF_EVENT_DOT, RF_EVENT_ICON, SAFE_QUESTIONS, SKILLS, SectionStop, Stopped, TAP_CLOSE, TITLE, TUNING, VB, VISIT, WEAPON_RX, WORLD, _n, _num, ctypes, is_sleep_text, json, merge_rows, nick_key, np, os, re, reddots, time)  # noqa: F401  имена остаются доступными как collector.X
+from .collector_common import (BLOCK, CANCEL, CLAIM, CONFIRM, DOT_BOX, EXIT_BTN, EXIT_Q, EXTRA_LABELS, GAMES_ORDER, ICON_DY, MENU_BTN, MENU_REGION, MENU_WORDS, NickMap, OCR_SCALE, PAID, SAFE_QUESTIONS, SKILLS, SectionStop, Stopped, TAP_CLOSE, TITLE, TUNING, VISIT, WORLD, _n, _num, ctypes, is_sleep_text, json, merge_rows, nick_key, np, os, re, reddots, time)  # noqa: F401  имена остаются доступными как collector.X
 from .errors import ClientDropped
 from .col_rf import RFMixin, rf_auc_dots, rf_auc_active  # noqa: F401
 from .col_vampir import VampirMixin

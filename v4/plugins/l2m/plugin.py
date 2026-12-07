@@ -5,7 +5,8 @@ core/col_l2m.py и core/collector.py - переезжает сюда частя�
 Включается в config.ini: [autonomo] l2m = on (по умолчанию - прежний Collector._one).
 """
 from autonomo.contracts import GamePlugin
-from core.collector_common import L2M_EXIT, SectionStop, Stopped, TITLE
+from core.collector_common import SectionStop, Stopped, TITLE
+from plugins.l2m.layout import L2M_EXIT
 from core.shared import nick_key
 from core.routine import GameHooks
 

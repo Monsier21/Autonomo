@@ -1,5 +1,6 @@
 """Эталонные кадры сумки алхимии (снято с живых прогонов 29.11): геометрия клеток, метки +N, цветность, стопки.
 Читаем КАК В ИГРЕ (метки и цвет - с кадра), подменяем только OCR и подсказку (названия из expected.json)."""
+import plugins.l2m.alchemy_rules as AR   # noqa: E402  (правила алхимии L2M - в плагине)
 import json
 import os
 import tempfile
@@ -26,7 +27,7 @@ def run(name):
     from core.itemcat import MarkDigits
     c._marks = MarkDigits(BASE)                                              # эталоны меток - боевые
     c.words = lambda g, h, region=None, scale=None, fast=False: []          # OCR не нужен: метки - по эталонам
-    cells = [(rx, ry) for ry in C.ALCH["rows"] for rx in C.ALCH["cols"]]
+    cells = [(rx, ry) for ry in AR.ALCH["rows"] for rx in AR.ALCH["cols"]]
     asked = []
 
     def tip(h, cx, cy):
@@ -56,12 +57,12 @@ def test_bag_grid_from_frame():
     for name in EXP:
         a = np.asarray(Image.open(os.path.join(GD, name + ".png")).convert("RGB"))
         cols, rows = C.Collector.bag_grid(a)
-        assert all(abs(x - y) <= 3 for x, y in zip(cols, C.ALCH["cols"])), cols
-        assert all(abs(x - y) <= 3 for x, y in zip(rows, C.ALCH["rows"])), rows
+        assert all(abs(x - y) <= 3 for x, y in zip(cols, AR.ALCH["cols"])), cols
+        assert all(abs(x - y) <= 3 for x, y in zip(rows, AR.ALCH["rows"])), rows
     # окно сдвинулось вниз на 30 px - сетка следует за кадром
     a = np.asarray(Image.open(os.path.join(GD, "bag_155905.png")).convert("RGB"))
     b = np.zeros_like(a)
     b[30:] = a[:-30]
     cols, rows = C.Collector.bag_grid(b)
-    assert abs(rows[0] - (C.ALCH["rows"][0] + 30)) <= 3
+    assert abs(rows[0] - (AR.ALCH["rows"][0] + 30)) <= 3
     assert C.Collector.bag_grid(np.zeros((1080, 1920, 3), np.uint8)) is None

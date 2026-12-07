@@ -25,7 +25,7 @@ ORGS = [(0, 0), (8, 20), (0, 20), (-8, -20), (8, 8), (0, -20), (292, 176), (320,
 
 @pytest.mark.parametrize("gid", ["rf", "vampir", "l2m"])
 def test_game_config(gid):
-    d = yaml.safe_load(open(os.path.join(BASE, "games", gid + ".yaml"), encoding="utf-8"))
+    d = yaml.safe_load(open(os.path.join(BASE, "plugins", gid, "game.yaml"), encoding="utf-8"))
     anchors = vision.load_anchors(os.path.join(BASE, "anchors", gid))
     for n in d["order"]:
         assert n in anchors, f"нет картинки якоря {n}"

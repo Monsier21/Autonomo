@@ -96,14 +96,14 @@ def test_request_file_only_flags(tmp_path, monkeypatch):
 def test_snapshot_code_only(tmp_path):  # config.ini теперь входит в версию (откат только если агент не поднялся)
     base = tmp_path / "v3"
     (base / "core").mkdir(parents=True)
-    (base / "games").mkdir()
+    (base / "plugins" / "l2m").mkdir(parents=True)      # 07.12: описание игры - plugins/<игра>/game.yaml
     (base / "agent.py").write_text("a")
     (base / "config.ini").write_text("secret")
     (base / "core" / "x.py").write_text("x")
-    (base / "games" / "l2m.yaml").write_text("y")
+    (base / "plugins" / "l2m" / "game.yaml").write_text("y")
     D.snapshot_code(str(base), str(tmp_path / "good"))
     got = sorted(os.path.relpath(os.path.join(r, f), tmp_path / "good") for r, _, fs in os.walk(tmp_path / "good") for f in fs)
-    assert got == ["agent.py", "config.ini", os.path.join("core", "x.py"), os.path.join("games", "l2m.yaml")]
+    assert got == ["agent.py", "config.ini", os.path.join("core", "x.py"), os.path.join("plugins", "l2m", "game.yaml")]
 
 
 def test_credentials_error_retries_without_windows_store(tmp_path, monkeypatch):

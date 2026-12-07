@@ -15,7 +15,7 @@ from .launchers import NETMARBLE_EXE, Launchers
 from plugins.launchers.netmarble.launcher import NETMARBLE_PROCS
 from plugins.launchers.purple.launcher import PURPLE_EXE, PURPLE_PROCS
 
-GAMES = ["rf", "vampir", "l2m"]
+from .layout import GAMES          # игры = папки plugins/<игра> с layout.yaml (порядок - order)
 
 from .shared import nick_key, _LOOK   # noqa: F401  (одно определение для всех прогонов - core/shared.py)
 from .errors import GameTimeout, Stopped
@@ -63,7 +63,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         self.win = ctx.win
         self.cfg = cfg
         anchors_root = os.path.join(base, "anchors")
-        self.games = {g: GameDef(os.path.join(base, "games", g + ".yaml"), anchors_root) for g in GAMES}
+        self.games = {g: GameDef(os.path.join(base, "plugins", g, "game.yaml"), anchors_root) for g in GAMES}
         self.launch = Launchers(ctx, vision.load_anchors(os.path.join(anchors_root, "launch")), self.games)
         # выключатель: агент не трогает меню учётных записей Purple (смена профиля, запуск аккаунтов профиля 2)
         self.launch.pu_switch_on = cfg.get("purple", "switch_profiles", fallback="off").strip().lower() in ("on", "1", "yes")

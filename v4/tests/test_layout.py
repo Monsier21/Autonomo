@@ -1,6 +1,13 @@
-"""Эталон раскладки: значения из games/layout.yaml должны совпадать с теми, что были константами в collector.py.
+"""Эталон раскладки: значения из plugins/<игра>/layout.yaml должны совпадать с теми, что были константами в collector.py.
 Менять эталон - только осознанно, вместе с правкой yaml (и записью-показом, если это координаты)."""
 from core import collector, layout
+from plugins.l2m import layout as l2m_layout
+from plugins.rf import layout as rf_layout
+from plugins.vampir import layout as v_layout
+
+GAME_OWN = {"L2M_BAG": l2m_layout, "L2M_EXIT": l2m_layout, "L2M_SHOP_ICON": l2m_layout, "RB": rf_layout,
+            "RF_BOARD": rf_layout, "RF_EVENT_CLOSE": rf_layout, "RF_EVENT_DOT": rf_layout, "RF_EVENT_ICON": rf_layout,
+            "VB": v_layout}   # своё у игры - в модуле раскладки её плагина
 
 EXPECTED = {'DOT_BOX': {'l2m': (-0.006, 0.022, -0.062, -0.024),
              'rf': (-0.004, 0.03, -0.062, -0.028),
@@ -55,15 +62,16 @@ EXPECTED = {'DOT_BOX': {'l2m': (-0.006, 0.022, -0.062, -0.024),
 
 def test_layout_equals_baseline():
     for k, v in EXPECTED.items():
-        assert getattr(layout, k) == v, k
+        assert getattr(GAME_OWN.get(k, layout), k) == v, k
 
 
 def test_collector_uses_layout():
     for k in EXPECTED:
-        assert getattr(collector, k) is getattr(layout, k), k
+        if k not in GAME_OWN:
+            assert getattr(collector, k) is getattr(layout, k), k
 
 
 def test_types_preserved():
     assert isinstance(layout.MENU_BTN["rf"], tuple)
     assert isinstance(layout.WORLD["rf"], list)
-    assert isinstance(layout.VB["load"], tuple)
+    assert isinstance(v_layout.VB["load"], tuple)

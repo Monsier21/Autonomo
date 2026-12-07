@@ -130,3 +130,17 @@ def test_no_game_branches_in_common_code():
         src = open(os.path.join(ROOT, rel), encoding="utf-8").read()
         bad = re.findall(r'(?:g|kind|game)\s*(?:==|!=)\s*"(?:l2m|rf|vampir)"|(?:g|kind)\s+in\s+\("(?:l2m|rf|vampir)"', src)
         assert not bad, f"{rel}: {bad}"
+
+
+def test_games_are_plugin_folders():
+    """07.12: игра = папка plugins/<игра> (layout.yaml + game.yaml + plugin.py); в core нет таблиц по играм."""
+    import re
+    from core import layout
+    assert layout.GAMES == ("rf", "vampir", "l2m")
+    for g in layout.GAMES:
+        for f in ("layout.yaml", "game.yaml", "plugin.py"):
+            assert os.path.isfile(os.path.join(ROOT, "plugins", g, f)), (g, f)
+    for rel in ("core/layout.py", "core/collector_common.py"):
+        src = open(os.path.join(ROOT, rel), encoding="utf-8").read()
+        assert not re.search(r'"(?:l2m|rf|vampir)"', src), rel
+    assert not os.path.isdir(os.path.join(ROOT, "games"))

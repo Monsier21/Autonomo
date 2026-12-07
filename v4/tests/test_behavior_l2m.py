@@ -2,7 +2,7 @@
 import time
 
 from core.collector import Collector
-from core.collector_common import ALCH_TARGETS
+from plugins.l2m.alchemy_rules import ALCH_TARGETS
 
 
 def W(text, x, y, h=20):

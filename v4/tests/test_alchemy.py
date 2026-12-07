@@ -1,5 +1,6 @@
 """Алхимия L2M: выбор предметов по правилам (кадр записи 29.11): круги 1-2 - бижутерия +1, 3-5 - без заточки,
 +8 и выше и материалы - никогда."""
+import plugins.l2m.alchemy_rules as AR   # noqa: E402  (правила алхимии L2M - в плагине)
 import json
 import re
 import os
@@ -228,7 +229,7 @@ def test_locked_cells_detected():
     """Кадр 29.11 12:39: красные «E» с замком - (1805,720), (1475/1695/1805, 846); обычные вещи - нет."""
     c = C.Collector.__new__(C.Collector)
     a = np.asarray(Image.open(os.path.join(BASE, "tests", "data", "alch_locked_bag.jpg")).convert("RGB"))
-    got = {(x, y) for y in C.ALCH["rows"] for x in C.ALCH["cols"] if c._cell_locked(a, (x, y))}
+    got = {(x, y) for y in AR.ALCH["rows"] for x in AR.ALCH["cols"] if c._cell_locked(a, (x, y))}
     assert {(1805, 736), (1475, 846), (1695, 846), (1805, 846)} <= got
     assert not got & {(1475, 296), (1585, 406), (1475, 626), (1475, 516)}
 
@@ -306,7 +307,7 @@ def test_place_reflow_and_verify():
     c = C.Collector.__new__(C.Collector)
     c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None, "check_stop": lambda s: None})()
     c._at = lambda h, p: p
-    cells = [(x, y) for y in C.ALCH["rows"] for x in C.ALCH["cols"]]
+    cells = [(x, y) for y in AR.ALCH["rows"] for x in AR.ALCH["cols"]]
     c._alch_cells = cells
     c._alch_meta = {cells[0]: {"idx": 0, "plus": 1, "base": "кольцо"}, cells[2]: {"idx": 2, "plus": 1, "base": "серьга"},
                     cells[5]: {"idx": 5, "plus": 0, "base": "плащ"}}
@@ -365,7 +366,7 @@ def test_plus_mismatch_skips_cell():
 def test_circle_marks_on_real_frame():
     """Полноразмерный снимок 29.11: в кругах 1-2 метка «+1», в 3-5 нет (барьер против +1 0 0 0 0)."""
     a = np.asarray(Image.open(os.path.join(BASE, "tests", "data", "alch_circles_full.png")).convert("RGB"))
-    m = [C.Collector._mark_in_circle(a, cx, cy) for cx, cy in C.ALCH["circles"]]
+    m = [C.Collector._mark_in_circle(a, cx, cy) for cx, cy in AR.ALCH["circles"]]
     assert m[0] >= 0.04 and m[1] >= 0.04 and max(m[2:]) < 0.04
 
 
@@ -434,7 +435,7 @@ def test_lower_rows_plus1_read():
     import numpy as np
     from PIL import Image
     from core.itemcat import MarkDigits
-    from core.collector import ALCH
+    from plugins.l2m.alchemy_rules import ALCH
     a = np.asarray(Image.open(os.path.join(BASE, "tests", "data", "alch_bag_ones.png")).convert("RGB")).astype(np.int16)
     md = MarkDigits(BASE)
     got = [md.read(md.mask(a, cx, ry)) for ry in ALCH["rows"][4:] for cx in ALCH["cols"][:4]]
@@ -522,7 +523,7 @@ def test_alch_reset_clicks_reset_button_then_clears_if_left():
     c._alch_clear = lambda h, n: cleared.append(1)
     c.phrase = lambda lines, ph, **k: []                   # «повторить прогноз» исчез - сброс удался
     c._alch_reset(1, "X")
-    assert clicks[0][0] == C.ALCH["reset"] and "сброс" in clicks[0][1] and not cleared
+    assert clicks[0][0] == AR.ALCH["reset"] and "сброс" in clicks[0][1] and not cleared
     c.phrase = lambda lines, ph, **k: [("повторить прогноз", 1, 1, "повторить прогноз", [])] if "повторить прогноз" in ph else []
     c._alch_reset(1, "X")
     assert cleared

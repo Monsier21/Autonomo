@@ -1,14 +1,15 @@
-"""Раскладка экранов по играм: читается из games/layout.yaml.
+"""Раскладка экранов и описание игр: читается из plugins/<игра>/layout.yaml (игра = папка плагина).
 
-Здесь только загрузка и приведение к прежней форме (словари «игра -> значение»,
-кортежи вместо списков), чтобы остальной код работал без изменений.
+Здесь только загрузка и приведение к прежней форме (словари «игра -> значение», кортежи вместо списков), чтобы
+общий код работал без изменений. Своё каждой игры (сумка L2M, инвентарь RF...) берут модули плагина через game(g).
+Ни одного названия игры в этом файле: игры - это папки plugins/*, у которых есть layout.yaml.
 """
+import glob
 import os
 
 import yaml
 
-PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "games", "layout.yaml")
-GAMES = ("rf", "vampir", "l2m")
+ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugins")
 
 
 def _tup(v):
@@ -19,16 +20,27 @@ def _tup(v):
     return v
 
 
-def load(path=PATH):
-    with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+def load(root=ROOT):
+    """{игра: данные layout.yaml} в порядке order."""
+    out = {}
+    for p in glob.glob(os.path.join(root, "*", "layout.yaml")):
+        with open(p, encoding="utf-8") as f:
+            out[os.path.basename(os.path.dirname(p))] = yaml.safe_load(f) or {}
+    return dict(sorted(out.items(), key=lambda kv: (kv[1].get("order", 99), kv[0])))
 
 
 _D = load()
+GAMES = tuple(_D)                                   # порядок игр в прогонах
+TITLE = {g: d.get("title", g) for g, d in _D.items()}
+
+
+def game(g):
+    """Вся раскладка одной игры (для модулей её плагина)."""
+    return _D[g]
 
 
 def _per_game(key, conv=_tup):
-    return {g: conv(_D[g][key]) for g in GAMES if key in _D[g]}
+    return {g: conv(d[key]) for g, d in _D.items() if key in d}
 
 
 MENU_BTN = _per_game("menu_btn")
@@ -41,12 +53,9 @@ ICON_DY = _per_game("icon_dy")
 DOT_BOX = _per_game("dot_box")
 EXIT_BTN = _per_game("exit_btn")
 WORLD = _per_game("world", list)          # списки, как раньше
-L2M_BAG = _tup(_D["l2m"]["bag"])
-L2M_SHOP_ICON = _tup(_D["l2m"]["shop_icon"])
-L2M_EXIT = _tup(_D["l2m"]["exit"])
-VB = _tup(_D["vampir"]["bag"])
-RB = _tup(_D["rf"]["inventory"])
-RF_EVENT_ICON = _tup(_D["rf"]["event_icon"])
-RF_EVENT_DOT = _tup(_D["rf"]["event_dot"])
-RF_EVENT_CLOSE = _tup(_D["rf"]["event_close"])
-RF_BOARD = _tup(_D["rf"]["board"])
+
+# навыки Сборщика: сначала системные (уход в офлайн) всех игр, потом остальные по играм - порядок как в приложении
+_sk = [(g, dict(s, game=g)) for g, d in _D.items() for s in (d.get("skills") or [])]
+SKILLS = [s for _, s in _sk if s.get("system")] + [s for _, s in _sk if not s.get("system")]
+SKILLS = [dict([("game", s["game"])] + [(k, v) for k, v in s.items() if k != "game"]) for s in SKILLS]
+EXTRA_LABELS = {(g, lab): sid for g, d in _D.items() for lab, sid in (d.get("extra_labels") or {}).items()}

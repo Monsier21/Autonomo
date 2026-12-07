@@ -5,7 +5,7 @@ import re
 import yaml
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-D = yaml.safe_load(open(os.path.join(BASE, "games", "l2m.yaml"), encoding="utf-8"))
+D = yaml.safe_load(open(os.path.join(BASE, "plugins", "l2m", "game.yaml"), encoding="utf-8"))
 TS = [(re.compile(t["re"], re.I), t["state"]) for t in D["text_states"]]
 
 

@@ -21,7 +21,7 @@ import urllib.request
 from . import safedel
 
 NOWIN = 0x08000000                      # CREATE_NO_WINDOW
-CODE_GLOBS = (("", (".py",)), ("core", (".py",)), ("games", (".yaml", ".yml")))   # код агента
+CODE_GLOBS = (("", (".py",)), ("core", (".py",)))   # код агента
 ANCHOR_EXT = (".png", ".ini")              # якоря игр (anchors/<игра>/...) - тоже часть версии
 TOP_FILES = ("config.ini",)                # настройки: откатываются только если новый агент не поднялся
 

@@ -1,5 +1,6 @@
 """Сборщик, Vampir: портреты, сумка (массовое открытие и разбор), рынок/клан/магазин. Методы подмешиваются в Collector."""
-from core.collector_common import (CANCEL, Stopped, TAP_CLOSE, VB, re, reddots)
+from core.collector_common import (CANCEL, Stopped, TAP_CLOSE, re, reddots)
+from plugins.vampir.layout import VB
 
 
 class VampirMixin:
