@@ -1,0 +1,339 @@
+/* ===== Навигация: группы вкладок, «История продаж», «Анонсы» и выделенная «+ Игра» ===== */
+.tabs { justify-content: space-between; align-items: center; row-gap: 8px; }
+.tab-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: color 0.12s, background 0.12s, border-color 0.12s, transform 0.12s, box-shadow 0.12s;
+}
+.tabs a svg { flex: none; }
+
+.tabs a.tab-feature { background: rgba(255, 91, 53, 0.08); border-color: rgba(255, 91, 53, 0.28); color: #ffcbb8; }
+.tabs a.tab-feature:hover { color: #fff; border-color: var(--accent); }
+.tabs a.tab-feature.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.tabs a.tab-add {
+  color: #fff;
+  font-weight: 600;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#1b2036, #1b2036) padding-box,
+    linear-gradient(135deg, var(--accent), var(--accent2)) border-box;
+  box-shadow: 0 4px 16px rgba(140, 108, 255, 0.28);
+}
+.tabs a.tab-add:hover,
+.tabs a.tab-add.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent2)) border-box;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(140, 108, 255, 0.45);
+}
+.tab-plus {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  font-size: 14px;
+  line-height: 1;
+}
+.tabs a.tab-add:hover .tab-plus,
+.tabs a.tab-add.active .tab-plus { background: rgba(255, 255, 255, 0.25); }
+
+/* ===== Кнопка «Продано» ===== */
+.btn-sold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #2dd47a, #12a05c);
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(34, 197, 94, 0.3);
+  transition: transform 0.12s, box-shadow 0.12s, opacity 0.12s;
+}
+.btn-sold:hover:not(:disabled) { filter: none; transform: translateY(-1px); box-shadow: 0 8px 20px rgba(34, 197, 94, 0.45); }
+.btn-sold:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+.btn-sold.big { font-size: 15px; padding: 10px 18px; }
+
+/* ===== Копирование столбца «Грязными» / «Чистыми» ===== */
+.th-copy { position: relative; display: flex; align-items: center; justify-content: center; gap: 3px; flex-wrap: nowrap; white-space: nowrap; }
+.copy-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 2px 3px;
+  border-radius: 5px;
+  vertical-align: middle;
+  line-height: 0;
+  flex: none;
+}
+.copy-btn svg { width: 12px; height: 12px; }
+.copy-btn:hover { color: var(--text); border-color: var(--accent); filter: none; }
+.copy-btn.done { color: #34d399; border-color: #34d399; }
+.copy-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 2px);
+  transform: translateX(-50%);
+  background: #0b0e1a;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #34d399;
+  white-space: nowrap;
+  z-index: 5;
+}
+.copy-toast.err { color: var(--danger); }
+
+/* ===== Модальные окна ===== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(5, 7, 15, 0.72);
+  backdrop-filter: blur(3px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+.modal {
+  width: min(640px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.modal-head h3 { margin: 0 0 2px; font-size: 20px; }
+.icon-btn { padding: 4px 11px; font-size: 18px; line-height: 1; }
+.modal-hint { margin: 0; color: var(--muted); font-size: 13px; }
+.modal-warn { margin: 0; color: #f5b942; font-size: 13px; }
+.modal-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+
+.sale-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
+.sale-summary > div {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sale-summary .muted { font-size: 12px; }
+.sale-summary b { font-size: 16px; font-variant-numeric: tabular-nums; }
+
+.dropzone {
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  text-align: center;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.02);
+  transition: border-color 0.12s, background 0.12s;
+}
+.dropzone:hover, .dropzone:focus-visible, .dropzone.drag { border-color: var(--accent); background: rgba(255, 91, 53, 0.08); outline: none; }
+.dz-title { font-weight: 600; margin-bottom: 4px; }
+
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.thumb {
+  position: relative;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.file-ico { font-weight: 700; color: var(--muted); font-size: 15px; }
+.thumb-name {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  padding: 3px 6px;
+  font-size: 11px;
+  background: rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.thumb-x {
+  position: absolute;
+  top: 4px; right: 4px;
+  width: 22px; height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.65);
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* ===== История продаж ===== */
+.filters { display: flex; flex-direction: column; gap: 12px; }
+.filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.field input, .field select { width: 100%; min-width: 0; }
+input[type='date'] { color-scheme: dark; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.chip:hover { color: var(--text); border-color: var(--accent); filter: none; }
+.chip.on { background: rgba(255, 91, 53, 0.18); color: #fff; border-color: var(--accent); }
+.hist-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.history-table { table-layout: fixed; min-width: 780px; font-size: 13px; }
+.history-table th, .history-table td { padding: 6px 4px; overflow-wrap: anywhere; }
+.history-table th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.history-table td.num { white-space: nowrap; }
+.history-table .ghost { padding: 4px 10px; }
+.dt-date { white-space: nowrap; }
+.dt-time { font-size: 12px; }
+.nowrap { white-space: nowrap; }
+.note-line { max-width: 200px; margin: 2px auto 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shots-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(108, 123, 255, 0.15);
+  color: #ffd9c9;
+  border: 1px solid rgba(255, 91, 53, 0.35);
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+/* Просмотр скриншотов */
+.modal.viewer { width: min(860px, 100%); }
+.viewer-note { margin-top: 6px; padding: 6px 10px; background: rgba(255, 255, 255, 0.04); border-radius: 8px; font-size: 14px; }
+.viewer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.viewer-item {
+  padding: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  cursor: zoom-in;
+  display: grid;
+  place-items: center;
+}
+.viewer-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.viewer-loading { color: var(--muted); }
+.file-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.file-chip { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(3, 5, 12, 0.93);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.lightbox img { max-width: 100%; max-height: calc(100vh - 110px); object-fit: contain; border-radius: 8px; }
+.lb-close { position: absolute; top: 16px; right: 16px; }
+.lb-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 64px;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 28px;
+}
+.lb-nav.prev { left: 16px; }
+.lb-nav.next { right: 16px; }
+.lb-bar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.65);
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  max-width: calc(100vw - 32px);
+}
+
+/* Кнопка «Обновить алмазы» */
+.diamonds-refresh { display: flex; align-items: center; gap: 10px; }
+.diamonds-status { font-size: 0.85em; }
+.dstamp { display: block; font-size: 10.5px; font-weight: 400; opacity: 0.55; white-space: nowrap; margin-top: 1px; cursor: help; }
+.dstamp.old { color: #e0a040; opacity: 0.9; }
+.dstamp.bad { color: #e06060; opacity: 0.95; }
+.diamonds-report-link { font-size: 0.85em; text-decoration: underline; }
+.updated-ago { font-size: 0.75em; margin-top: 2px; }
+.updated-ago.stale { color: #e8a33d; }
+
+/* ===== Плавность на телефоне ===== */
+html, body { background: #0a0a0b; }
+* { -webkit-tap-highlight-color: transparent; }
+/* вкладка подсвечивается сразу, без затухания цвета (на записи это выглядело как мерцание) */
+.tabs a { transition: transform 0.12s, box-shadow 0.12s; }
+@media (hover: none) {
+  /* на сенсорном экране :hover «залипает» на последней нажатой кнопке - отключаем */
+  .tabs a:hover:not(.active) { color: var(--muted); }
+  .tabs a.tab-feature:hover:not(.active) { color: #ffcbb8; border-color: rgba(255, 91, 53, 0.28); }
+  .tabs a.tab-add:hover:not(.active) {
+    background: linear-gradient(#1b2036, #1b2036) padding-box, linear-gradient(135deg, var(--accent), var(--accent2)) border-box;
+    transform: none;
+    box-shadow: 0 4px 16px rgba(140, 108, 255, 0.28);
+  }
+}
+/* Курсы и комиссия на «Обзоре» - свёрнутой строкой под итогами */
+.settings-fold { padding-top: 12px; padding-bottom: 12px; }
+.settings-fold > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.settings-fold > summary::-webkit-details-marker { display: none; }
+.settings-fold > summary::after { content: '▾'; margin-left: auto; opacity: 0.6; }
+.settings-fold[open] > summary::after { content: '▴'; }
+.sf-title { font-weight: 600; }
+.sf-sum { font-size: 13px; }
+.settings-fold .settings { margin-top: 12px; }
+.settings-fold .settings .formula { grid-column: 1 / -1; font-size: 12.5px; }
+
+/* график замеров - маленькая кнопка-значок рядом с ником */
+.hist-icon { display: inline-block; margin-left: 4px; padding: 0 3px; font-size: 12px; line-height: 1; vertical-align: 1px;
+  background: none; border: 0; box-shadow: none; opacity: .55; cursor: pointer; }
+.hist-icon:hover { opacity: 1; transform: none; }
+
+/* Серверы: свой курс, итоги, трансфер персонажа */
+.srv-cell { display: inline-flex; align-items: center; gap: 4px; }
+.srv-cell .srv-edit, .servers-table .srv-edit { opacity: .45; font-size: 13px; padding: 2px 5px; min-height: 0; }
+.srv-cell:hover .srv-edit, .servers-table tr:hover .srv-edit { opacity: 1; }
+.srv-cell.editing input { width: 9em; }
+.servers-card { margin-top: 12px; }
+.servers-table td { vertical-align: middle; }
+.servers-table tr.on td { background: rgba(255, 91, 53, .08); }
+.servers-table .link-btn { background: none; border: 0; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.srv-rate { display: inline-flex; gap: 4px; align-items: center; }
+.srv-rate input { width: 8.5em; }
+.gt-scope { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+.gt-scope b { color: var(--text); }
+.overview-table tr.ov-sub td { font-size: 13px; color: var(--muted); }
+.overview-table tr.ov-sub td.c-nick { padding-left: 18px; }

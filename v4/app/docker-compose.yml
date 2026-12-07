@@ -1,0 +1,89 @@
+# Имя проекта задано явно: тома базы (game-tracker_pgdata) находятся по нему, а не по имени папки.
+name: game-tracker
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: game-tracker-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gametracker}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-gametracker}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gametracker} -d ${POSTGRES_DB:-gametracker}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: game-tracker-backend
+    restart: unless-stopped
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgres://${POSTGRES_USER:-gametracker}:${POSTGRES_PASSWORD:-change_me}@db:5432/${POSTGRES_DB:-gametracker}
+      JWT_SECRET: ${JWT_SECRET:-dev_secret_change_me}
+      DIAMONDS_TOKEN: ${DIAMONDS_TOKEN:-}
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ./backend/src:/app/src
+      - backend_node_modules:/app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:4000/api/settings', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      # собранная версия (быстро на телефоне). После правок фронтенда: docker compose up -d --build frontend
+      # режим разработки (как раньше): Dockerfile.dev и тома из backups/pre_watchdog_20261126/docker-compose.dev-frontend.yml
+      dockerfile: Dockerfile.prod
+    container_name: game-tracker-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  backup:
+    image: postgres:16-alpine
+    container_name: game-tracker-backup
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gametracker}
+      POSTGRES_DB: ${POSTGRES_DB:-gametracker}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-change_me}
+    volumes:
+      - ./backups:/backups
+      - ./backups/backup.sh:/backup.sh:ro
+    entrypoint: ["sh", "/backup.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  backend_node_modules:
+  frontend_node_modules:

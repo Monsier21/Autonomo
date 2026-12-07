@@ -184,3 +184,25 @@ def test_no_game_names_in_common_code():
                     and rel not in _MIXIN_FILES:
                 bad.append((rel, n.lineno, n.module))
     assert not bad, bad
+
+
+def test_app_copy_has_no_secrets_or_personal_data():
+    """07.12: v4/app - публичная копия исходников приложения: ни .env, ни дампов базы, ни .bak, ни ников."""
+    app = os.path.join(ROOT, "app")
+    if not os.path.isdir(app):
+        return
+    bad = []
+    for root, dirs, files in os.walk(app):
+        dirs[:] = [d for d in dirs if d != "node_modules"]
+        for f in files:
+            p = os.path.join(root, f)
+            if f == ".env" or ".bak" in f or (f.endswith(".sql") and f != "init.sql"):
+                bad.append(p)
+            elif f.endswith((".js", ".jsx", ".json", ".md", ".yml", ".sql", ".sh", ".html", ".css")):
+                try:
+                    txt = open(p, encoding="utf-8").read()
+                except (OSError, UnicodeDecodeError):
+                    continue
+                if any(w in txt for w in ("Мұха", "Муха", "vladi", "Skopenko", "@gmail", "monsier")):
+                    bad.append(p)
+    assert not bad, bad

@@ -1,0 +1,677 @@
+/* ===== Адаптив: вертикальный монитор, планшет, iPhone ===== */
+
+/* --- Общее: чтобы ничего не прыгало и не вылезало --- */
+html { -webkit-text-size-adjust: 100%; }
+body { overflow-x: hidden; }
+img, svg { max-width: 100%; }
+.num, .stat-value, .gt-value { font-variant-numeric: tabular-nums; }
+.container { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: max(48px, env(safe-area-inset-bottom)); }
+
+/* Статус «Обновить алмазы» не двигает шапку: на ПК он лежит под кнопкой */
+.diamonds-refresh { position: relative; display: block; }
+.diamonds-info { position: absolute; top: calc(100% + 3px); left: 0; display: flex; gap: 8px; white-space: nowrap; line-height: 1.2; }
+.diamonds-refresh button { white-space: nowrap; }
+
+/* Длинные значения (логины, e-mail) переносятся аккуратно, а не по буквам внахлёст */
+.accounts-table .c-nick, .accounts-table .c-login, .accounts-table .c-server { overflow-wrap: anywhere; word-break: normal; }
+.accounts-table .c-login { font-size: 12px; }
+.updated-ago { white-space: normal; line-height: 1.25; }
+
+/* ===== Планшет / вертикальный монитор ≤ 1100px ===== */
+@media (max-width: 1100px) {
+  .game-grid { grid-template-columns: 1fr; }
+  .game-total { justify-content: flex-start; }
+}
+
+/* ===== Таблицы -> карточки ≤ 1200px ===== */
+@media (max-width: 1200px) {
+  .table-wrap { overflow: visible; }
+  table.stack, table.stack thead, table.stack tbody, table.stack tr, table.stack td { display: block; }
+  table.stack { min-width: 0 !important; width: 100%; table-layout: auto; }
+  table.stack colgroup { display: none; }
+
+  /* Шапка таблицы: оставляем только кнопки копирования колонок */
+  .accounts-table thead tr { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .accounts-table thead th { display: none; padding: 0; border: 0; }
+  .accounts-table thead th:nth-child(5), .accounts-table thead th:nth-child(6) { display: block; }
+  table.stack.history-table thead, table.stack.overview-table thead { display: none; }
+
+  /* Одна запись = одна карточка */
+  table.stack tbody { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  table.stack tbody:last-child { margin-bottom: 0; }
+  table.stack tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; padding: 0; border: 0; }
+  table.stack td { padding: 0 !important; border: 0 !important; white-space: normal !important; min-width: 0; text-align: left !important; background: none !important; }
+  table.stack td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--muted);
+    margin-bottom: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  table.stack td.num { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap !important; }
+  table.stack td.num.muted { font-size: 15px; }
+
+  /* ===== Карточка аккаунта: сетка из 12 колонок ===== */
+  .accounts-table tbody { position: relative; }
+  /* Разделитель между «вводом» и «результатами», чтобы блоки читались отдельно */
+
+  /* Удаление: маленькая кнопка в углу карточки, подальше от «Продано» */
+  .accounts-table .btn-del { position: absolute; top: 0; right: 0; width: 36px !important; min-width: 36px !important; height: 36px !important; min-height: 36px; border-radius: 50%; font-size: 18px; color: var(--muted); opacity: 0.8; z-index: 1; }
+  .accounts-table .btn-del:hover { color: var(--danger); border-color: var(--danger); }
+
+  /* Подтверждение удаления */
+  table.stack tr.del-confirm { display: flex; flex-direction: column; gap: 10px; background: rgba(255, 77, 94, 0.1); border: 1px solid var(--danger); border-radius: 10px; padding: 12px; }
+  table.stack tr.del-confirm td { display: block; }
+  table.stack tr.del-confirm .del-confirm-btns { display: flex; gap: 10px; margin: 10px 0 0; }
+  table.stack tr.del-confirm .del-confirm-btns button { flex: 1; height: 44px; }
+
+  /* Копирование столбцов: понятные подписанные кнопки над списком */
+  .accounts-table thead tr { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .accounts-table thead tr::before { content: 'Скопировать столбец:'; color: var(--muted); font-size: 13px; flex: 1 1 100%; }
+  .accounts-table thead th:nth-child(5), .accounts-table thead th:nth-child(6) { display: block; flex: 1 1 0; }
+  .accounts-table .th-copy { position: relative; justify-content: space-between; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255,255,255,0.04); color: var(--text); font-size: 14px; font-weight: 600; }
+  .accounts-table .th-copy .copy-btn { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 10px; display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; background: transparent; }
+  .accounts-table .th-copy .copy-btn svg { width: 18px; height: 18px; }
+  .accounts-table .th-copy > span:first-child::before { content: 'Копировать '; font-weight: 400; color: var(--muted); }
+  .accounts-table .copy-toast { top: auto; bottom: calc(100% + 4px); }
+
+  .actions { justify-content: flex-end; gap: 8px; }
+  .actions button, .actions .icon-only, .actions .btn-sold { height: 44px; min-width: 44px; font-size: 14px; }
+  .actions .icon-only { width: 44px; }
+  .actions .invisible { display: none; }
+  .accounts-table .actions .invisible { display: none; }
+
+  /* Обзор */
+  .overview-table td.c-nick { grid-column: 1 / -1; font-size: 17px; font-weight: 600; }
+
+  /* История */
+  .history-table td.c-actions { grid-column: 1 / -1; }
+  .history-table td.c-actions .ghost { width: 100%; height: 44px; }
+  .history-table td.c-shots .shots-btn { height: 40px; }
+  .history-table .note-line { white-space: normal; }
+}
+
+/* ===== Телефон ≤ 700px (iPhone 15 Pro Max ≈ 430px) ===== */
+@media (max-width: 700px) {
+  .container { padding-top: max(14px, env(safe-area-inset-top)); }
+  .card { padding: 12px; border-radius: 12px; }
+
+  /* Карточки в 2 колонки */
+  table.stack tr { grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .history-table td.c-nick { grid-column: 1 / -1; }
+  .history-table td.c-date { grid-column: 1 / -1; display: flex; gap: 8px; align-items: baseline; }
+  .history-table td.c-date::before { display: none; }
+
+  /* Шапка: заголовок и пользователь в строке, кнопка алмазов на всю ширину */
+  header { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 14px; }
+  header h1 { font-size: 22px; margin: 0; }
+  .header-right { display: grid; grid-template-columns: auto 1fr auto auto; grid-template-areas: 'pc user ref out'; gap: 10px; align-items: center; }
+  .header-right > button.refresh-btn { grid-area: ref; display: inline-flex; font-size: 18px; line-height: 1; padding: 6px 12px; }
+  .header-right > .diamonds-refresh { grid-area: dia; }
+  .header-right > button.pc-btn { grid-area: pc; }
+  .header-right > .muted { grid-area: user; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-right > button { grid-area: out; }
+  .diamonds-refresh button { width: 100%; height: 44px; }
+  .diamonds-info { position: static; margin-top: 6px; min-height: 18px; white-space: normal; flex-wrap: wrap; }
+  .diamonds-status { font-size: 12.5px; }
+
+  /* Вкладки: игры в сетке, без горизонтальной прокрутки */
+  .tabs { flex-direction: column; align-items: stretch; gap: 8px; }
+  .tabs { justify-content: flex-start; align-content: flex-start; }
+  .tab-group { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; }
+  .tab-group > a { flex: 1 1 calc(33% - 6px); }
+  .tabs a { justify-content: center; text-align: center; min-height: 40px; display: inline-flex; align-items: center; padding: 8px 10px; }
+
+  /* Формы и поля: на всю ширину, 16px чтобы iOS не увеличивал экран */
+  input, textarea, select { font-size: 16px; min-height: 44px; }
+  select { min-width: 0; width: 100%; }
+  button { min-height: 44px; }
+  .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .settings label { width: auto; }
+  .settings button { grid-column: 1 / -1; }
+  .fee-form { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .fee-form label { width: auto; }
+  .rate-row { display: grid; grid-template-columns: 1fr 1fr; }
+  .rate-row input { width: 100%; }
+  .rate-row select { min-width: 0; }
+  .fee-form-tail { flex-wrap: wrap; }
+  .fee-form-tail button { width: 100%; }
+  .new-game { max-width: none; }
+  .game-left > button { width: 100%; }
+
+  /* Итоги */
+  .totals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .totals select { grid-column: 1 / -1; margin-left: 0; }
+  .stat { min-width: 0; padding: 10px 12px; }
+  .stat-value { font-size: 20px; }
+  .game-total { display: grid; grid-template-columns: 1fr 1fr; }
+  .gt-item { min-width: 0; align-items: flex-start; }
+  .gt-value { font-size: 16px; }
+  .hist-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hist-stats .stat:first-child { grid-column: 1 / -1; }
+
+  /* Кнопка «Новый аккаунт» и её панель */
+  .dropdown { display: block; }
+  .dropdown > .btn-primary { width: 100%; justify-content: center; }
+  .dropdown-panel { position: static; width: 100%; margin-top: 8px; }
+  .add-grid { grid-template-columns: 1fr; }
+  .panel-actions button { width: 100%; }
+
+  /* Фильтры истории */
+  .filter-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .chips .chip { min-height: 40px; }
+
+  /* Окна: снизу, на всю ширину */
+  .modal-overlay { place-items: end center; padding: 0; }
+  .modal { width: 100% !important; max-height: 92dvh; border-radius: 16px 16px 0 0; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); }
+  .modal-actions { flex-direction: column-reverse; align-items: stretch; }
+  .modal-actions button { width: 100%; }
+  .sale-summary { grid-template-columns: repeat(2, 1fr); }
+  .viewer-grid { grid-template-columns: repeat(2, 1fr); }
+  .lb-nav.prev { left: 6px; }
+  .lb-nav.next { right: 6px; }
+  .lb-close { top: max(10px, env(safe-area-inset-top)); right: 10px; }
+
+  /* Анонсы */
+  .ann-grid { grid-template-columns: 1fr; }
+  .ann-item { gap: 12px; }
+  .ann-date { width: 54px; }
+  .ann-body { min-width: 0; }
+  .ann-title { overflow-wrap: anywhere; }
+
+  /* Свечи курса: вписываем в ширину */
+  .candles-scroll { justify-content: flex-start; }
+}
+
+@media (max-width: 380px) {
+  .settings, .filter-grid, .totals { grid-template-columns: 1fr; }
+}
+
+.danger-solid { background: var(--danger); color: #fff; border: 0; }
+tr.del-confirm td { padding: 10px 8px; }
+.del-confirm-btns { display: inline-flex; gap: 8px; margin-left: 14px; }
+
+/* ===== Карточки истории и обзора: карточка = строка (tr), чётко отделена от соседних ===== */
+@media (max-width: 1200px) {
+  table.stack.history-table tbody, table.stack.overview-table tbody { background: none; border: 0; padding: 0; margin: 0; }
+  table.stack.history-table tr, table.stack.overview-table tr {
+    position: relative;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 14px;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+  table.stack.history-table tr:last-child, table.stack.overview-table tr:last-child { margin-bottom: 0; }
+  /* такая же полоса слева у аккаунтов */
+  table.stack.accounts-table tbody { border-left: 3px solid var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); margin-bottom: 14px; }
+
+  .history-table td { grid-column: span 3; }
+  .history-table td.c-nick { grid-column: span 3; font-size: 16px; padding-right: 40px !important; order: -1; }
+  .history-table td.c-date { display: block; }
+  .history-table td.c-date::before { display: block; }
+  .history-table td.c-shots { grid-column: span 3; }
+  .history-table td.c-actions { position: absolute; top: 10px; right: 10px; display: block; grid-column: auto; }
+  .history-table td.c-actions .ghost { width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 50%; font-size: 18px; color: var(--muted); }
+  .history-table td.c-actions .ghost:hover { color: var(--danger); border-color: var(--danger); }
+  .history-table td.c-date .dt-date, .history-table td.c-date .dt-time { display: inline; }
+  .history-table td.c-date .dt-time { margin-left: 6px; }
+}
+@media (max-width: 700px) {
+  .history-table td, .history-table td.c-shots { grid-column: span 6; }
+  .history-table td.c-nick { grid-column: 1 / -1; order: -2; }
+  .history-table td.c-date { grid-column: 1 / -1; order: -1; display: block; }
+  .history-table td[data-label="Руб"], .history-table td[data-label="Грн"], .history-table td[data-label="$"] { grid-column: span 4; }
+  .overview-table td { grid-column: span 6; }
+  .overview-table td.c-nick { grid-column: 1 / -1; }
+}
+@media (min-width: 701px) and (max-width: 1200px) {
+  .overview-table td { grid-column: span 3; }
+  .overview-table td.c-nick { grid-column: 1 / -1; font-size: 17px; font-weight: 600; }
+}
+
+
+/* ===== Карточка аккаунта: одна сетка с именованными областями ===== */
+@media (max-width: 1200px) {
+  table.stack.accounts-table tbody tr { display: grid; gap: 12px 12px; position: relative; grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-areas:
+      "nick nick nick srv srv cur cur login login login"
+      "gross gross net net rate rub grn usd act act"; }
+  .accounts-table td.c-nick   { grid-area: nick; font-size: 16px; padding-right: 8px !important; }
+  .accounts-table td.c-server { grid-area: srv; }
+  .accounts-table td.c-cur    { grid-area: cur; font-weight: 600; }
+  .accounts-table td.c-login  { grid-area: login; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .accounts-table td.c-gross  { grid-area: gross; }
+  .accounts-table td.c-net    { grid-area: net; font-weight: 600; border: 0 !important; }
+  .accounts-table td.c-rate   { grid-area: rate; }
+  .accounts-table td.c-rub    { grid-area: rub; }
+  .accounts-table td.c-grn    { grid-area: grn; font-weight: 600; }
+  .accounts-table td.c-usd    { grid-area: usd; }
+  .accounts-table td.c-gross input { width: 100%; max-width: 120px; min-width: 84px; height: 40px; text-align: center; padding: 6px; font-size: 16px; }
+  .accounts-table td.num { font-size: 14px; white-space: nowrap; }
+  /* Кнопки действий: «Продано» / «Сохранить» занимают область act; × - в углу (см. выше) */
+  .accounts-table td.c-actions, .accounts-table td.c-actions .actions { display: contents; }
+  .accounts-table .btn-sold, .accounts-table .btn-save, .accounts-table .add-row .actions .icon-only:not(.btn-del) {
+    grid-area: act; align-self: end; width: 100%; height: 40px !important; min-height: 40px; justify-content: center; font-size: 14px !important; }
+  .accounts-table .btn-save:not(.invisible) + .btn-sold { display: none; }
+}
+
+/* ===== Телефон: ввод и главное сверху, мелкие значения и кнопка под ними ===== */
+@media (max-width: 700px) {
+  table.stack.accounts-table tbody tr { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px;
+    grid-template-areas:
+      "nick nick nick nick"
+      "srv srv cur cur"
+      "login login login login"
+      "gross gross net net"
+      "rate rub grn usd"
+      "act act act act"; }
+  .accounts-table td.c-nick { padding-right: 44px !important; }
+  .accounts-table td.c-server, .accounts-table td.c-cur {
+    justify-self: start; max-width: 100%; background: rgba(255, 255, 255, 0.06) !important;
+    border-radius: 8px; padding: 4px 10px !important; font-size: 13px; }
+  .accounts-table td.c-server::before, .accounts-table td.c-cur::before, .accounts-table td.c-login::before { display: none; }
+  .accounts-table td.c-gross input { height: 44px; min-height: 44px; }
+  .accounts-table td.c-net { align-self: end; font-size: 18px; }
+  .accounts-table td.c-net::before { font-size: 10px; }
+  .accounts-table td.c-rate, .accounts-table td.c-rub, .accounts-table td.c-grn, .accounts-table td.c-usd {
+    border-top: 1px solid var(--border) !important; padding-top: 10px !important; }
+  .accounts-table .btn-sold, .accounts-table .btn-save, .accounts-table .add-row .actions .icon-only:not(.btn-del) { height: 46px !important; min-height: 46px; font-size: 15px !important; }
+}
+
+/* Опасная зона: удаление игры */
+.danger-zone { margin-top: 28px; border: 1px dashed rgba(255, 77, 94, 0.4); border-radius: 12px; padding: 0 14px; }
+.danger-zone summary { cursor: pointer; padding: 12px 0; color: var(--muted); font-size: 14px; list-style: none; }
+.danger-zone summary::-webkit-details-marker { display: none; }
+.danger-zone[open] summary { color: var(--danger); }
+.danger-body { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; max-width: 420px; }
+.danger-body p { margin: 0; }
+.danger-solid:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* ===== Порядок вкладок игр и избранное ===== */
+.fav-star { color: #f5b942; margin-right: 6px; font-size: 12px; }
+.tabs a.active .fav-star { color: #fff; }
+.tab-edit-btn { padding: 0 12px; height: 36px; min-height: 36px; font-size: 16px; background: rgba(255,255,255,0.04); color: var(--muted); border: 1px dashed var(--border); border-radius: 8px; }
+.tab-edit-btn:hover { color: var(--text); border-color: var(--accent); }
+.tab-edit-item { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 4px; border: 1px dashed var(--accent); border-radius: 8px; background: var(--card); user-select: none; }
+.tab-edit-item.dragging { opacity: 0.6; box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
+.drag-handle { cursor: grab; touch-action: none; padding: 6px 6px; color: var(--muted); font-size: 16px; line-height: 1; letter-spacing: -2px; }
+.tab-edit-item.dragging .drag-handle { cursor: grabbing; }
+.star-btn { background: none; border: 0; padding: 4px 6px; min-height: 0; font-size: 18px; line-height: 1; color: var(--muted); }
+.star-btn.on { color: #f5b942; }
+.tab-edit-done { height: 36px; min-height: 36px; padding: 0 16px; }
+.tab-edit-hint { flex: 1 1 100%; font-size: 12px; }
+@media (max-width: 700px) {
+  .tab-group > .tab-edit-item { flex: 1 1 calc(50% - 6px); }
+  .tab-group > .tab-edit-btn, .tab-group > .tab-edit-done { flex: 0 0 auto; min-height: 40px; }
+  .star-btn, .drag-handle { min-width: 36px; text-align: center; padding: 8px; }
+}
+
+/* ===== Шапка страницы игры: заголовок и итоги в одной строке, ниже параметры слева и график справа ===== */
+.game-left, .game-side { display: contents; }
+.game-grid { align-items: start; }
+.game-left h2 { grid-area: title; align-self: center; margin: 0; }
+.game-total { grid-area: totals; }
+.game-left .params-wrap { grid-area: params; }
+.game-side .candles-wrap { grid-area: chart; }
+@media (min-width: 1101px) {
+  .game-grid {
+    grid-template-columns: minmax(280px, 340px) 1fr;
+    grid-template-areas: "title totals" "params chart";
+    gap: 14px 24px;
+  }
+  .game-total { justify-content: flex-end; }
+}
+@media (max-width: 1100px) {
+  .game-grid { grid-template-columns: 1fr; grid-template-areas: "title" "totals" "params" "chart"; gap: 12px; }
+  .game-total { justify-content: flex-start; }
+}
+@media (min-width: 701px) {
+  .game-grid .fee-form { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px 14px; align-items: end; }
+  .game-grid .fee-form label { width: auto; }
+  .game-grid .fee-form-tail { grid-column: 1 / -1; }
+  .game-grid .rate-row input { width: 100%; min-width: 0; }
+  .game-grid .rate-row { gap: 8px; }
+  .game-grid .rate-row select { min-width: 92px; }
+}
+@media (min-width: 701px) {
+  .game-grid .rate-row input { flex: 1 1 0; }
+  .game-grid .rate-row select { flex: none; }
+}
+
+/* ===== Страница игры (ПК): ровная сетка, левая колонка - название и параметры, правая - итоги и график ===== */
+@media (min-width: 1101px) {
+  .game-grid { grid-template-columns: 320px minmax(0, 1fr); gap: 16px 28px; align-items: stretch; }
+  .game-left h2 { font-size: 28px; line-height: 1; }
+
+  /* итоги: 4 одинаковые плитки по всей ширине правой колонки, края совпадают с графиком */
+  .game-total { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; justify-content: stretch; }
+  .gt-item { min-width: 0; align-items: center; justify-content: center; padding: 8px 10px; }
+  .gt-value { font-size: 18px; }
+
+  /* параметры: подписи слева, поля выровнены по правому краю в одну колонку */
+  .game-left .params-wrap { display: flex; flex-direction: column; justify-content: flex-start; height: 100%; padding: 16px 18px; }
+  .game-grid .fee-form { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+  .game-grid .fee-form label,
+  .game-grid .rate-field { flex-direction: row; justify-content: space-between; align-items: center; gap: 12px; width: auto; font-size: 14px; color: var(--text); }
+  .game-grid .fee-form label input { width: 120px; flex: none; text-align: right; }
+  .game-grid .rate-row { flex: none; }
+  .game-grid .rate-row input { flex: none; width: 96px; text-align: right; }
+  .game-grid .rate-row select { min-width: 96px; width: 96px; }
+  .game-grid .fee-form-tail { justify-content: flex-end; }
+  .game-side .candles-wrap { display: flex; flex-direction: column; }
+}
+
+/* Выбор валюты курса рядом с полем курса */
+.cur-select { min-width: 84px; }
+@media (min-width: 1101px) {
+  .game-grid .rate-field { flex-direction: column; align-items: stretch; gap: 8px; }
+  .game-grid .rate-row { width: 100%; }
+  .game-grid .rate-row input { flex: 1 1 0; width: auto; min-width: 0; text-align: right; }
+  .game-grid .rate-row select { width: auto; min-width: 84px; flex: none; }
+}
+@media (max-width: 700px) {
+  .rate-row { grid-template-columns: 1fr 1fr; }
+  .rate-row input { grid-column: 1 / -1; }
+}
+
+/* Исправление наложения: левая колонка шире, ряд «курс + валюта + единица» не вылезает за блок */
+@media (min-width: 1101px) {
+  .game-grid { grid-template-columns: minmax(360px, 400px) minmax(0, 1fr); }
+  .game-left .params-wrap { min-width: 0; box-sizing: border-box; }
+  .game-grid .rate-row { display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; }
+  .game-grid .rate-row input { flex: 1 1 70px; min-width: 70px; width: auto; }
+  .game-grid .rate-row select { flex: 0 0 auto; width: auto; min-width: 0; padding-left: 8px; padding-right: 6px; }
+  .game-grid .rate-row .cur-select { width: 92px; }
+  .game-grid .rate-row select:not(.cur-select) { width: 98px; }
+}
+@media (min-width: 701px) and (max-width: 1100px) {
+  .game-grid .rate-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .game-grid .rate-row input { flex: 1 1 90px; min-width: 90px; width: auto; }
+  .game-grid .rate-row select { flex: 0 0 auto; width: auto; min-width: 92px; }
+}
+
+/* ===== Блок параметров игры: единый вид - подпись над полем, поля одной высоты ===== */
+@media (min-width: 701px) {
+  .game-grid .params-wrap { padding: 16px 18px; }
+  .game-grid .fee-form { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+  .game-grid .fee-form label,
+  .game-grid .rate-field { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; width: auto; font-size: 13px; color: var(--muted); }
+  .game-grid .fee-form label input { width: 100%; text-align: left; flex: none; }
+  .game-grid .rate-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px 104px; gap: 8px; width: 100%; }
+  .game-grid .rate-row input { width: 100%; min-width: 0; text-align: left; flex: none; }
+  .game-grid .rate-row select, .game-grid .rate-row .cur-select { width: 100%; min-width: 0; padding-left: 10px; padding-right: 4px; }
+  .game-grid .fee-form input, .game-grid .fee-form select { height: 42px; min-height: 42px; }
+  .game-grid .fee-form-tail { justify-content: flex-start; }
+}
+@media (min-width: 701px) and (max-width: 1100px) {
+  .game-grid .fee-form { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+  .game-grid .fee-form label { width: 180px; }
+  .game-grid .rate-field { flex: 1 1 320px; }
+}
+
+/* ===== Симметрия: два одинаковых блока (параметры и график) ===== */
+.game-grid .params-wrap, .game-grid .candles-wrap {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  height: 100%;
+  width: 100%;
+}
+.box-head, .candles-head { font-size: 13px; color: var(--muted); margin: 0 0 12px; min-height: 20px; align-items: center; }
+.box-head { display: flex; align-items: center; }
+.candles-head .muted { font-size: 13px; }
+.candles-head .candles-last { font-size: 15px; }
+/* вложенная рамка графика не нужна - рамка у всего блока */
+.game-grid .candles-wrap > div:nth-child(2) { border: 0 !important; background: transparent !important; margin-top: auto; }
+.game-grid .params-wrap .fee-form { margin-top: auto; margin-bottom: auto; }
+@media (max-width: 700px) {
+  .game-grid .params-wrap, .game-grid .candles-wrap { padding: 12px; height: auto; }
+}
+
+/* ===== Симметрия карточек на широких экранах (701-1200 px): равные колонки, столбцы совпадают в обеих строках ===== */
+@media (min-width: 701px) and (max-width: 1200px) {
+  /* Аккаунт: 8 равных колонок */
+  table.stack.accounts-table tbody tr {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 14px 16px;
+    align-items: start;
+    grid-template-areas:
+      "nick nick srv srv cur cur login login"
+      "gross net rate rub grn usd act act";
+  }
+  .accounts-table td.c-login { align-self: start; }
+  .accounts-table td.c-gross input { max-width: none; width: 100%; }
+  .accounts-table .btn-sold, .accounts-table .btn-save, .accounts-table .add-row .actions .icon-only:not(.btn-del) { align-self: end; }
+
+  /* История продаж: та же сетка, 2 ряда по 8 колонок */
+  table.stack.history-table tr { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 14px 16px; align-items: start; }
+  .history-table td { grid-column: auto; grid-row: 2; }
+  .history-table td:nth-child(4) { grid-row: 1; grid-column: 1 / span 2; padding-right: 8px !important; }
+  .history-table td:nth-child(1) { grid-row: 1; grid-column: 3 / span 2; }
+  .history-table td:nth-child(2) { grid-row: 1; grid-column: 5 / span 2; }
+  .history-table td:nth-child(3) { grid-row: 1; grid-column: 7 / span 2; padding-right: 44px !important; }
+  .history-table td:nth-child(5) { grid-column: 1; }
+  .history-table td:nth-child(6) { grid-column: 2; }
+  .history-table td:nth-child(7) { grid-column: 3; }
+  .history-table td:nth-child(8) { grid-column: 4; }
+  .history-table td:nth-child(9) { grid-column: 5; }
+  .history-table td:nth-child(10) { grid-column: 6; }
+  .history-table td:nth-child(11) { grid-column: 7; }
+  .history-table td:nth-child(12) { grid-column: 8; }
+  .history-table td.c-nick { order: 0; }
+}
+
+/* График занимает всю высоту блока, а не фиксированные 124 px */
+.game-grid .candles-wrap > div:nth-child(2) { flex: 1 1 auto; height: auto !important; min-height: 124px; margin-top: 0 !important; }
+
+/* ===== Новые блоки: отмена продажи, фильтры, график заработка, отчёты, история замеров, копия данных ===== */
+.undo-snack { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 200; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; background: #23283b; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 34px rgba(0,0,0,0.55); max-width: calc(100vw - 24px); }
+.undo-snack-btn { min-height: 36px; padding: 0 14px; background: var(--accent); }
+.undo-snack-x { background: none; border: 0; color: var(--muted); font-size: 20px; min-height: 36px; padding: 0 6px; }
+
+.hist-link { display: block; padding: 2px 0 0; font-size: 12px; text-align: left; }
+.undo-btn { display: block; margin-top: 6px; padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+
+.acc-filters { display: flex; flex-direction: column; gap: 10px; }
+.acc-filters-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.acc-filters-row input { flex: 1 1 240px; }
+.acc-filters-row select { flex: 0 1 220px; }
+.acc-filters-count { margin-left: auto; font-size: 13px; }
+
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.seg button { background: rgba(255,255,255,0.04); color: var(--muted); border: 0; border-radius: 0; padding: 7px 14px; min-height: 36px; }
+.seg button.on { background: var(--accent); color: #fff; }
+
+.earn-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.earn-head h3 { margin: 0; }
+.earn-ctrl { display: flex; gap: 10px; flex-wrap: wrap; }
+.earn-total { margin: 6px 0 4px; }
+.earn-total b { color: var(--text); }
+.earn-svg { width: 100%; height: auto; display: block; }
+.earn-games { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.earn-game { display: grid; grid-template-columns: minmax(70px, 150px) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+.earn-game-bar { height: 8px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
+.earn-game-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.earn-game-val { font-variant-numeric: tabular-nums; }
+
+.report-bar { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.report-export { display: flex; gap: 8px; flex-wrap: wrap; }
+.report-table { width: 100%; font-size: 14px; }
+.report-table th, .report-table td { padding: 8px 10px; }
+.report-table .report-label { overflow-wrap: anywhere; }
+.report-total td { font-weight: 700; border-top: 1px solid var(--border); }
+
+.dh-svg { width: 100%; height: auto; display: block; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
+.dh-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dh-stats > div { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.dh-list { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+.dh-row { display: grid; grid-template-columns: 1fr auto 70px; gap: 10px; font-size: 14px; padding: 4px 2px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.dh-row > :nth-child(3) { text-align: right; }
+.up { color: #2dd47a; }
+.down { color: var(--danger); }
+
+.data-backup h3 { margin: 0 0 6px; }
+.data-backup p { margin: 0 0 12px; }
+.data-backup-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.data-backup-msg { margin-top: 10px; }
+
+@media (max-width: 700px) {
+  .report-bar .seg { width: 100%; }
+  .report-bar .seg button { flex: 1; padding: 7px 4px; font-size: 13px; }
+  .report-export button, .data-backup-btns button { flex: 1; }
+  .acc-filters-count { margin-left: 0; flex: 1 1 100%; }
+  .undo-snack { width: calc(100vw - 24px); justify-content: space-between; }
+  .earn-game { grid-template-columns: 90px 1fr auto; }
+  .report-table th, .report-table td { padding: 7px 4px; font-size: 13px; }
+}
+
+/* Кнопки копирования столбцов на узком экране: текст не залезает под иконку */
+@media (max-width: 700px) {
+  .accounts-table .th-copy { padding: 0 38px 0 10px; font-size: 13px; white-space: nowrap; overflow: hidden; }
+  .accounts-table .th-copy > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .accounts-table .th-copy > span:first-child::before { content: 'Копир. '; }
+}
+@media (max-width: 380px) {
+  .accounts-table .th-copy > span:first-child::before { content: ''; }
+}
+
+/* «Динамика курса» в стиле графика «Заработок»: столбики с подписями значений и дат */
+.game-grid .candles-wrap.earn > div:nth-child(2) { flex: 0 0 auto !important; min-height: 0 !important; margin: 6px 0 4px !important; height: auto !important; }
+.game-grid .candles-wrap.earn { display: flex; flex-direction: column; }
+.game-grid .candles-wrap.earn > div:nth-child(3) { flex: 1 1 auto; display: flex; align-items: flex-end; }
+.game-grid .candles-wrap.earn .earn-svg { width: 100%; height: auto; }
+.candles-wrap.earn .candles-last.up { color: #2dd47a; }
+.candles-wrap.earn .candles-last.down { color: #ff6b7a; }
+
+/* Кнопки «Отчёты / История продаж / Анонсы» одной высоты: текст в одну строку */
+.tabs a.tab-feature { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+@media (max-width: 700px) {
+  .tabs a.tab-feature { min-height: 44px; height: 44px; padding: 0 8px; font-size: 13px; min-width: 0; }
+  .tabs a.tab-feature svg { width: 15px; height: 15px; flex: none; }
+}
+@media (max-width: 470px) {
+  .tabs a.tab-feature { padding: 0 6px; }
+  .tabs a.tab-feature svg { display: none; }
+}
+@media (max-width: 400px) {
+  .tabs a.tab-feature { font-size: 12px; }
+}
+
+/* Тёмный фон на уровне html: без белых вспышек при перерисовке и «резинке» прокрутки на iPhone */
+html { background: #0a0a0b; color-scheme: dark; }
+
+/* Выпадающий календарь */
+.dp-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; text-align: left; }
+.dp-field.open, .dp-field:focus-visible { border-color: var(--accent); outline: none; }
+.dp-field svg { color: var(--muted); flex: none; }
+.dp-ph { color: var(--muted); }
+.dp-backdrop { position: fixed; inset: 0; z-index: 1000; background: transparent; }
+.dp-pop { position: fixed; z-index: 1001; width: 300px; padding: 12px; background: #17171a; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,0.55); user-select: none; }
+.dp-head { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.dp-title { flex: 1; text-align: center; font-weight: 700; font-size: 14px; }
+.dp-nav { width: 32px; height: 32px; border: 0; border-radius: 8px; background: rgba(255,255,255,0.05); color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; }
+.dp-nav:hover { background: rgba(255,255,255,0.12); }
+.dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.dp-dow span { text-align: center; font-size: 11px; color: var(--muted); padding: 4px 0; }
+.dp-day { height: 38px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.dp-day:hover:not(:disabled) { background: rgba(255,255,255,0.1); }
+.dp-day.other { color: rgba(255,255,255,0.28); }
+.dp-day.today { box-shadow: inset 0 0 0 1px var(--accent); }
+.dp-day.sel { background: var(--accent); color: #fff; font-weight: 700; }
+.dp-day:disabled { opacity: 0.25; cursor: default; }
+.dp-foot { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.dp-link { border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; padding: 6px 8px; cursor: pointer; }
+@media (max-width: 700px) {
+  .dp-backdrop { background: rgba(0,0,0,0.55); }
+  .dp-pop { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; border-radius: 18px 18px 0 0; padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); }
+  .dp-day { height: 44px; font-size: 16px; }
+  .dp-nav { width: 40px; height: 40px; }
+  .dp-title { font-size: 16px; }
+}
+.dp-pop, .dp-pop * { box-sizing: border-box; }
+.dp-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.dp-day { padding: 0; min-width: 0; width: 100%; }
+
+/* Результаты поиска из других игр */
+.acc-others { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.acc-others-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.acc-others-list a.chip { text-decoration: none; color: var(--text); }
+.acc-others-list a.chip b { font-weight: 700; }
+
+/* Отчёт по алмазам в окне */
+.link-btn { background: none; border: 0; padding: 0; color: var(--accent, #4f8cff); text-decoration: underline; cursor: pointer; font: inherit; }
+.report-modal { width: min(1000px, 96vw); }
+.report-frame { width: 100%; height: 70dvh; border: 1px solid var(--border, #ddd); border-radius: 8px; background: #fff; }
+.report-select { margin: 0 0 8px; max-width: 100%; }
+
+/* ===== Карточка аккаунта на узких экранах: свёрнутая - компактная строка, развёрнутая - полная карточка ===== */
+/* на широком экране кнопки раскрытия нет (иначе она лезет в строку и даёт горизонтальный скролл) */
+.accounts-table .actions .acc-toggle { display: none; }
+.acc-toggle .chev { display: inline-block; transition: transform 0.15s; font-size: 14px; }
+.acc-toggle .chev.open { transform: rotate(180deg); }
+@media (max-width: 1200px) {
+  .accounts-table .actions .acc-toggle { display: inline-flex; width: 36px !important; min-width: 36px !important; height: 36px !important; min-height: 36px; padding: 0; border-radius: 50%; color: var(--muted); align-items: center; justify-content: center; }
+
+  /* --- свёрнуто: только сервер, ник, грязными, чистыми и «Продано» --- */
+  table.stack.accounts-table tbody.acc-collapsed { padding: 10px 12px; }
+  table.stack.accounts-table tbody.acc-collapsed tr {
+    grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px 10px; align-items: center;
+    grid-template-areas: "srv srv nick nick nick gross gross net net act act tog"; }
+  tbody.acc-collapsed td.c-login, tbody.acc-collapsed td.c-cur, tbody.acc-collapsed td.c-rate, tbody.acc-collapsed td.c-rub,
+  tbody.acc-collapsed td.c-grn, tbody.acc-collapsed td.c-usd, tbody.acc-collapsed .btn-del,
+  tbody.acc-collapsed .hist-link, tbody.acc-collapsed .hist-icon, tbody.acc-collapsed td.c-nick .muted.small:not(.updated-ago) { display: none !important; }
+  tbody.acc-collapsed td::before { display: none !important; }
+  tbody.acc-collapsed td.c-server { justify-self: start; font-size: 13px; background: rgba(255, 255, 255, 0.06) !important; border-radius: 8px; padding: 4px 8px !important; }
+  tbody.acc-collapsed td.c-nick { font-size: 15px; padding-right: 0 !important; overflow: hidden; }
+  tbody.acc-collapsed td.c-nick strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  tbody.acc-collapsed td.c-gross input { height: 38px; min-height: 38px; max-width: none; min-width: 0; font-size: 15px; padding: 4px; }
+  tbody.acc-collapsed td.c-net { align-self: center; font-size: 15px; font-weight: 600; text-align: center !important; }
+  tbody.acc-collapsed .btn-sold, tbody.acc-collapsed .btn-save { height: 38px !important; min-height: 38px; font-size: 13px !important; padding: 0 8px; align-self: center; }
+  tbody.acc-collapsed .acc-toggle { grid-area: tog; position: static; justify-self: end; }
+
+  /* --- развёрнуто: полная карточка, «Продано» - небольшая аккуратная кнопка справа --- */
+  /* кнопка свернуть/развернуть - всегда в одном месте (справа вверху), под пальцем не оказывается «удалить» */
+  tbody.acc-open .acc-toggle { position: absolute; top: 0; right: 0; z-index: 2; }
+  /* «удалить» в развёрнутой карточке - внизу слева, далеко от сворачивания и от «Продано» */
+  tbody.acc-open .btn-del { top: auto !important; bottom: 4px; right: auto !important; left: 0; }
+  tbody.acc-open .btn-sold, tbody.acc-open .btn-save { width: auto !important; min-width: 140px; justify-self: end; height: 38px !important; min-height: 38px; padding: 0 18px; font-size: 14px !important; }
+  tbody.acc-open td.c-nick { padding-right: 48px !important; }
+}
+@media (max-width: 700px) {
+  table.stack.accounts-table tbody.acc-collapsed tr {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-areas:
+      "srv srv nick nick nick nick nick nick nick nick nick tog"
+      "gross gross gross gross net net net act act act act act"; }
+  tbody.acc-collapsed td.c-nick { padding-right: 0 !important; }
+  tbody.acc-open td.c-nick { padding-right: 48px !important; }
+}
+
+/* Телефон: без заголовка «Личный кабинет» и красного пятна за ним - шапка сразу с ПК / ником / Выйти */
+@media (max-width: 700px) {
+  header h1, .hero-glow { display: none; }
+}
+
+/* Телефон, развёрнутая карточка: симметрия - две равные половины и четыре равные колонки */
+@media (max-width: 700px) {
+  tbody.acc-open td.c-server, tbody.acc-open td.c-cur { justify-self: stretch; text-align: left; }
+  tbody.acc-open td.c-gross input { max-width: none; width: 100%; }
+  tbody.acc-open td.c-gross, tbody.acc-open td.c-net { align-self: end; }
+  tbody.acc-open td.c-gross::before { display: block; text-align: center; }
+  /* «Чистыми»: подпись сверху, число по центру на высоте поля «Грязными» - зеркально к нему */
+  tbody.acc-open td.c-net { display: grid !important; grid-template-rows: auto 44px; align-items: center; justify-items: center;
+    text-align: center !important; }
+  tbody.acc-open td.c-rate, tbody.acc-open td.c-rub, tbody.acc-open td.c-grn, tbody.acc-open td.c-usd { text-align: center !important; }
+  tbody.acc-open td.c-rate::before, tbody.acc-open td.c-rub::before, tbody.acc-open td.c-grn::before, tbody.acc-open td.c-usd::before { text-align: center; }
+}

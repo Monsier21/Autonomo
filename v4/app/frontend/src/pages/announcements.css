@@ -1,0 +1,65 @@
+/* ===== Анонсы ===== */
+.ann-head { display: flex; gap: 14px; align-items: flex-start; }
+.ann-head h2 { margin: 0 0 4px; }
+.ann-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(135deg, #6c7bff, #c06cff);
+  box-shadow: 0 6px 18px rgba(140, 108, 255, 0.35);
+}
+.ann-icon svg { width: 22px; height: 22px; }
+
+.ann-empty { display: flex; flex-direction: column; gap: 6px; border-left: 3px solid #f5b942; }
+.ann-empty code { background: var(--bg); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+
+.ann-sub { margin: 24px 0 10px; }
+.ann-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.ann-grid .card, .ann-list .card { margin-bottom: 0; }
+.ann-source { display: flex; flex-direction: column; gap: 12px; }
+.ann-game { font-weight: 700; font-size: 17px; }
+.ann-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.ann-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: #c9ceff;
+  text-decoration: none;
+  background: rgba(108, 123, 255, 0.12);
+  border: 1px solid rgba(108, 123, 255, 0.35);
+  transition: border-color 0.12s, color 0.12s;
+}
+.ann-link:hover { color: #fff; border-color: var(--accent); }
+
+.ann-list { display: flex; flex-direction: column; gap: 12px; }
+.ann-item { display: flex; gap: 16px; }
+.ann-date {
+  flex: none;
+  width: 64px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ann-date b { font-size: 24px; color: var(--text); line-height: 1.1; }
+.ann-body { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.ann-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.ann-title { font-weight: 600; font-size: 16px; }
+.ann-pill { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(255, 255, 255, 0.08); }
+.ann-pill.server { background: rgba(45, 212, 122, 0.18); color: #5eead4; }
+.ann-pill.release { background: rgba(192, 108, 255, 0.2); color: #e0b3ff; }
