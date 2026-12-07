@@ -115,3 +115,22 @@ def test_fixer_rolls_back_when_tester_fails(tmp_path):
     assert fx.on_unknown(g, 1, 0, scr) == 9
     fx.poll()
     assert (tmp_path / "anchors" / "l2m" / "l2m_done.png").read_bytes() == old     # картинка вернулась
+
+
+def test_tester_alch_results_dump(tmp_path):
+    import json, os
+    from PIL import Image
+    from core import tester as T
+    os.makedirs(tmp_path / "shots")
+    Image.new("RGB", (400, 300), (10, 10, 30)).save(tmp_path / "shots" / "20261207-083334_alch_result.jpg")
+    class O:
+        available = True
+        def read(self, im):
+            return [{"text": "Алхимический процесс успешно завершен, получен предмет", "x": 50, "y": 40, "w": 300, "h": 20},
+                    {"text": "• Кольцо Гермункуса •", "x": 120, "y": 70, "w": 160, "h": 18}]
+    t = T.Tester(str(tmp_path), {}, lambda *a, **k: None, lambda *a: None)
+    t.ocr = O()
+    t.check_alch_results("тест")
+    d = json.load(open(tmp_path / "reports" / "alch_ocr_check.json", encoding="utf-8"))
+    b = d["frames"][0]["below"][0]
+    assert b["clean"] == "Кольцо Гермункуса" and b["accepted_now"] is False and d["frames"][0]["header"]

@@ -7,6 +7,7 @@
 import glob
 import hashlib
 import json
+import re
 import os
 import threading
 import time
@@ -177,10 +178,70 @@ class Tester:
             self.log(f"Тестировщик ({why}): все {len(res)} сохранённых экранов узнаются как раньше")
         self.check_text(why)
         try:
+            self.check_alch_results(why)
+        except Exception as e:
+            self.log(f"Тестировщик: разбор кадров алхимии не вышел ({e!r})", level="warn")
+        try:
             self.check_rehearsals(why)
         except Exception as e:
             self.log(f"Тестировщик: репетиции не запустились ({e!r})", level="warn")
         return res
+
+    def check_alch_results(self, why):
+        """07.12 (диагностика, ничего не меняет): что настоящее распознавание видит на сохранённых экранах результата алхимии
+        (shots/*_alch_result.jpg). Для каждого кадра - строки под заголовком «...получен предмет», их цвет (грейд) и что
+        с ними делает нынешняя логика (есть «+N» / есть в справочнике). Итог - reports/alch_ocr_check.json."""
+        ocr = getattr(self, "ocr", None)
+        if not (ocr and getattr(ocr, "available", False)):
+            return
+        import glob
+        import numpy as np
+        from PIL import Image
+        from . import guide
+        files = sorted(glob.glob(os.path.join(self.base, "shots", "*_alch_result.jpg")))
+        out_p = os.path.join(self.base, "reports", "alch_ocr_check.json")
+        try:
+            with open(out_p, encoding="utf-8") as f:
+                if len(json.load(f).get("frames", [])) == len(files):
+                    return                                   # те же кадры уже разобраны
+        except (OSError, ValueError):
+            pass
+        frames, n_name, n_hdr = [], 0, 0
+        for fp in files:
+            try:
+                im = Image.open(fp).convert("RGB")
+                a = np.asarray(im).astype(np.int16)
+                lines = ocr.read(im)
+                hdr = next((l for l in lines if "алхимическ" in l["text"].lower() or "получен предмет" in l["text"].lower()), None)
+                rec = {"file": os.path.basename(fp), "header": bool(hdr), "below": []}
+                if hdr:
+                    n_hdr += 1
+                    cx = hdr["x"] + hdr["w"] / 2
+                    y0, y1 = hdr["y"] + hdr["h"], hdr["y"] + hdr["h"] + a.shape[0] * 0.12
+                    for l in lines:
+                        lc = l["x"] + l["w"] / 2
+                        if not (y0 <= l["y"] <= y1 and abs(lc - cx) < a.shape[1] * 0.2):
+                            continue
+                        x0_, y0_ = int(l["x"]), int(l["y"])
+                        box = a[y0_:y0_ + int(l["h"]) + 1, x0_:x0_ + int(l["w"]) + 1].reshape(-1, 3)
+                        txt_px = box[box.max(1) > 110] if len(box) else box
+                        col = [int(v) for v in np.median(txt_px, 0)] if len(txt_px) else None
+                        t = re.sub(r"^[^\w+]+|[^\w)]+$", "", l["text"].strip())
+                        m = re.match(r"^\+(\d+)\s+(.+)$", t)
+                        rec["below"].append({"text": l["text"], "clean": t, "plus": bool(m),
+                                             "in_guide": bool(guide.lookup(m.group(2) if m else t)), "rgb": col,
+                                             "accepted_now": bool(m) or bool(guide.lookup(t))})
+                    if rec["below"]:
+                        n_name += 1
+                frames.append(rec)
+            except Exception as e:
+                frames.append({"file": os.path.basename(fp), "error": repr(e)[:120]})
+        os.makedirs(os.path.dirname(out_p), exist_ok=True)
+        with open(out_p, "w", encoding="utf-8") as f:
+            json.dump({"at": time.strftime("%Y-%m-%d %H:%M"), "frames": frames}, f, ensure_ascii=False, indent=1)
+        acc = sum(1 for r in frames if any(b.get("accepted_now") for b in r.get("below", [])))
+        self.log(f"Тестировщик ({why}): кадры результата алхимии - {len(frames)}: заголовок найден {n_hdr}, строка под ним "
+                 f"прочитана {n_name}, нынешняя логика принимает {acc} (подробно: reports/alch_ocr_check.json)")
 
     def check_text(self, why):
         """Снимки распознавания (training/ocr_cases): заново прочитать на ПК и проверить, что подписи находятся."""
