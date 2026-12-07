@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { IconCheck, IconCopy } from './Icons.jsx';
 import { calc, feeFor } from '../calc.js';
 
+import { tr } from '../i18n';
 async function copyText(text) {
   if (navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(text);
@@ -49,7 +50,7 @@ export default function CopyColumnButton({ accounts, settings, field = 'gross', 
     timer.current = setTimeout(() => setState(null), 1800);
   };
 
-  const columnLabel = label || (field === 'net' ? 'Чистыми' : 'Грязными');
+  const columnLabel = label || (field === 'net' ? tr("CopyColumnButton.net") : tr("CopyColumnButton.gross"));
 
   return (
     <>
@@ -57,14 +58,14 @@ export default function CopyColumnButton({ accounts, settings, field = 'gross', 
         type="button"
         className={`copy-btn ${state?.ok ? 'done' : ''}`}
         onClick={copy}
-        title={`Скопировать столбец «${columnLabel}» (только значения больше нуля)`}
-        aria-label={`Скопировать столбец «${columnLabel}»`}
+        title={tr("CopyColumnButton.copy_the_column_only_values", { columnLabel })}
+        aria-label={tr("CopyColumnButton.copy_the_column", { columnLabel })}
       >
         {state?.ok ? <IconCheck /> : <IconCopy />}
       </button>
       {state && (
         <span className={`copy-toast ${state.ok ? '' : 'err'}`}>
-          {state.ok ? `Скопировано: ${state.count}` : 'Не удалось скопировать'}
+          {state.ok ? tr("CopyColumnButton.copied", { count: state.count }) : tr("CopyColumnButton.could_not_copy")}
         </span>
       )}
     </>

@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { fmtRate } from '../format.js';
 import { unitSuffix, currencySymbol } from '../calc.js';
 
+import { tr } from '../i18n';
 const ymd = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -135,19 +136,19 @@ export default function RateCandles({ game, rate, unit, currency, server }) {
   return (
     <div className="candles-wrap earn">
       <div className="earn-head">
-        <span className="muted">Динамика курса</span>
+        <span className="muted">{tr("RateCandles.rate_dynamics")}</span>
         <div className="earn-ctrl">
           <div className="seg">
-            <button type="button" className={period === 'day' ? 'on' : ''} onClick={() => setPeriod('day')}>Дни</button>
-            <button type="button" className={period === 'week' ? 'on' : ''} onClick={() => setPeriod('week')}>Недели</button>
+            <button type="button" className={period === 'day' ? 'on' : ''} onClick={() => setPeriod('day')}>{tr("RateCandles.days")}</button>
+            <button type="button" className={period === 'week' ? 'on' : ''} onClick={() => setPeriod('week')}>{tr("RateCandles.weeks")}</button>
           </div>
         </div>
       </div>
       <div className="muted earn-total">
-        Сейчас: <b className={trend ? `candles-last ${trend}` : ''}>{fmtRate(last.close)} {currencySymbol(currency)}{unitSuffix(unit)}</b>
+        {tr("RateCandles.now")} <b className={trend ? `candles-last ${trend}` : ''}>{fmtRate(last.close)} {currencySymbol(currency)}{unitSuffix(unit)}</b>
       </div>
       <div ref={wrapRef} style={{ width: '100%' }}>
-        <svg className="earn-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Динамика курса">
+        <svg className="earn-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("RateCandles.rate_dynamics")}>
           <line x1="0" x2={W} y1={H - padB} y2={H - padB} stroke="rgba(255,255,255,0.12)" />
           {rows.map((r, i) => {
             const slot = offset + i;
@@ -159,7 +160,7 @@ export default function RateCandles({ game, rate, unit, currency, server }) {
             return (
               <g key={`${r.key}-${i}`}>
                 <rect x={x} y={H - padB - h} width={w} height={h} rx="3" fill={isLast ? 'var(--accent)' : 'rgba(255, 91, 53, 0.55)'}>
-                  <title>{`${r.label}: открытие ${fmtRate(r.open)}, макс ${fmtRate(r.high)}, мин ${fmtRate(r.low)}, закрытие ${fmtRate(r.close)}`}</title>
+                  <title>{tr("RateCandles.open_high_low_close", { label: r.label, p1: fmtRate(r.open), p2: fmtRate(r.high), p3: fmtRate(r.low), p4: fmtRate(r.close) })}</title>
                 </rect>
                 <text x={x + w / 2} y={H - padB - h - 5} textAnchor="middle" fontSize="11" fill="var(--text)">{fmtRate(r.close)}</text>
                 {showLabel && (

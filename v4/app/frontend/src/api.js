@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 const TOKEN_KEY = 'gt_token';
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
@@ -13,7 +14,7 @@ async function parse(res) {
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error || `Ошибка запроса (HTTP ${res.status}${res.status >= 500 ? ', сервер недоступен или перезапускается' : ''})`);
+    const err = new Error(data.error || tr("api.request_error_http", { status: res.status, p1: res.status >= 500 ? tr("api.the_server_is_unavailable_or") : '' }));
     err.status = res.status;
     throw err;
   }
@@ -38,7 +39,7 @@ async function requestForm(path, formData) {
 // Files are served only with a token, so download them as a blob
 async function requestBlob(path) {
   const res = await fetch(`/api${path}`, { headers: authHeader() });
-  if (!res.ok) throw new Error('Не удалось загрузить файл');
+  if (!res.ok) throw new Error(tr("api.could_not_load_the_file"));
   return res.blob();
 }
 

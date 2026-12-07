@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../api.js';
 
+import { tr, locale } from '../i18n';
 const fmtDT = (iso) =>
-  new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const num = (v) => Number(v).toLocaleString('ru-RU', { maximumFractionDigits: 0 });
+  new Date(iso).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const num = (v) => Number(v).toLocaleString(locale(), { maximumFractionDigits: 0 });
 
 // Diamond measurement history of an account: chart and latest changes
 export default function DiamondsHistory({ account, onClose }) {
@@ -43,7 +44,7 @@ export default function DiamondsHistory({ account, onClose }) {
     const y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
     const pts = rows.map((r) => `${x(new Date(r.recorded_at).getTime()).toFixed(1)},${y(r.amount).toFixed(1)}`);
     chart = (
-      <svg className="dh-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="График алмазов">
+      <svg className="dh-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("DiamondsHistory.diamond_chart")}>
         <line x1={pl} x2={W - pr} y1={H - pb} y2={H - pb} stroke="rgba(255,255,255,0.12)" />
         <polyline points={pts.join(' ')} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinejoin="round" />
         {rows.map((r, i) => (
@@ -68,21 +69,21 @@ export default function DiamondsHistory({ account, onClose }) {
         <div className="modal-head">
           <div>
             <h3>{account.nickname}</h3>
-            <div className="muted">История замеров · {account.game}{account.server ? ` · ${account.server}` : ''}</div>
+            <div className="muted">{tr("DiamondsHistory.measurement_history")} {account.game}{account.server ? ` · ${account.server}` : ''}</div>
           </div>
-          <button type="button" className="ghost icon-btn" onClick={onClose} aria-label="Закрыть">×</button>
+          <button type="button" className="ghost icon-btn" onClick={onClose} aria-label={tr("DiamondsHistory.close")}>×</button>
         </div>
         {error && <div className="error">{error}</div>}
-        {!rows && !error && <div className="muted">Загрузка…</div>}
+        {!rows && !error && <div className="muted">{tr("DiamondsHistory.loading")}</div>}
         {rows && rows.length === 0 && (
-          <div className="muted">Замеров пока нет: история копится при каждом обновлении алмазов, когда число меняется.</div>
+          <div className="muted">{tr("DiamondsHistory.no_measurements_yet_the_history")}</div>
         )}
         {chart}
         {last && (
           <div className="dh-stats">
-            <div><span className="muted">Сейчас</span><b>{num(last.amount)}</b></div>
-            <div><span className="muted">Замеров</span><b>{rows.length}</b></div>
-            <div><span className="muted">С первого замера</span><b className={diff >= 0 ? 'up' : 'down'}>{diff >= 0 ? '+' : ''}{num(diff)}</b></div>
+            <div><span className="muted">{tr("DiamondsHistory.now")}</span><b>{num(last.amount)}</b></div>
+            <div><span className="muted">{tr("DiamondsHistory.measurements")}</span><b>{rows.length}</b></div>
+            <div><span className="muted">{tr("DiamondsHistory.since_the_first_measurement")}</span><b className={diff >= 0 ? 'up' : 'down'}>{diff >= 0 ? '+' : ''}{num(diff)}</b></div>
           </div>
         )}
         {rows && rows.length > 1 && (

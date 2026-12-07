@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 
+import { tr } from '../i18n';
 // Popup after a sale: for 20 seconds you can press "Undo" (return the amount to "Gross").
 // A sale announces itself with the 'sale-done' event ({ id, text }).
 export default function UndoSnackbar({ onUndone }) {
@@ -40,8 +41,8 @@ export default function UndoSnackbar({ onUndone }) {
   return (
     <div className="undo-snack" role="status">
       <span>{item.text}</span>
-      <button type="button" className="undo-snack-btn" onClick={undo} disabled={busy}>Отменить</button>
-      <button type="button" className="undo-snack-x" onClick={() => setItem(null)} aria-label="Закрыть">×</button>
+      <button type="button" className="undo-snack-btn" onClick={undo} disabled={busy}>{tr("UndoSnackbar.undo")}</button>
+      <button type="button" className="undo-snack-x" onClick={() => setItem(null)} aria-label={tr("UndoSnackbar.close")}>×</button>
     </div>
   );
 }

@@ -3,19 +3,20 @@ import { api } from '../api.js';
 import './agent.css';
 import TeamScheme from './TeamScheme.jsx';
 
+import { tr, locale } from '../i18n';
 // "PC" page: the v3 agent on the computer - status, commands and the feed of runs with screenshots.
 const KINDS = [
-  { kind: 'check', label: 'Проверить игры', hint: 'работающие окна не трогаются, чинятся только упавшие' },
-  { kind: 'full', label: 'Полный цикл', hint: 'RF, Vampir, Lineage2M с нуля' },
-  { kind: 'rf', label: 'Только RF' },
-  { kind: 'vampir', label: 'Только Vampir' },
-  { kind: 'l2m', label: 'Только Lineage2M' },
-  { kind: 'offline_send', label: '💤 Все окна - в офлайн', hint: 'агент сам отправит открытые окна в офлайн-кач с точным временем из игры' },
-  { kind: 'collect', label: '🎁 Собрать награды', hint: 'события, почта, достижения, разрешённые покупки - во всех окнах' },
+  { kind: 'check', label: tr("AgentPage.check_the_games"), hint: tr("AgentPage.working_windows_are_not_touched") },
+  { kind: 'full', label: tr("AgentPage.full_cycle"), hint: tr("AgentPage.rf_vampir_lineage2m_from_scratch") },
+  { kind: 'rf', label: tr("AgentPage.rf_only") },
+  { kind: 'vampir', label: tr("AgentPage.vampir_only") },
+  { kind: 'l2m', label: tr("AgentPage.lineage2m_only") },
+  { kind: 'offline_send', label: tr("AgentPage.all_windows_to_offline"), hint: tr("AgentPage.the_agent_sends_open_windows") },
+  { kind: 'collect', label: tr("AgentPage.collect_rewards"), hint: tr("AgentPage.events_mail_achievements_allowed_purchas") },
 ];
-const TITLES = { offline_send: 'Окна в офлайн', collect: 'Сбор наград', full: 'Полный цикл', check: 'Проверка', rf: 'RF', vampir: 'Vampir', l2m: 'Lineage2M', diamonds: 'Алмазы', watchdog: 'Сторож',
-  pause1: 'Я играю 1 ч', pause2: 'Я играю 2 ч', pause4: 'Я играю 4 ч', resume: 'Снять паузу', stop: 'Стоп' };
-const fmt = (d) => (d ? new Date(d).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
+const TITLES = { offline_send: tr("AgentPage.windows_to_offline"), collect: tr("AgentPage.reward_collection"), full: tr("AgentPage.full_cycle"), check: tr("AgentPage.check"), rf: 'RF', vampir: 'Vampir', l2m: 'Lineage2M', diamonds: tr("AgentPage.diamonds"), watchdog: tr("AgentPage.watchdog"),
+  pause1: tr("AgentPage.i_am_playing_1_h"), pause2: tr("AgentPage.i_am_playing_2_h"), pause4: tr("AgentPage.i_am_playing_4_h"), resume: tr("AgentPage.cancel_the_pause"), stop: tr("AgentPage.stop") };
+const fmt = (d) => (d ? new Date(d).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
 const pad = (n) => String(n).padStart(2, '0');
 // Short for the list: "18:15" today, "yesterday 18:15", otherwise "25.11 18:15"
 const when = (d) => {
@@ -26,45 +27,45 @@ const when = (d) => {
   const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(now) - day(t)) / 86400000);
   if (diff === 0) return hm;
-  if (diff === 1) return `вчера ${hm}`;
+  if (diff === 1) return tr("AgentPage.yesterday", { hm });
   return `${pad(t.getDate())}.${pad(t.getMonth() + 1)} ${hm}`;
 };
-const SOURCES = { 'ежедневно после сброса': '🎁 ежедневно', 'по кнопке из приложения': '📱 из приложения', 'утренний автозапуск': '🌅 автозапуск', 'сторож': '🛡 сторож', 'вручную': '🖥 с ПК' };
+const SOURCES = { 'ежедневно после сброса': tr("AgentPage.daily"), 'по кнопке из приложения': tr("AgentPage.from_the_app"), 'утренний автозапуск': tr("AgentPage.autostart"), 'сторож': tr("AgentPage.watchdog_2"), 'вручную': tr("AgentPage.from_the_pc") };
 const src = (s) => SOURCES[s] || s || '';
 const memo = { st: null, runs: null };
 // PC watchdog: one line about the computer's health (graphics card, memory, disk, Windows Update)
 const healthText = (h) => {
   const parts = [];
-  if (h.gpu) parts.push(`видеокарта ${h.gpu.pstate} · ${Math.round(h.gpu.temp || 0)} °C · ${Math.round(h.gpu.power || 0)} Вт`);
-  if (h.ram != null) parts.push(`память ${Math.round(h.ram)}%`);
-  if (h.disk_free_gb != null) parts.push(`диск ${Math.round(h.disk_free_gb)} ГБ свободно`);
+  if (h.gpu) parts.push(tr("AgentPage.graphics_card_c_w", { pstate: h.gpu.pstate, p1: Math.round(h.gpu.temp || 0), p2: Math.round(h.gpu.power || 0) }));
+  if (h.ram != null) parts.push(tr("AgentPage.memory", { p0: Math.round(h.ram) }));
+  if (h.disk_free_gb != null) parts.push(tr("AgentPage.disk_gb_free", { p0: Math.round(h.disk_free_gb) }));
   return parts.join(' · ');
 };
 const healthWarn = (h) => {
   const w = [];
-  if (h.reboot_pending) w.push('Windows ждёт перезагрузку');
-  if (h.gpu && h.gpu.temp >= 85) w.push('видеокарта горячая');
-  if (h.ram >= 92) w.push('мало оперативной памяти');
-  if (h.disk_free_gb != null && h.disk_free_gb < 10) w.push('мало места на диске');
-  if (h.gpu && h.gpu.pstate === 'P0' && h.game_windows === 0 && (h.gpu.util || 0) < 5) w.push('видеокарта не сбрасывает частоты');
+  if (h.reboot_pending) w.push(tr("AgentPage.windows_is_waiting_for_a"));
+  if (h.gpu && h.gpu.temp >= 85) w.push(tr("AgentPage.the_graphics_card_is_hot"));
+  if (h.ram >= 92) w.push(tr("AgentPage.low_ram"));
+  if (h.disk_free_gb != null && h.disk_free_gb < 10) w.push(tr("AgentPage.low_disk_space"));
+  if (h.gpu && h.gpu.pstate === 'P0' && h.game_windows === 0 && (h.gpu.util || 0) < 5) w.push(tr("AgentPage.the_graphics_card_does_not"));
   return w;
 }; // last state - when the tab is reopened without "…" and jumps
 
 // ---------- Local AI agents: trust level and review of their decisions (they learn from your ratings) ----------
-const AI_NAMES = { offline: 'Офлайн-кач: закрытые окна', operator: 'Оператор: незнакомые экраны', fixer: 'Ремонтник якорей (после обновлений игр)', scout: 'Разведчик: техработы игр', collector: 'Сборщик наград',  };
+const AI_NAMES = { offline: tr("AgentPage.offline_farming_closed_windows"), operator: tr("AgentPage.operator_unfamiliar_screens"), fixer: tr("AgentPage.anchor_repairer_after_game_updates"), scout: tr("AgentPage.scout_game_maintenance"), collector: tr("AgentPage.reward_collector"),  };
 const AI_LEVELS = [
-  ['off', 'Выкл'],
-  ['watch', 'Наблюдает'],
-  ['suggest', 'Предлагает'],
-  ['auto', 'Сам'],
+  ['off', tr("AgentPage.off")],
+  ['watch', tr("AgentPage.observes")],
+  ['suggest', tr("AgentPage.suggests")],
+  ['auto', tr("AgentPage.auto")],
 ];
 const AI_HINT = {
-  off: 'не работает',
-  watch: 'только записывает, что сделал бы',
-  suggest: 'ждёт вашего «верно», потом делает сам',
-  auto: 'действует сам, вы проверяете потом',
+  off: tr("AgentPage.does_not_work"),
+  watch: tr("AgentPage.only_records_what_it_would"),
+  suggest: tr("AgentPage.waits_for_your_correct_then"),
+  auto: tr("AgentPage.acts_by_itself_you_check"),
 };
-const STATUS_TEXT = { new: 'не проверено', right: '✓ верно', wrong: '✗ неверно', fixed: '✏ исправлено' };
+const STATUS_TEXT = { new: tr("AgentPage.not_checked"), right: tr("AgentPage.correct"), wrong: tr("AgentPage.wrong"), fixed: tr("AgentPage.fixed") };
 
 function AiDecision({ d, onDone }) {
   const [fix, setFix] = useState(false);
@@ -85,21 +86,21 @@ function AiDecision({ d, onDone }) {
     <div className={`ai-dec ai-${d.status}`}>
       <div className="ai-dec-head">
         <b>{AI_NAMES[d.agent] || d.agent}</b>
-        <span className="muted"> · {new Date(d.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+        <span className="muted"> · {new Date(d.created_at).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
         <span className="muted"> · {STATUS_TEXT[d.status] || d.status}</span>
       </div>
       {d.image && <img src={`data:image/jpeg;base64,${d.image}`} alt="" />}
       {d.question && <div className="ai-q muted">{String(d.question).slice(0, 300)}</div>}
       <div className="ai-a">
-        → <b>{a.action || 'ответ не распознан'}</b>
+        → <b>{a.action || tr("AgentPage.answer_not_recognized")}</b>
         {a.args && Object.keys(a.args).length > 0 && <span className="muted"> {JSON.stringify(a.args)}</span>}
-        {a.why && <div className="muted">почему: {a.why}</div>}
+        {a.why && <div className="muted">{tr("AgentPage.why")} {a.why}</div>}
         {d.note && <div className="muted">{d.note}</div>}
       </div>
       {d.status === 'new' && Array.isArray(a.options) && (
         <div className="ai-ask">
-          <div><b>🙋 Агент ждёт вашего ответа - что сделать?</b></div>
-          <input className="ai-note" placeholder="комментарий (необязательно): почему так" value={note}
+          <div><b>{tr("AgentPage.the_agent_waits_for_your")}</b></div>
+          <input className="ai-note" placeholder={tr("AgentPage.comment_optional_why_so")} value={note}
             onChange={(e) => setNote(e.target.value)} maxLength={200} />
           {a.options.map((o) => (
             <button
@@ -112,21 +113,21 @@ function AiDecision({ d, onDone }) {
               }
             >
               {o.label}
-              {o.id === a.suggested ? ' (советует ИИ)' : ''}
+              {o.id === a.suggested ? tr("AgentPage.the_ai_advises") : ''}
             </button>
           ))}
         </div>
       )}
       {d.status === 'new' && !Array.isArray(a.options) && !fix && (
         <div className="ai-btns">
-          <button disabled={busy} onClick={() => judge('right')}>✓ Верно</button>
-          <button className="ghost" disabled={busy} onClick={() => setFix(true)}>✗ Неверно / исправить</button>
+          <button disabled={busy} onClick={() => judge('right')}>{tr("AgentPage.correct_2")}</button>
+          <button className="ghost" disabled={busy} onClick={() => setFix(true)}>{tr("AgentPage.wrong_fix")}</button>
         </div>
       )}
       {fix && (
         <div className="ai-fix">
-          <input placeholder="правильное действие (если знаете), например click_text" value={action} onChange={(e) => setAction(e.target.value)} />
-          <input placeholder="комментарий для агента: что было не так" value={note} onChange={(e) => setNote(e.target.value)} />
+          <input placeholder={tr("AgentPage.the_correct_action_if_you")} value={action} onChange={(e) => setAction(e.target.value)} />
+          <input placeholder={tr("AgentPage.comment_for_the_agent_what")} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="ai-btns">
             <button
               disabled={busy}
@@ -136,9 +137,9 @@ function AiDecision({ d, onDone }) {
                   : judge('wrong', { note: note || null })
               }
             >
-              Сохранить
+              {tr("AgentPage.save")}
             </button>
-            <button className="ghost" onClick={() => setFix(false)}>Отмена</button>
+            <button className="ghost" onClick={() => setFix(false)}>{tr("AgentPage.cancel")}</button>
           </div>
         </div>
       )}
@@ -156,7 +157,7 @@ function DecisionRow({ d, onDone }) {
     return (
       <div className="dec-open">
         <AiDecision d={d} onDone={onDone} />
-        <button className="ghost dec-close" onClick={() => setOpen(false)}>свернуть</button>
+        <button className="ghost dec-close" onClick={() => setOpen(false)}>{tr("AgentPage.collapse")}</button>
       </div>
     );
   }
@@ -172,9 +173,9 @@ function DecisionRow({ d, onDone }) {
 }
 
 // ---------- Reward Collector: skills per game (a mode for each skill: Off / Learning / Auto) ----------
-const SKILL_STATUS = { ready: ['chip-ok', 'готов'], learn: ['chip-sleep', 'собран'], record: ['chip-mute', 'нужна запись'] };
+const SKILL_STATUS = { ready: ['chip-ok', tr("AgentPage.ready")], learn: ['chip-sleep', tr("AgentPage.collected")], record: ['chip-mute', tr("AgentPage.needs_a_recording")] };
 const SKILL_GAMES = [['rf', 'RF Online'], ['vampir', 'Vampir'], ['l2m', 'Lineage2M']];
-const SKILL_MODES = [['off', 'Выкл'], ['learn', 'Учится'], ['auto', 'Сам']];
+const SKILL_MODES = [['off', tr("AgentPage.off")], ['learn', tr("AgentPage.learning")], ['auto', tr("AgentPage.auto")]];
 
 function CollectorSkills() {
   const [rows, setRows] = useState([]);
@@ -194,9 +195,9 @@ function CollectorSkills() {
   };
   return (
     <div className="card skills">
-      <div className="sec-head"><h3>🎁 Сборщик наград: навыки</h3></div>
+      <div className="sec-head"><h3>{tr("AgentPage.reward_collector_skills")}</h3></div>
       {err && <div className="error">{err}</div>}
-      {!rows.length && <div className="muted">Список появится после первого запуска агента (он сам пришлёт навыки).</div>}
+      {!rows.length && <div className="muted">{tr("AgentPage.the_list_appears_after_the")}</div>}
       {SKILL_GAMES.map(([gid, title]) => {
         const list = rows.filter((r) => r.game === gid);
         if (!list.length) return null;
@@ -205,10 +206,10 @@ function CollectorSkills() {
           <details key={gid} className="pc-game" open>
             <summary>
               <b>{title}</b>
-              <span className="muted">Сам {cnt('auto')} · Учится {cnt('learn')} · Выкл {cnt('off')}</span>
+              <span className="muted">{tr("AgentPage.auto")} {cnt('auto')} {tr("AgentPage.learning_2")} {cnt('learn')} {tr("AgentPage.off_2")} {cnt('off')}</span>
             </summary>
             <div className="skill-bulk">
-              Всем в игре:{' '}
+              {tr("AgentPage.for_all_in_the_game")}{' '}
               {SKILL_MODES.map(([m, t]) => (
                 <button key={m} className="mode-btn" onClick={() => setAll(gid, m)}>{t}</button>
               ))}
@@ -236,13 +237,10 @@ function CollectorSkills() {
         );
       })}
       <details className="hint" open>
-        <summary>ⓘ Как это работает</summary>
+        <summary>{tr("AgentPage.how_it_works")}</summary>
         <div className="muted">
-          <b>Выкл</b> - навык пропускается. <b>Учится</b> - агент делает его только когда вы запускаете сбор вручную и
-          спрашивает в приложении про каждое новое действие; после двух ваших «да» действие считается выученным.
-          <b> Сам</b> - выученное агент делает сам, и только такие навыки идут по расписанию (после сброса, когда вас нет за ПК).
-          Когда все действия навыка выучены, переключайте его в «Сам». «Нужна запись» - покажите навык один раз:
-          трей → «Записать сценарий показом».
+          <b>{tr("AgentPage.off")}</b> {tr("AgentPage.the_skill_is_skipped")} <b>{tr("AgentPage.learning")}</b> {tr("AgentPage.the_agent_does_it_only")}
+          <b> {tr("AgentPage.auto")}</b> {tr("AgentPage.the_agent_does_the_learned")}
         </div>
       </details>
     </div>
@@ -251,8 +249,8 @@ function CollectorSkills() {
 
 // ---------- Scenario builder: what the morning / auto-collect and manual collect do (turn off a game or a single skill) ----------
 const SCEN_MODES = [
-  ['morning', 'Утро и авто-сбор', 'Утренний запуск после включения ПК и сбор по расписанию (без вас)'],
-  ['collect', 'Ручной сбор', 'Кнопка «Собрать награды» и «Прогнать» выбранных окон'],
+  ['morning', tr("AgentPage.morning_and_auto_collect"), tr("AgentPage.morning_start_after_the_pc")],
+  ['collect', tr("AgentPage.manual_collect"), tr("AgentPage.the_collect_rewards_button_and")],
 ];
 
 function Scenarios() {
@@ -265,7 +263,7 @@ function Scenarios() {
       try { setCfg(await api.scenarios()); setSkills(await api.collectorSkills()); } catch (e) { setErr(e.message); }
     })();
   }, []);
-  if (!cfg) return <div className="card"><div className="muted">{err || 'Загрузка...'}</div></div>;
+  if (!cfg) return <div className="card"><div className="muted">{err || tr("AgentPage.loading")}</div></div>;
   const cur = { games_off: [], skills_off: [], game_order: [], ...(cfg[mode] || {}) };
   const order = [...cur.game_order.filter((g) => SKILL_GAMES.some((x) => x[0] === g)), ...SKILL_GAMES.map((x) => x[0]).filter((g) => !cur.game_order.includes(g))];
   const move = (gid, d) => {
@@ -285,22 +283,22 @@ function Scenarios() {
   const toggleSkill = (key) => save({ ...cur, skills_off: cur.skills_off.includes(key) ? cur.skills_off.filter((x) => x !== key) : [...cur.skills_off, key] });
   return (
     <div className="card skills">
-      <div className="sec-head"><h3>🧩 Сценарии</h3></div>
+      <div className="sec-head"><h3>{tr("AgentPage.scenarios")}</h3></div>
       {err && <div className="error">{err}</div>}
       <div className="seg">
         {SCEN_MODES.map(([id, t]) => <button key={id} className={mode === id ? 'on' : ''} onClick={() => setMode(id)}>{t}</button>)}
       </div>
-      <div className="muted" style={{ margin: '6px 0 10px' }}>{SCEN_MODES.find((m) => m[0] === mode)[2]}. Изменения действуют сразу, перезапуск агента не нужен.</div>
+      <div className="muted" style={{ margin: '6px 0 10px' }}>{SCEN_MODES.find((m) => m[0] === mode)[2]}{tr("AgentPage.changes_take_effect_at_once")}</div>
       {order.map((gid) => [gid, SKILL_GAMES.find((x) => x[0] === gid)[1]]).map(([gid, title], idx) => {
         const gameOn = !cur.games_off.includes(gid);
         const list = skills.filter((r) => r.game === gid && !String(r.skill).startsWith('offline') && r.status !== 'record');
         return (
           <div key={gid} className="pc-game">
             <label className="skill-row">
-              <span className="skill-title"><b>{idx + 1}. {title}</b>{gameOn ? '' : ' · выключена в этом сценарии'}</span>
+              <span className="skill-title"><b>{idx + 1}. {title}</b>{gameOn ? '' : tr("AgentPage.disabled_in_this_scenario")}</span>
               <span className="scen-move">
-                <button type="button" className="ghost small" disabled={idx === 0} onClick={(e) => { e.preventDefault(); move(gid, -1); }} title="Раньше в очереди">↑</button>
-                <button type="button" className="ghost small" disabled={idx === order.length - 1} onClick={(e) => { e.preventDefault(); move(gid, 1); }} title="Позже в очереди">↓</button>
+                <button type="button" className="ghost small" disabled={idx === 0} onClick={(e) => { e.preventDefault(); move(gid, -1); }} title={tr("AgentPage.earlier_in_the_queue")}>↑</button>
+                <button type="button" className="ghost small" disabled={idx === order.length - 1} onClick={(e) => { e.preventDefault(); move(gid, 1); }} title={tr("AgentPage.later_in_the_queue")}>↓</button>
               </span>
               <input type="checkbox" checked={gameOn} onChange={() => toggleGame(gid)} />
             </label>
@@ -310,7 +308,7 @@ function Scenarios() {
               const off = (r.mode || 'learn') === 'off';
               return (
                 <label key={key} className={`skill-row ${on && !off ? '' : 'dim'}`} style={{ paddingLeft: 14 }}>
-                  <span className="skill-title">{r.title}{off ? ' · выключен в «Навыках»' : ''}</span>
+                  <span className="skill-title">{r.title}{off ? tr("AgentPage.disabled_in_skills") : ''}</span>
                   <input type="checkbox" checked={on} onChange={() => toggleSkill(key)} />
                 </label>
               );
@@ -319,11 +317,9 @@ function Scenarios() {
         );
       })}
       <details className="hint">
-        <summary>ⓘ Как это работает</summary>
+        <summary>{tr("AgentPage.how_it_works")}</summary>
         <div className="muted">
-          Галочка снята - игра или навык в этом сценарии пропускается. «Навыки» (Выкл / Учится / Сам) работают как раньше:
-          навык, выключенный там, не запустится ни в одном сценарии. Для утра выключенная игра не запускается при старте ПК;
-          остальные игры идут как обычно. Стрелки ↑↓ задают очередность игр: при запуске и в сборе первой идёт верхняя. Проверка навыка из трея сценарии не учитывает.
+          {tr("AgentPage.a_cleared_checkbox_the_game")}
         </div>
       </details>
     </div>
@@ -359,16 +355,16 @@ function AiPanel({ health, decs, reload }) {
     <>
       <div className="card ai-panel">
         <div className="sec-head">
-          <h3>Уровни доверия</h3>
-          <span className="muted">нейросеть: {health?.ai || 'нет данных'}</span>
+          <h3>{tr("AgentPage.trust_levels")}</h3>
+          <span className="muted">{tr("AgentPage.neural_network")} {health?.ai || tr("AgentPage.no_data")}</span>
         </div>
         {agents.filter((r) => !String(r.agent).startsWith('collector')).map((r) => (
           <div key={r.agent} className="ai-agent">
             <div className="ai-agent-name">
               <b>{AI_NAMES[r.agent] || r.agent}</b>
               <div className="muted">
-                выучено {r.learned}
-                {r.right_cnt + r.wrong_cnt > 0 && ` · точность ${Math.round((100 * r.right_cnt) / (r.right_cnt + r.wrong_cnt))}%`}
+                {tr("AgentPage.learned")} {r.learned}
+                {r.right_cnt + r.wrong_cnt > 0 && tr("AgentPage.accuracy", { p0: Math.round((100 * r.right_cnt) / (r.right_cnt + r.wrong_cnt)) })}
               </div>
             </div>
             <select value={r.level} onChange={(e) => setLevel(r.agent, e.target.value)} title={AI_HINT[r.level]}>
@@ -379,7 +375,7 @@ function AiPanel({ health, decs, reload }) {
           </div>
         ))}
         <details className="hint">
-          <summary>ⓘ Что значат уровни</summary>
+          <summary>{tr("AgentPage.what_the_levels_mean")}</summary>
           {AI_LEVELS.map(([lv, label]) => (
             <div key={lv} className="muted"><b>{label}</b> - {AI_HINT[lv]}</div>
           ))}
@@ -388,20 +384,20 @@ function AiPanel({ health, decs, reload }) {
       </div>
       <div className="card">
         <div className="sec-head">
-          <h3>История решений</h3>
+          <h3>{tr("AgentPage.decision_history")}</h3>
           <select value={agentF} onChange={(e) => { setAgentF(e.target.value); setMore(20); }}>
-            <option value="">все агенты</option>
+            <option value="">{tr("AgentPage.all_agents")}</option>
             {[...new Set(decs.map((d) => d.agent))].map((a) => (
               <option key={a} value={a}>{(AI_NAMES[a] || a).split(':')[0]}</option>
             ))}
           </select>
         </div>
-        {hist.length === 0 && <div className="muted">Решений пока нет.</div>}
+        {hist.length === 0 && <div className="muted">{tr("AgentPage.no_decisions_yet")}</div>}
         <div className="dec-list">
           {hist.slice(0, more).map((d) => <DecisionRow key={d.id} d={d} onDone={reload} />)}
         </div>
         {hist.length > more && (
-          <button className="ghost more" onClick={() => setMore(more + 30)}>показать ещё ({hist.length - more})</button>
+          <button className="ghost more" onClick={() => setMore(more + 30)}>{tr("AgentPage.show_more")}{hist.length - more})</button>
         )}
       </div>
     </>
@@ -427,27 +423,27 @@ function AiLearned({ decs, onChange }) {
   const answers = (decs || []).filter((d) => d.status === 'right' || d.status === 'fixed');
   const act = (d) => (d.status === 'fixed' ? d.correction : d.answer) || {};
   const label = (a) =>
-    a.action === 'click' ? `нажать «${a.args?.text ?? '№' + a.args?.n}»` : a.action === 'wait' ? 'подождать' : a.action;
+    a.action === 'click' ? tr("AgentPage.press", { p0: a.args?.text ?? '№' + a.args?.n }) : a.action === 'wait' ? tr("AgentPage.wait") : a.action;
   return (
     <details className="ai-learned" onToggle={(e) => setOpen(e.target.open)}>
-      <summary>Чему научились (правила и ваши ответы) - проверить и удалить лишнее</summary>
-      <div className="muted">Правило становится рабочим после 2 удачных применений. Удалённое агент больше не применяет.</div>
-      {rules.length === 0 && <div className="muted">Правил пока нет.</div>}
+      <summary>{tr("AgentPage.what_was_learned_rules_and")}</summary>
+      <div className="muted">{tr("AgentPage.a_rule_becomes_working_after")}</div>
+      {rules.length === 0 && <div className="muted">{tr("AgentPage.no_rules_yet")}</div>}
       {rules.map((r) => (
         <div key={r.id} className="ai-rule">
           <span>
-            {r.active ? '✅' : '⏳'} {r.game}: на экране «{r.trigger.slice(0, 80)}» → «{r.button}» · применено {r.hits}
+            {r.active ? '✅' : '⏳'} {r.game}{tr("AgentPage.on_the_screen")}{r.trigger.slice(0, 80)}» → «{r.button}{tr("AgentPage.applied")} {r.hits}
           </span>
-          <button className="ghost" onClick={async () => { await api.aiRuleDelete(r.id); load(); }}>удалить</button>
+          <button className="ghost" onClick={async () => { await api.aiRuleDelete(r.id); load(); }}>{tr("AgentPage.delete")}</button>
         </div>
       ))}
-      {answers.length > 0 && <div className="ai-sub muted">Ваши ответы (агент повторяет их на том же экране):</div>}
+      {answers.length > 0 && <div className="ai-sub muted">{tr("AgentPage.your_answers_the_agent_repeats")}</div>}
       {answers.map((d) => (
         <div key={d.id} className="ai-rule">
           <span>
             {AI_NAMES[d.agent] || d.agent}: {String(d.question || '').slice(0, 70)} → {label(act(d))}
           </span>
-          <button className="ghost" onClick={async () => { await api.aiForget(d.id); onChange(); }}>забыть</button>
+          <button className="ghost" onClick={async () => { await api.aiForget(d.id); onChange(); }}>{tr("AgentPage.forget")}</button>
         </div>
       ))}
     </details>
@@ -473,11 +469,11 @@ const hm = (t) => {
   const today = new Date().toDateString() === d.toDateString();
   return today ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
-const slotLabel = (s, gid) => (s === null ? 'не на ПК' : s === 0 ? (gid === 'l2m' ? 'Purple 2' : 'открываю сам') : `профиль ${s}`);
+const slotLabel = (s, gid) => (s === null ? tr("AgentPage.not_on_the_pc") : s === 0 ? (gid === 'l2m' ? 'Purple 2' : tr("AgentPage.i_open_it_myself")) : tr("AgentPage.profile", { s }));
 // account state for the chip: on - farming, sleep - offline farming, off - disabled, none - not on the PC
 // open: the account's window is open on the PC (per the agent); false - no window, no offline: this is not "farming"
 const accState = (r, open) => (r.slot === null ? 'none' : !r.enabled ? 'off' : r.offline_until ? 'sleep' : r.offline_ended ? 'ended' : open === false ? 'closed' : 'on');
-const STATE_CHIP = { closed: ['chip-closed', 'окно закрыто'], on: ['chip-ok', 'фармит'], off: ['chip-mute', 'выключен'], none: ['chip-mute', 'не на ПК'] };
+const STATE_CHIP = { closed: ['chip-closed', tr("AgentPage.window_closed")], on: ['chip-ok', tr("AgentPage.farming")], off: ['chip-mute', tr("AgentPage.off_3")], none: ['chip-mute', tr("AgentPage.not_on_the_pc")] };
 
 // exact offline reserve from the game screen (if read within the last 36 h), otherwise - the game's default
 const leftFresh = (r) => r.offline_left_min && r.offline_left_at && Date.now() - new Date(r.offline_left_at) < 36 * 3600 * 1000;
@@ -494,7 +490,7 @@ const nextRefresh = (now = Date.now()) => {
 };
 // whether the offline is enough to last until the reserve refresh (an estimate: the character may be killed, then there is more reserve)
 const lastsToRefresh = (until) => new Date(until).getTime() >= nextRefresh();
-const hmLeft = (min) => `${Math.floor(min / 60)} ч${min % 60 ? ` ${min % 60} мин` : ''}`;
+const hmLeft = (min) => tr("AgentPage.h", { p0: Math.floor(min / 60), p1: min % 60 ? tr("AgentPage.min", { p0: min % 60 }) : '' });
 
 // Offline farming hint in the account row (the reserve refresh time is the same for all games - 03:00 UTC):
 // farming - how much reserve is available and when it is best to go offline to stand exactly until the refresh (minutes, no seconds);
@@ -504,29 +500,29 @@ const offlineHint = (r, gid, state, now = Date.now()) => {
   if (!isFinite(R)) return null;
   if (state === 'sleep') {
     const ok = new Date(r.offline_until).getTime() >= R;
-    return { frame: ok ? 'ok' : 'bad', text: ok ? `хватит до обновления ${hm(R)}` : `вылетит раньше обновления ${hm(R)}` };
+    return { frame: ok ? 'ok' : 'bad', text: ok ? tr("AgentPage.enough_until_the_refresh", { p0: hm(R) }) : tr("AgentPage.will_drop_out_before_the", { p0: hm(R) }) };
   }
   if (state !== 'on') return null;
   const lastR = R - 86400000;
   const fresh = r.offline_left_min && r.offline_left_at && new Date(r.offline_left_at).getTime() >= lastR;
   const mins = fresh ? r.offline_left_min : 8 * 60;   // without a reading - the game's limit is 8 h per day (your message of 01.12)
   const start = R - mins * 60000;
-  const when = start <= now ? 'можно уходить сейчас' : `уход в офлайн в ${hm(Math.ceil(start / 60000) * 60000)}`;
-  return { frame: null, text: `запас ${fresh ? '' : '≈'}${hmLeft(Math.round(mins))} · ${when}` };
+  const when = start <= now ? tr("AgentPage.can_go_now") : tr("AgentPage.go_offline_at", { p0: hm(Math.ceil(start / 60000) * 60000) });
+  return { frame: null, text: tr("AgentPage.reserve", { p0: fresh ? '' : '≈', p1: hmLeft(Math.round(mins)), when }) };
 };
 
 function AccRow({ r, gid, set, count, sendOff, sent, picked, togglePick, winOpen }) {
   const [open, setOpen] = useState(false);
   const s = accState(r, winOpen);
   const hint = offlineHint(r, gid, s);
-  const [cls0, text] = s === 'sleep' ? ['chip-sleep', `💤 до ${hm(r.offline_until)}${lastsToRefresh(r.offline_until) ? ' ✓' : ''}`]
-    : s === 'ended' ? ['chip-ended', `⏰ кончился ${hm(r.offline_ended)}`] : STATE_CHIP[s];
+  const [cls0, text] = s === 'sleep' ? ['chip-sleep', tr("AgentPage.until", { p0: hm(r.offline_until), p1: lastsToRefresh(r.offline_until) ? ' ✓' : '' })]
+    : s === 'ended' ? ['chip-ended', tr("AgentPage.ended", { p0: hm(r.offline_ended) })] : STATE_CHIP[s];
   const cls = hint && hint.frame ? `${cls0} frame-${hint.frame}` : cls0;
   return (
     <div className={`acc ${open ? 'open' : ''}`}>
       <div className="acc-line">
         {r.slot !== null && togglePick ? (
-          <input type="checkbox" className="acc-pick" checked={!!picked} title="Выбрать окно для прогона наград"
+          <input type="checkbox" className="acc-pick" checked={!!picked} title={tr("AgentPage.select_the_window_for_the")}
             onChange={() => togglePick(gid, r.nickname)} />
         ) : <span className="acc-pick-gap" />}
         <button type="button" className="acc-row" onClick={() => setOpen(!open)}>
@@ -541,13 +537,13 @@ function AccRow({ r, gid, set, count, sendOff, sent, picked, togglePick, winOpen
         </button>
         {s === 'on' ? (
           <button type="button" className={`ghost acc-off ${sent ? 'sent' : ''}`} disabled={sent}
-            title="Отправить это окно в офлайн-кач: агент сам нажмёт кнопки офлайна в игре"
+            title={tr("AgentPage.send_this_window_to_offline")}
             onClick={() => sendOff([{ game: gid, nick: r.nickname }], r.nickname)}>{sent ? '⏳' : '💤'}</button>
         ) : <span className="acc-off-gap" />}
       </div>
       {open && (
         <div className="acc-edit">
-          <div className="muted">Где запускать</div>
+          <div className="muted">{tr("AgentPage.where_to_launch")}</div>
           <div className="seg">
             {[null, 1, 2, 0].map((x) => (
               <button key={String(x)} className={r.slot === x ? 'on' : ''} onClick={() => set(r.id, { slot: x })}>
@@ -557,7 +553,7 @@ function AccRow({ r, gid, set, count, sendOff, sent, picked, togglePick, winOpen
           </div>
           {gid === 'l2m' && r.slot !== null && (
             <>
-              <div className="muted">Очередь: в этом порядке агент запускает, проверяет и читает алмазы</div>
+              <div className="muted">{tr("AgentPage.queue_in_this_order_the")}</div>
               <div className="seg seg-ord">
                 {Array.from({ length: Math.max(count, r.ord || 0) }, (_, i) => i + 1).map((n) => (
                   <button key={n} className={r.ord === n ? 'on' : ''} onClick={() => set(r.id, { order: n })}>{n}</button>
@@ -568,25 +564,25 @@ function AccRow({ r, gid, set, count, sendOff, sent, picked, togglePick, winOpen
           {r.slot !== null && (
             <div className="acc-actions">
               <button className="ghost" onClick={() => set(r.id, { enabled: !r.enabled })}>
-                {r.enabled ? 'Выключить фарм' : 'Включить фарм'}
+                {r.enabled ? tr("AgentPage.turn_farming_off") : tr("AgentPage.turn_farming_on")}
               </button>
               {r.enabled && r.offline_ended && !r.offline_until && (
-                <button className="ghost" onClick={() => set(r.id, { offline_hours: null })}>Завёл окно</button>
+                <button className="ghost" onClick={() => set(r.id, { offline_hours: null })}>{tr("AgentPage.window_set_up")}</button>
               )}
               {r.enabled && (r.offline_until ? (
-                <button className="ghost" onClick={() => set(r.id, { offline_hours: null })}>Вернуть из офлайна</button>
+                <button className="ghost" onClick={() => set(r.id, { offline_hours: null })}>{tr("AgentPage.return_from_offline")}</button>
               ) : (
-                <button className="ghost" title="Окно уже закрыто вами - только отметить, агент окно не трогает"
+                <button className="ghost" title={tr("AgentPage.the_window_is_already_closed")}
                   onClick={() => set(r.id, { offline_hours: Math.round(offHours(r, gid) * 100) / 100 })}>
-                  Отметить офлайн {leftFresh(r) ? hmLeft(r.offline_left_min) : `${OFFLINE_H[gid] || 8} ч`} (окно закрыто)
+                  {tr("AgentPage.mark_offline")} {leftFresh(r) ? hmLeft(r.offline_left_min) : tr("AgentPage.h_2", { p0: OFFLINE_H[gid] || 8 })} {tr("AgentPage.window_closed_2")}
                 </button>
               ))}
             </div>
           )}
-          {r.offline_reason && r.offline_until && <div className="muted">офлайн: {r.offline_reason}</div>}
+          {r.offline_reason && r.offline_until && <div className="muted">{tr("AgentPage.offline")} {r.offline_reason}</div>}
           {r.offline_left_min && (
             <div className="muted">
-              запас офлайна по игре: {hmLeft(r.offline_left_min)} (прочитано {hm(r.offline_left_at)}{leftFresh(r) ? '' : ', устарело'})
+              {tr("AgentPage.game_offline_reserve")} {hmLeft(r.offline_left_min)} {tr("AgentPage.read")} {hm(r.offline_left_at)}{leftFresh(r) ? '' : tr("AgentPage.outdated")})
             </div>
           )}
         </div>
@@ -595,9 +591,9 @@ function AccRow({ r, gid, set, count, sendOff, sent, picked, togglePick, winOpen
   );
 }
 
-const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-const daysLabel = (d) => (d.length === 7 ? 'каждый день' : d.join(',') === '1,2,3,4,5' ? 'будни'
-  : d.join(',') === '6,7' ? 'выходные' : d.map((x) => DAYS[x - 1]).join(' '));
+const DAYS = [tr("AgentPage.mon"), tr("AgentPage.tue"), tr("AgentPage.wed"), tr("AgentPage.thu"), tr("AgentPage.fri"), tr("AgentPage.sat"), tr("AgentPage.sun")];
+const daysLabel = (d) => (d.length === 7 ? tr("AgentPage.every_day") : d.join(',') === '1,2,3,4,5' ? tr("AgentPage.weekdays")
+  : d.join(',') === '6,7' ? tr("AgentPage.weekends") : d.map((x) => DAYS[x - 1]).join(' '));
 
 // offline rule: time, days, all windows or selected accounts
 function OffRuleEdit({ init, accs, onSave, onCancel }) {
@@ -620,8 +616,8 @@ function OffRuleEdit({ init, accs, onSave, onCancel }) {
         </div>
       </div>
       <div className="seg">
-        <button className={all ? 'on' : ''} onClick={() => setAll(true)}>Все открытые окна</button>
-        <button className={!all ? 'on' : ''} onClick={() => setAll(false)}>Выбранные</button>
+        <button className={all ? 'on' : ''} onClick={() => setAll(true)}>{tr("AgentPage.all_open_windows")}</button>
+        <button className={!all ? 'on' : ''} onClick={() => setAll(false)}>{tr("AgentPage.selected")}</button>
       </div>
       {!all && PC_GAMES.map(([gid, title]) => {
         const list = accs.filter((r) => pcGame(r.game) === gid && r.slot !== null);
@@ -637,8 +633,8 @@ function OffRuleEdit({ init, accs, onSave, onCancel }) {
         );
       })}
       <div className="acc-actions">
-        <button onClick={save} disabled={!days.length || (!all && !pick.size)}>Сохранить</button>
-        <button className="ghost" onClick={onCancel}>Отмена</button>
+        <button onClick={save} disabled={!days.length || (!all && !pick.size)}>{tr("AgentPage.save")}</button>
+        <button className="ghost" onClick={onCancel}>{tr("AgentPage.cancel")}</button>
       </div>
     </div>
   );
@@ -650,12 +646,12 @@ function OfflineSchedule({ accs, setErr }) {
   const load = async () => { try { setRules(await api.offSchedule()); } catch (e) { setErr(e.message); } };
   useEffect(() => { load(); }, []);
   const run = async (fn) => { setErr(''); try { await fn(); setEdit(null); await load(); } catch (e) { setErr(e.message); } };
-  const who = (r) => (r.accounts.length ? r.accounts.map((a) => `${SHORT[a.game] || a.game} ${a.nick}`).join(', ') : 'все открытые окна');
+  const who = (r) => (r.accounts.length ? r.accounts.map((a) => `${SHORT[a.game] || a.game} ${a.nick}`).join(', ') : tr("AgentPage.all_open_windows_2"));
   return (
     <details className="pc-game off-sched" open={!!(rules && rules.length)}>
       <summary>
-        <b>💤 Офлайн по расписанию</b>
-        <span className="muted">{rules ? (rules.filter((r) => r.enabled).length ? `правил: ${rules.filter((r) => r.enabled).length}` : 'нет правил') : '…'}</span>
+        <b>{tr("AgentPage.offline_on_schedule")}</b>
+        <span className="muted">{rules ? (rules.filter((r) => r.enabled).length ? tr("AgentPage.rules", { length: rules.filter((r) => r.enabled).length }) : tr("AgentPage.no_rules")) : '…'}</span>
       </summary>
       {(rules || []).map((r) => (edit === r.id ? (
         <OffRuleEdit key={r.id} init={r} accs={accs} onCancel={() => setEdit(null)}
@@ -666,21 +662,19 @@ function OfflineSchedule({ accs, setErr }) {
           <span className="muted">{daysLabel(r.days)} · {who(r)}</span>
           <span className="off-rule-act">
             <button className="ghost small" onClick={() => run(() => api.offScheduleSet(r.id, { ...r, enabled: !r.enabled }))}>
-              {r.enabled ? 'Выкл' : 'Вкл'}</button>
-            <button className="ghost small" onClick={() => setEdit(r.id)}>Изменить</button>
-            <button className="ghost small" onClick={() => window.confirm(`Удалить правило ${r.time}?`) && run(() => api.offScheduleDel(r.id))}>✕</button>
+              {r.enabled ? tr("AgentPage.off") : tr("AgentPage.on")}</button>
+            <button className="ghost small" onClick={() => setEdit(r.id)}>{tr("AgentPage.edit")}</button>
+            <button className="ghost small" onClick={() => window.confirm(tr("AgentPage.delete_the_rule", { time: r.time })) && run(() => api.offScheduleDel(r.id))}>✕</button>
           </span>
         </div>
       )))}
       {edit === 'new' ? (
         <OffRuleEdit accs={accs} onCancel={() => setEdit(null)} onSave={(b) => run(() => api.offScheduleAdd(b))} />
       ) : (
-        <button className="ghost small" onClick={() => setEdit('new')}>+ Правило</button>
+        <button className="ghost small" onClick={() => setEdit('new')}>{tr("AgentPage.rule")}</button>
       )}
       <div className="muted off-note">
-        Время - по часам ПК. Если ПК в это время занят, отправка начнётся в течение 30 мин. По расписанию агент
-        нажимает только выученное (2 ваших «да»): невыученное окно пропускает и пишет в Telegram. Закрытые окна
-        пропускаются, в паузе «я играю» правило не срабатывает.
+        {tr("AgentPage.time_is_by_the_pc")}
       </div>
     </details>
   );
@@ -692,8 +686,8 @@ function PcAccounts({ rows, reload, err, setErr, health }) {
   const winOf = (gid, r) => (wins ? wins[`${gid}|${r.nickname}`] : undefined);
   const [sent, setSent] = useState({}); // nick -> time of the 💤 press
   const sendOff = async (accounts, label) => {
-    if (!window.confirm(accounts ? `Отправить ${label} в офлайн-кач? Окно закроется, игра продолжит фармить без него.`
-      : 'Отправить все открытые окна игр в офлайн-кач? Окна закроются, игры продолжат фармить без них.')) return;
+    if (!window.confirm(accounts ? tr("AgentPage.send_to_offline_farming_the", { label })
+      : tr("AgentPage.send_all_open_game_windows"))) return;
     setErr('');
     try {
       await api.agentCommand('offline_send', accounts ? { accounts } : undefined);
@@ -732,22 +726,22 @@ function PcAccounts({ rows, reload, err, setErr, health }) {
   return (
     <div className="card pc-accounts">
       <div className="sec-head">
-        <h3>Аккаунты на ПК</h3>
+        <h3>{tr("AgentPage.accounts_on_the_pc")}</h3>
       </div>
       <div className="pc-actions">
-        <button className="ghost small" title="Агент сам отправит все открытые окна в офлайн-кач"
-          onClick={() => sendOff(null)}>💤 Все в офлайн</button>
-        <button className="ghost small" title="Окна уже закрыты вами - только отметить офлайн, без нажатий в игре"
+        <button className="ghost small" title={tr("AgentPage.the_agent_will_send_all")}
+          onClick={() => sendOff(null)}>{tr("AgentPage.all_to_offline")}</button>
+        <button className="ghost small" title={tr("AgentPage.the_windows_are_already_closed")}
           onClick={async () => {
             setErr('');
             try { await api.agentCommand('offline_closed'); setTimeout(reload, 4000); } catch (e) { setErr(e.message); }
-          }}>Закрытые → отметить</button>
+          }}>{tr("AgentPage.closed_mark")}</button>
         {nPicked > 0 && (
           <>
-            <button className="small" title="Закрытые окна запустятся сами (L2M - из Purple, RF и Vampir - из лаунчера); уже прогнанные в эти игровые сутки пропускаются; порядок - как в «Очереди»"
-              onClick={() => runPicked(false)}>▶ Прогнать выбранные ({nPicked})</button>
-            <button className="ghost small" title="Прогнать, даже если окно уже прогонялось в эти игровые сутки"
-              onClick={() => runPicked(true)}>Всё равно</button>
+            <button className="small" title={tr("AgentPage.closed_windows_start_by_themselves")}
+              onClick={() => runPicked(false)}>{tr("AgentPage.run_the_selected")}{nPicked})</button>
+            <button className="ghost small" title={tr("AgentPage.run_even_if_the_window")}
+              onClick={() => runPicked(true)}>{tr("AgentPage.anyway")}</button>
           </>
         )}
       </div>
@@ -765,7 +759,7 @@ function PcAccounts({ rows, reload, err, setErr, health }) {
             <summary>
               <b>{title}</b>
               <span className="muted">
-                {act.length} на ПК · {allOk ? 'все фармят' : `фармят ${on}`}{sleep ? ` · 💤 ${sleep}` : ''}
+                {act.length} {tr("AgentPage.on_the_pc")} {allOk ? tr("AgentPage.all_farm") : tr("AgentPage.farming_2", { on })}{sleep ? ` · 💤 ${sleep}` : ''}
               </span>
             </summary>
             {list.map((r) => <AccRow key={r.id} r={r} gid={gid} set={set} count={act.length}
@@ -776,17 +770,12 @@ function PcAccounts({ rows, reload, err, setErr, health }) {
       })}
       <OfflineSchedule accs={rows} setErr={setErr} />
       <details className="hint">
-        <summary>ⓘ Как работают профили и офлайн</summary>
+        <summary>{tr("AgentPage.how_profiles_and_offline_work")}</summary>
         <div className="muted">
-          Очередь (L2M): номер 1, 2, 3… - в этом порядке агент запускает окна, проверяет их и читает алмазы; номер
-          меняется местами с тем, у кого он был. Профиль 1 и 2 - агент сам запускает их в лаунчере (у L2M профиль 1 -
-          основной аккаунт Purple, без него Purple не даёт запускать остальные). Lineage2M «Purple 2» - аккаунты из шестерёнки Purple: агент
-          запускает их по очереди и перезапускает, если окно закрылось. «Открываю сам» (RF, Vampir) - окно открываете вы,
-          агент проверяет и чинит. Ник в приложении должен совпадать с ником в заголовке окна. Выключенный аккаунт агент не трогает.
+          {tr("AgentPage.queue_l2m_number_1_2")}
         </div>
         <div className="muted">
-          💤 Офлайн-кач: окно закрыто намеренно - агент его не открывает, не читает алмазы и не считает сбоем (L2M {OFFLINE_H.l2m} ч,
-          RF и Vampir {OFFLINE_H.rf} ч), а когда время выйдет - откроет сам. Закрыли окна вручную - «Закрытые → отметить». Отправить открытые окна (агент сам нажмёт кнопки офлайна) - 💤 в строке аккаунта или «Все в офлайн».
+          {tr("AgentPage.offline_farming_the_window_is")} {OFFLINE_H.l2m} {tr("AgentPage.h_rf_and_vampir")} {OFFLINE_H.rf} {tr("AgentPage.h_and_when_the_time")}
         </div>
       </details>
     </div>
@@ -797,9 +786,9 @@ function PcAccounts({ rows, reload, err, setErr, health }) {
 const dayKey = (d) => {
   const t = new Date(d);
   const diff = Math.round((new Date(new Date().toDateString()) - new Date(t.toDateString())) / 86400000);
-  return diff === 0 ? 'Сегодня' : diff === 1 ? 'Вчера' : t.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  return diff === 0 ? tr("AgentPage.today") : diff === 1 ? tr("AgentPage.yesterday_2") : t.toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
 };
-const runRes = (r) => (r.finished_at ? (r.total ? `${r.ok ? '✓' : '✗'} ${r.ready}/${r.total}` : r.ok ? '✓ ок' : '✗ сбой') : 'идёт…');
+const runRes = (r) => (r.finished_at ? (r.total ? `${r.ok ? '✓' : '✗'} ${r.ready}/${r.total}` : r.ok ? tr("AgentPage.ok") : tr("AgentPage.failure")) : tr("AgentPage.in_progress"));
 const runCls = (r) => (r.finished_at ? (r.ok ? 'ok' : 'bad') : 'live');
 
 function Journal({ runs, open, setOpen, setBig }) {
@@ -820,8 +809,8 @@ function Journal({ runs, open, setOpen, setBig }) {
   return (
     <div className="card">
       <div className="sec-head">
-        <h3>Прогоны</h3>
-        <label className="muted toggle"><input type="checkbox" checked={bad} onChange={(e) => setBad(e.target.checked)} /> только сбои</label>
+        <h3>{tr("AgentPage.runs")}</h3>
+        <label className="muted toggle"><input type="checkbox" checked={bad} onChange={(e) => setBad(e.target.checked)} /> {tr("AgentPage.failures_only")}</label>
       </div>
       {groups.map(([day, rs], gi) => (
         <details key={day} className="run-day" open={gi === 0 && !bad ? true : bad}>
@@ -835,7 +824,7 @@ function Journal({ runs, open, setOpen, setBig }) {
             <React.Fragment key={r.id}>
               <button type="button" className={`run-row ${open?.id === r.id ? 'sel' : ''}`} aria-expanded={open?.id === r.id}
                 onClick={() => toggle(r)}>
-                <span className="run-time">{when(r.started_at).replace('вчера ', '')}</span>
+                <span className="run-time">{when(r.started_at).replace(/^(вчера|yesterday) /, '')}</span>
                 <span className="run-kind">{TITLES[r.kind] || r.kind} <span className={`run-chev ${open?.id === r.id ? 'open' : ''}`}>▾</span></span>
                 <span className={`run-res ${runCls(r)}`}>{runRes(r)}</span>
                 <span className="run-src muted">{src(r.source)}</span>
@@ -846,37 +835,37 @@ function Journal({ runs, open, setOpen, setBig }) {
                   <div className="agent-events">
                     {open.events.map((e) => (
                       <div key={e.id} className={`ev ev-${e.level}`}>
-                        <span className="ev-time">{new Date(e.ts).toLocaleTimeString('ru-RU')}</span>
+                        <span className="ev-time">{new Date(e.ts).toLocaleTimeString(locale())}</span>
                         <span className="ev-msg">{e.msg}</span>
                         {e.image && <img src={`data:image/jpeg;base64,${e.image}`} alt="" onClick={() => setBig(e.image)} />}
                       </div>
                     ))}
                   </div>
-                  <button type="button" className="ghost small run-close" onClick={() => setOpen(null)}>▴ свернуть</button>
+                  <button type="button" className="ghost small run-close" onClick={() => setOpen(null)}>{tr("AgentPage.collapse_2")}</button>
                 </div>
               )}
             </React.Fragment>
           ))}
           {rs.length > 8 && !more[day] && (
             <button type="button" className="ghost small more" onClick={() => setMore({ ...more, [day]: true })}>
-              показать ещё {rs.length - 8}
+              {tr("AgentPage.show_more_2")} {rs.length - 8}
             </button>
           )}
         </details>
       ))}
-      {!list.length && <div className="muted">{bad ? 'Сбоев нет.' : 'Прогонов пока нет.'}</div>}
+      {!list.length && <div className="muted">{bad ? tr("AgentPage.no_failures") : tr("AgentPage.no_runs_yet")}</div>}
     </div>
   );
 }
 
 // ---------- Control panel: status, questions to you, main buttons, the last run ----------
 // ---------- Quality board: fast, accurate, learning, autonomous ----------
-const GUESS_L = { blind: 'вслепую', retry: 'повторы', unknown: 'не узнан', ai: 'звал ИИ', fail: 'провалы' };
-const HUMAN_L = { asked: 'вопросы тебе', stop: 'ручные стопы', manual: 'просьбы сделать вручную' };
+const GUESS_L = { blind: tr("AgentPage.blind"), retry: tr("AgentPage.retries"), unknown: tr("AgentPage.not_recognized"), ai: tr("AgentPage.called_the_ai"), fail: tr("AgentPage.failures") };
+const HUMAN_L = { asked: tr("AgentPage.questions_to_you"), stop: tr("AgentPage.manual_stops"), manual: tr("AgentPage.requests_to_do_it_manually") };
 const mmss = (s) => (s == null ? '—' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`);
 const total = (o) => Object.entries(o || {}).reduce((a, [k, v]) => a + (k === 'by_text' ? 0 : Number(v) || 0), 0);
-const WEAK_RX = [[/вслепую/, 'клик вслепую'], [/экономии не открылось|-й попытки/, 'сон не с первого раза'],
-  [/ИИ Оператор/, 'звал ИИ'], [/не узнан/, 'экран не узнан'], [/ПРОВАЛ/, 'провал'], [/попытка/, 'повторная попытка']];
+const WEAK_RX = [[/вслепую/, tr("AgentPage.blind_click")], [/экономии не открылось|-й попытки/, tr("AgentPage.sleep_not_on_the_first")],
+  [/ИИ Оператор/, tr("AgentPage.called_the_ai")], [/не узнан/, tr("AgentPage.screen_not_recognized")], [/ПРОВАЛ/, tr("AgentPage.failure_2")], [/попытка/, tr("AgentPage.repeated_attempt")]];
 function weakLabel(k) {
   const game = /Lineage2M/.test(k) ? 'L2M' : /RF Online/.test(k) ? 'RF' : /Vampir/.test(k) ? 'Vampir' : '';
   const scr = (k.match(/'([a-z0-9_]+)'/) || [])[1];
@@ -886,10 +875,10 @@ function weakLabel(k) {
 function Delta({ now, base, unit = 'num', lowerBetter = true }) {
   if (now == null || base == null) return null;
   const d = now - base;
-  if (Math.abs(d) < (unit === 'time' ? 15 : 1)) return <span className="sb-d muted">≈ как обычно</span>;
+  if (Math.abs(d) < (unit === 'time' ? 15 : 1)) return <span className="sb-d muted">{tr("AgentPage.as_usual")}</span>;
   const good = lowerBetter ? d < 0 : d > 0;
   const txt = unit === 'time' ? mmss(Math.abs(d)) : Math.abs(Math.round(d));
-  return <span className={`sb-d ${good ? 'good' : 'bad'}`}>{d < 0 ? '−' : '+'}{txt} к неделе</span>;
+  return <span className={`sb-d ${good ? 'good' : 'bad'}`}>{d < 0 ? '−' : '+'}{txt} {tr("AgentPage.to_the_week")}</span>;
 }
 function Scoreboard() {
   const [sb, setSb] = useState(memo.sb || null);
@@ -917,65 +906,65 @@ function Scoreboard() {
   const learnWeek = days.reduce((a, d) => ({ n: a.n + ((d.learn || {}).new || 0), r: a.r + ((d.learn || {}).reused || 0) }), { n: 0, r: 0 });
   const gMax = Math.max(1, ...days.map((d) => total(d.guess)));
   if (!lf && !days.some((d) => d.runs)) {
-    return <div className="card sb"><h3>📊 Табло</h3><div className="muted small-t">Метрики появятся после первого прогона с новой версией агента.</div></div>;
+    return <div className="card sb"><h3>{tr("AgentPage.board")}</h3><div className="muted small-t">{tr("AgentPage.metrics_will_appear_after_the")}</div></div>;
   }
   return (
     <div className="card sb">
       <div className="sec-head">
-        <h3>📊 Табло</h3>
-        {lf && <span className="muted small-t">полный цикл {new Date(lf.at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>}
+        <h3>{tr("AgentPage.board")}</h3>
+        {lf && <span className="muted small-t">{tr("AgentPage.full_cycle_2")} {new Date(lf.at).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>}
       </div>
       <div className="sb-grid">
         <div className="sb-tile">
-          <div className="sb-t">⚡ Скорость</div>
+          <div className="sb-t">{tr("AgentPage.speed")}</div>
           <b>{lf ? mmss(lf.secs) : '—'}</b>
           <Delta now={lf?.secs} base={wk?.secs} unit="time" />
           {lf && (
             <details>
-              <summary className="muted small-t">этапы</summary>
+              <summary className="muted small-t">{tr("AgentPage.stages")}</summary>
               {Object.entries(lf.stages || {}).map(([n, v]) => (
                 <div key={n} className="sb-row small-t"><span>{n}</span><span>{mmss(v)}{wk?.stages?.[n] != null && <span className="muted"> / {mmss(wk.stages[n])}</span>}</span></div>
               ))}
-              {wk && <div className="muted small-t">через / — среднее за неделю ({wk.runs})</div>}
+              {wk && <div className="muted small-t">{tr("AgentPage.vs_the_weekly_average")}{wk.runs})</div>}
             </details>
           )}
         </div>
         <div className="sb-tile">
-          <div className="sb-t">🎯 Точность</div>
+          <div className="sb-t">{tr("AgentPage.accuracy_2")}</div>
           <b>{lf ? lf.guesses : '—'}</b>
-          <span className="muted small-t">угадываний за цикл</span>
+          <span className="muted small-t">{tr("AgentPage.guesses_per_cycle")}</span>
           <Delta now={lf?.guesses} base={wk?.guesses} />
-          <div className="sb-bars" title="угадывания по дням, 7 дней">
+          <div className="sb-bars" title={tr("AgentPage.guesses_by_day_7_days")}>
             {days.map((d) => <i key={d.day} style={{ height: `${Math.max(4, (total(d.guess) / gMax) * 100)}%` }} />)}
           </div>
           {lf && (
             <details>
-              <summary className="muted small-t">из чего</summary>
+              <summary className="muted small-t">{tr("AgentPage.from_what")}</summary>
               {Object.entries(lf.guess || {}).filter(([k, v]) => v && GUESS_L[k]).map(([k, v]) => (
                 <div key={k} className="sb-row small-t"><span>{GUESS_L[k]}</span><span>{v}</span></div>
               ))}
               {lf.text > 0 && (
-                <div className="sb-row small-t muted" title="Экран узнан по надписи (сон L2M, выбор персонажа) - это не угадывание">
-                  <span>узнал по тексту (норма)</span><span>{lf.text}</span>
+                <div className="sb-row small-t muted" title={tr("AgentPage.the_screen_was_recognized_by")}>
+                  <span>{tr("AgentPage.recognized_by_text_normal")}</span><span>{lf.text}</span>
                 </div>
               )}
             </details>
           )}
         </div>
         <div className="sb-tile">
-          <div className="sb-t">🧠 Обучение</div>
+          <div className="sb-t">{tr("AgentPage.learning_3")}</div>
           <b>{learnWeek.n}</b>
-          <span className="muted small-t">новых правил за неделю</span>
-          <span className="muted small-t">применено выученного: {learnWeek.r}</span>
+          <span className="muted small-t">{tr("AgentPage.new_rules_this_week")}</span>
+          <span className="muted small-t">{tr("AgentPage.learned_applied")} {learnWeek.r}</span>
         </div>
         <div className="sb-tile">
-          <div className="sb-t">🙋 Автономность</div>
+          <div className="sb-t">{tr("AgentPage.autonomy")}</div>
           <b>{humToday}</b>
-          <span className="muted small-t">твоих вмешательств сегодня</span>
+          <span className="muted small-t">{tr("AgentPage.your_interventions_today")}</span>
           <Delta now={humToday} base={humAvg} />
           {humToday > 0 && (
             <details>
-              <summary className="muted small-t">какие</summary>
+              <summary className="muted small-t">{tr("AgentPage.which")}</summary>
               {Object.entries(today.human || {}).filter(([, v]) => v).map(([k, v]) => (
                 <div key={k} className="sb-row small-t"><span>{HUMAN_L[k] || k}</span><span>{v}</span></div>
               ))}
@@ -985,7 +974,7 @@ function Scoreboard() {
       </div>
       {(sb.weak || []).length > 0 && (
         <div className="sb-weak">
-          <div className="muted small-t">🔧 Что чинить первым (за неделю)</div>
+          <div className="muted small-t">{tr("AgentPage.what_to_fix_first_this")}</div>
           {sb.weak.slice(0, 5).map((w) => (
             <div key={w.k} className="sb-row small-t" title={w.k}><span>{weakLabel(w.k)}</span><span className="muted">×{w.n}</span></div>
           ))}
@@ -996,11 +985,11 @@ function Scoreboard() {
 }
 
 const TABS = [
-  ['pult', 'Пульт'],
-  ['acc', 'Аккаунты'],
-  ['scen', 'Сценарии'],
-  ['ai', 'Команда ИИ'],
-  ['log', 'Журнал'],
+  ['pult', tr("AgentPage.control_panel")],
+  ['acc', tr("AgentPage.accounts")],
+  ['scen', tr("AgentPage.scenarios_2")],
+  ['ai', tr("AgentPage.ai_team")],
+  ['log', tr("AgentPage.journal")],
 ];
 const TAB_KEY = 'pcTab';
 
@@ -1080,8 +1069,8 @@ export default function AgentPage({ diamonds }) {
   }, [open]);
 
   const send = async (kind) => {
-    if (kind === 'full' && !window.confirm('Запустить полный цикл? Все три игры будут пройдены заново (работающие окна тоже).')) return;
-    if (kind === 'offline_send' && !window.confirm('Отправить все открытые окна игр в офлайн-кач? Окна закроются, игры продолжат фармить без них.')) return;
+    if (kind === 'full' && !window.confirm(tr("AgentPage.start_the_full_cycle_all"))) return;
+    if (kind === 'offline_send' && !window.confirm(tr("AgentPage.send_all_open_game_windows"))) return;
     try {
       await api.agentCommand(kind);
       load();
@@ -1107,11 +1096,11 @@ export default function AgentPage({ diamonds }) {
 
   const statusLine = st
     ? st.online
-      ? `на связи${st.state && st.state !== 'idle'
-          ? ' · ' + (paused ? `⏸ «я играю» до ${st.state.slice(6)}` : st.state.replace('busy:', 'занят: '))
-          : ' · ждёт'}`
-      : `агент выключен${st.lastSeen ? ' · был ' + when(st.lastSeen) : ''}`
-    : 'проверяю…';
+      ? tr("AgentPage.online", { p0: st.state && st.state !== 'idle'
+          ? ' · ' + (paused ? tr("AgentPage.i_am_playing_until", { p0: st.state.slice(6) }) : st.state.replace('busy:', tr("AgentPage.busy")))
+          : tr("AgentPage.waiting") })
+      : tr("AgentPage.agent_is_off", { p0: st.lastSeen ? tr("AgentPage.was_online") + when(st.lastSeen) : '' })
+    : tr("AgentPage.checking");
 
   return (
     <div className="agent-page">
@@ -1130,14 +1119,14 @@ export default function AgentPage({ diamonds }) {
           <div className="card pult-head">
             <div className="sec-head">
               <div>
-                <div className={`agent-online ${st?.online ? 'on' : 'off'}`}>● Агент {statusLine}</div>
+                <div className={`agent-online ${st?.online ? 'on' : 'off'}`}>{tr("AgentPage.agent")} {statusLine}</div>
                 {pending && (
                   <div className="muted small-t">
-                    «{TITLES[pending.kind] || pending.kind}»: {pending.status === 'running' ? 'выполняется' : st && !st.online ? 'выполнится, когда агент запустится' : 'ждёт ПК'}
+                    «{TITLES[pending.kind] || pending.kind}»: {pending.status === 'running' ? tr("AgentPage.running") : st && !st.online ? tr("AgentPage.will_run_when_the_agent") : tr("AgentPage.waiting_for_the_pc")}
                   </div>
                 )}
               </div>
-              {busy && <button className="agent-stop small" onClick={() => send('stop')}>⏹ Стоп</button>}
+              {busy && <button className="agent-stop small" onClick={() => send('stop')}>{tr("AgentPage.stop_2")}</button>}
             </div>
             {gameSum.length > 0 && (
               <div className="game-sum">
@@ -1152,10 +1141,10 @@ export default function AgentPage({ diamonds }) {
             {st?.health && (
               <details className="hint">
                 <summary className={warns.length ? 'agent-warn' : ''}>
-                  {warns.length ? `⚠️ ${warns.join(' · ')}` : '🖥 ПК в порядке'}
+                  {warns.length ? `⚠️ ${warns.join(' · ')}` : tr("AgentPage.pc_is_fine")}
                 </summary>
                 <div className="muted small-t">
-                  {healthText(st.health)}{Date.now() - st.health.at > 15 * 60 * 1000 && ' · данные устарели'}
+                  {healthText(st.health)}{Date.now() - st.health.at > 15 * 60 * 1000 && tr("AgentPage.data_is_outdated")}
                 </div>
               </details>
             )}
@@ -1164,19 +1153,19 @@ export default function AgentPage({ diamonds }) {
 
           {asks.length > 0 && (
             <details className="card asks">
-              <summary><b>❓ Нужно ваше решение · {asks.length}</b></summary>
+              <summary><b>{tr("AgentPage.your_decision_is_needed")} {asks.length}</b></summary>
               {asks.map((d) => <AiDecision key={d.id} d={d} onDone={loadDecs} />)}
             </details>
           )}
 
           <div className="card">
             <div className="pult-main">
-              <button onClick={() => send('check')} disabled={!!pending} title={KINDS[0].hint}>Проверить игры</button>
+              <button onClick={() => send('check')} disabled={!!pending} title={KINDS[0].hint}>{tr("AgentPage.check_the_games")}</button>
               <div className="pult-diamonds">{diamonds}</div>
             </div>
             <div className="pult-more">
               <details className="drop">
-                <summary>Запустить ▾</summary>
+                <summary>{tr("AgentPage.run")}</summary>
                 <div className="drop-list">
                   {KINDS.filter((k) => k.kind !== 'check').map((k) => (
                     <button key={k.kind} className="ghost" title={k.hint || ''} onClick={() => send(k.kind)} disabled={!!pending}>{k.label}</button>
@@ -1184,12 +1173,12 @@ export default function AgentPage({ diamonds }) {
                 </div>
               </details>
               <details className="drop">
-                <summary>{paused ? `⏸ до ${st.state.slice(6)} ▾` : 'Я играю ▾'}</summary>
+                <summary>{paused ? tr("AgentPage.until_2", { p0: st.state.slice(6) }) : tr("AgentPage.i_am_playing")}</summary>
                 <div className="drop-list">
-                  {[['pause1', '1 час'], ['pause2', '2 часа'], ['pause4', '4 часа']].map(([k, l]) => (
-                    <button key={k} className="ghost" onClick={() => send(k)} disabled={!!pending}>Пауза на {l}</button>
+                  {[['pause1', tr("AgentPage.1_hour")], ['pause2', tr("AgentPage.2_hours")], ['pause4', tr("AgentPage.4_hours")]].map(([k, l]) => (
+                    <button key={k} className="ghost" onClick={() => send(k)} disabled={!!pending}>{tr("AgentPage.pause_for")} {l}</button>
                   ))}
-                  {paused && <button onClick={() => send('resume')} disabled={!!pending}>Снять паузу</button>}
+                  {paused && <button onClick={() => send('resume')} disabled={!!pending}>{tr("AgentPage.cancel_the_pause")}</button>}
                 </div>
               </details>
             </div>
@@ -1198,8 +1187,8 @@ export default function AgentPage({ diamonds }) {
           {runs.length > 0 && (
             <div className="card">
               <div className="sec-head">
-                <h3>Последнее</h3>
-                <button className="ghost small" onClick={() => setTab('log')}>весь журнал</button>
+                <h3>{tr("AgentPage.latest")}</h3>
+                <button className="ghost small" onClick={() => setTab('log')}>{tr("AgentPage.the_whole_journal")}</button>
               </div>
               {runs.slice(0, 3).map((r) => (
                 <button type="button" key={r.id} className="run-row"

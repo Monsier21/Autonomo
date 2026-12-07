@@ -1,11 +1,12 @@
+import { tr } from './i18n';
 const round2 = (n) => Math.round(n * 100) / 100;
 
 // Units in which the FP rate is set: per 1 piece, per 1k (1,000) or per 1kk (1,000,000).
 // The "Gross" amount is entered in the same units (for example, 12.47 at a per-1kk rate = 12.47 kk).
 export const RATE_UNITS = [
-  { value: 1, label: 'за 1 шт', short: '1 шт', suffix: '' },
-  { value: 1000, label: 'за 1к', short: '1к', suffix: '/1к' },
-  { value: 1000000, label: 'за 1кк', short: '1кк', suffix: '/1кк' },
+  { value: 1, label: tr("calc.per_1_pc"), short: tr("calc.1_pc"), suffix: '' },
+  { value: 1000, label: tr("calc.per_1k"), short: tr("calc.1k"), suffix: tr("calc.1k_2") },
+  { value: 1000000, label: tr("calc.per_1kk"), short: tr("calc.1kk"), suffix: tr("calc.1kk_2") },
 ];
 
 // Auction fee of a specific game; if the game has none, the default fee is used
@@ -41,9 +42,9 @@ export function serverGroups(accounts) {
 
 // Rate currency of the game: RUB (default), UAH or USD
 export const RATE_CURRENCIES = [
-  { value: 'RUB', label: 'руб', symbol: '₽' },
-  { value: 'UAH', label: 'грн', symbol: '₴' },
-  { value: 'USD', label: 'доллар', symbol: '$' },
+  { value: 'RUB', label: tr("calc.rub"), symbol: '₽' },
+  { value: 'UAH', label: tr("calc.uah"), symbol: '₴' },
+  { value: 'USD', label: tr("calc.dollar"), symbol: '$' },
 ];
 export function currencyFor(game, settings) {
   const c = (settings.game_currencies || {})[game];

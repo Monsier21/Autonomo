@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { api } from '../api.js';
 
+import { tr } from '../i18n';
 // A copy of all data in one file (JSON) and loading it back. Loading deletes nothing.
 export default function DataBackup({ onImported }) {
   const fileRef = useRef(null);
@@ -19,7 +20,7 @@ export default function DataBackup({ onImported }) {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      setMsg('Файл сохранён. Скриншоты продаж в него не входят: они лежат в резервных копиях базы.');
+      setMsg(tr("DataBackup.file_saved_sale_screenshots_are"));
     } catch (e) {
       setMsg(e.message);
     } finally {
@@ -35,16 +36,16 @@ export default function DataBackup({ onImported }) {
     try {
       data = JSON.parse(await f.text());
     } catch {
-      setMsg('Не удалось прочитать файл: это не JSON.');
+      setMsg(tr("DataBackup.could_not_read_the_file"));
       return;
     }
     const n = Array.isArray(data.accounts) ? data.accounts.length : 0;
-    if (!confirm(`Загрузить данные из файла (аккаунтов: ${n})?\nНичего не удаляется: найденные аккаунты обновятся по количеству, недостающие добавятся.`)) return;
+    if (!confirm(tr("DataBackup.load_data_from_the_file", { n }))) return;
     setBusy(true);
     setMsg('');
     try {
       const r = await api.importData(data);
-      setMsg(`Готово: аккаунтов добавлено ${r.accounts_new}, обновлено ${r.accounts_updated}, продаж добавлено ${r.sales_new}, замеров ${r.history_new}.`);
+      setMsg(tr("DataBackup.done_accounts_added_updated_sales", { accounts_new: r.accounts_new, accounts_updated: r.accounts_updated, sales_new: r.sales_new, history_new: r.history_new }));
       await onImported();
     } catch (err) {
       setMsg(err.message);
@@ -55,11 +56,11 @@ export default function DataBackup({ onImported }) {
 
   return (
     <div className="card data-backup">
-      <h3>Копия данных</h3>
-      <p className="muted">Скачайте все аккаунты, настройки, продажи и историю алмазов одним файлом или загрузите такой файл на другом компьютере.</p>
+      <h3>{tr("DataBackup.data_copy")}</h3>
+      <p className="muted">{tr("DataBackup.download_all_accounts_settings_sales")}</p>
       <div className="data-backup-btns">
-        <button type="button" className="ghost" onClick={exportAll} disabled={busy}>Скачать копию</button>
-        <button type="button" className="ghost" onClick={() => fileRef.current?.click()} disabled={busy}>Загрузить из файла</button>
+        <button type="button" className="ghost" onClick={exportAll} disabled={busy}>{tr("DataBackup.download_a_copy")}</button>
+        <button type="button" className="ghost" onClick={() => fileRef.current?.click()} disabled={busy}>{tr("DataBackup.load_from_a_file")}</button>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onFile} />
       </div>
       {msg && <div className="muted data-backup-msg">{msg}</div>}

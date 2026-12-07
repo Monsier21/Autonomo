@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { calc, grossFromNet } from '../calc.js';
 import { fmtAmount, fmtMoney, fmtSize, fmtUsd, roundAmount } from '../format.js';
 
+import { tr } from '../i18n';
 const MAX_FILES = 10;
 const MAX_SIZE = 10 * 1024 * 1024;
 const PREVIEWABLE = /^image\/(png|jpeg|gif|webp|bmp)$/;
@@ -95,8 +96,8 @@ export default function SoldModal({ account, currency, settings, onClose, onDone
     itemsRef.current = next;
     setItems(next);
     const msgs = [];
-    if (over) msgs.push(`Максимум ${MAX_FILES} файлов, лишних пропущено: ${over}`);
-    if (big) msgs.push(`Файлов больше 10 МБ пропущено: ${big}`);
+    if (over) msgs.push(tr("SoldModal.at_most_files_extra_skipped", { MAX_FILES, over }));
+    if (big) msgs.push(tr("SoldModal.files_larger_than_10_mb", { big }));
     setError(msgs.join('. '));
   }, []);
 
@@ -134,7 +135,7 @@ export default function SoldModal({ account, currency, settings, onClose, onDone
 
   const confirmSale = async () => {
     if (!netValid) {
-      setError(`Введите «Чистыми» от 0 до ${fmtAmount(netCap, settings.rate_unit)}`);
+      setError(tr("SoldModal.enter_net_from_0_to", { p0: fmtAmount(netCap, settings.rate_unit) }));
       return;
     }
     setBusy(true);
@@ -160,19 +161,19 @@ export default function SoldModal({ account, currency, settings, onClose, onDone
       <div className="modal">
         <div className="modal-head">
           <div>
-            <h3>Продано</h3>
+            <h3>{tr("SoldModal.sold")}</h3>
             <div className="muted">
               {account.nickname} · {account.game}
               {account.server ? ` · ${account.server}` : ''}
             </div>
           </div>
-          <button type="button" className="ghost icon-btn" onClick={onClose} disabled={busy} aria-label="Закрыть">
+          <button type="button" className="ghost icon-btn" onClick={onClose} disabled={busy} aria-label={tr("SoldModal.close")}>
             ×
           </button>
         </div>
 
         <label className="field sale-net-field">
-          Чистыми к продаже
+          {tr("SoldModal.net_to_sell")}
           <input
             type="number"
             step="any"
@@ -185,19 +186,19 @@ export default function SoldModal({ account, currency, settings, onClose, onDone
 
         <div className="sale-summary">
           <div>
-            <span className="muted">Грязными</span>
+            <span className="muted">{tr("SoldModal.gross")}</span>
             <b>{netValid ? fmtAmount(soldGross, settings.rate_unit) : '—'}</b>
           </div>
           <div>
-            <span className="muted">Чистыми</span>
+            <span className="muted">{tr("SoldModal.net")}</span>
             <b>{netValid ? fmtAmount(r.net, settings.rate_unit) : '—'}</b>
           </div>
           <div>
-            <span className="muted">Руб</span>
+            <span className="muted">{tr("SoldModal.rub")}</span>
             <b>{netValid ? fmtMoney(r.rub, settings.rate_unit) : '—'}</b>
           </div>
           <div>
-            <span className="muted">Грн</span>
+            <span className="muted">{tr("SoldModal.uah")}</span>
             <b>{netValid ? fmtMoney(r.uah, settings.rate_unit) : '—'}</b>
           </div>
           <div>
@@ -207,24 +208,23 @@ export default function SoldModal({ account, currency, settings, onClose, onDone
         </div>
 
         {!netValid && (
-          <p className="modal-warn">Чистыми должно быть больше 0 и не больше {fmtAmount(netCap, settings.rate_unit)} (вся доступная сумма).</p>
+          <p className="modal-warn">{tr("SoldModal.net_must_be_greater_than")} {fmtAmount(netCap, settings.rate_unit)} {tr("SoldModal.the_whole_available_amount")}</p>
         )}
         {netValid && isPartial && (
           <p className="modal-hint">
-            Продаём часть: «Грязными» уменьшится на {fmtAmount(soldGross, settings.rate_unit)}, остаток{' '}
-            {fmtAmount(remainingGross, settings.rate_unit)} ({fmtAmount(remainingR.net, settings.rate_unit)} чистыми)
-            останется доступен для следующей продажи. Запись попадёт в «Историю продаж».
+            {tr("SoldModal.selling_a_part_gross_will")} {fmtAmount(soldGross, settings.rate_unit)}{tr("SoldModal.remainder")}{' '}
+            {fmtAmount(remainingGross, settings.rate_unit)} ({fmtAmount(remainingR.net, settings.rate_unit)} {tr("SoldModal.net_will_remain_available_for")}
           </p>
         )}
         {netValid && !isPartial && (
-          <p className="modal-hint">После подтверждения «Грязными» станет 0, а продажа попадёт в «Историю продаж».</p>
+          <p className="modal-hint">{tr("SoldModal.after_confirmation_gross_becomes_0")}</p>
         )}
         {!Number(settings.rate) && (
-          <p className="modal-warn">Курс игры не задан: руб, грн и $ в истории сохранятся нулевыми.</p>
+          <p className="modal-warn">{tr("SoldModal.the_game_rate_is_not")}</p>
         )}
 
         <input
-          placeholder="Комментарий (необязательно)"
+          placeholder={tr("SoldModal.comment_optional")}
           value={note}
           maxLength={1000}
           onChange={(e) => setNote(e.target.value)}
@@ -252,9 +252,9 @@ export default function SoldModal({ account, currency, settings, onClose, onDone
             addFiles(e.dataTransfer.files);
           }}
         >
-          <div className="dz-title">Скриншоты и файлы · необязательно</div>
+          <div className="dz-title">{tr("SoldModal.screenshots_and_files_optional")}</div>
           <div className="muted">
-            Вставьте из буфера (Ctrl+V), перетащите сюда или нажмите, чтобы выбрать · {items.length}/{MAX_FILES}
+            {tr("SoldModal.paste_from_the_clipboard_ctrl")} {items.length}/{MAX_FILES}
           </div>
           <input
             ref={inputRef}
@@ -275,10 +275,10 @@ export default function SoldModal({ account, currency, settings, onClose, onDone
                 {it.url ? (
                   <img src={it.url} alt={it.file.name} />
                 ) : (
-                  <div className="file-ico">{(it.file.name.split('.').pop() || 'файл').slice(0, 5).toUpperCase()}</div>
+                  <div className="file-ico">{(it.file.name.split('.').pop() || tr("SoldModal.file")).slice(0, 5).toUpperCase()}</div>
                 )}
                 <div className="thumb-name">{it.file.name}</div>
-                <button type="button" className="thumb-x" onClick={() => removeItem(it.id)} aria-label="Убрать файл">
+                <button type="button" className="thumb-x" onClick={() => removeItem(it.id)} aria-label={tr("SoldModal.remove_the_file")}>
                   ×
                 </button>
               </div>
@@ -290,10 +290,10 @@ export default function SoldModal({ account, currency, settings, onClose, onDone
 
         <div className="modal-actions">
           <button type="button" className="ghost" onClick={onClose} disabled={busy}>
-            Отмена
+            {tr("SoldModal.cancel")}
           </button>
           <button type="button" className="btn-sold big" onClick={confirmSale} disabled={busy || !netValid}>
-            {busy ? 'Сохраняю…' : '✓ Подтвердить продажу'}
+            {busy ? tr("SoldModal.saving") : tr("SoldModal.confirm_the_sale")}
           </button>
         </div>
       </div>

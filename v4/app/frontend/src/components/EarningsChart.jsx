@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
-const MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+import { tr, locale } from '../i18n';
+const MON = [tr("EarningsChart.jan"), tr("EarningsChart.feb"), tr("EarningsChart.mar"), tr("EarningsChart.apr"), tr("EarningsChart.may"), tr("EarningsChart.jun"), tr("EarningsChart.jul"), tr("EarningsChart.aug"), tr("EarningsChart.sep"), tr("EarningsChart.oct"), tr("EarningsChart.nov"), tr("EarningsChart.dec")];
 const N = 12;
 
 const startOfWeek = (d) => {
@@ -10,11 +11,11 @@ const startOfWeek = (d) => {
 };
 const compact = (v) => {
   const a = Math.abs(v);
-  if (a >= 1e6) return `${(v / 1e6).toFixed(1).replace('.', ',')}м`;
-  if (a >= 1000) return `${(v / 1000).toFixed(a >= 10000 ? 0 : 1).replace('.', ',')}к`;
+  if (a >= 1e6) return tr("EarningsChart.m", { p0: (v / 1e6).toFixed(1).replace('.', ',') });
+  if (a >= 1000) return tr("EarningsChart.k", { p0: (v / 1000).toFixed(a >= 10000 ? 0 : 1).replace('.', ',') });
   return String(Math.round(v));
 };
-const money = (v, cur) => v.toLocaleString('ru-RU', { maximumFractionDigits: cur === 'usd' ? 2 : 0 });
+const money = (v, cur) => v.toLocaleString(locale(), { maximumFractionDigits: cur === 'usd' ? 2 : 0 });
 const SYM = { uah: '₴', rub: '₽', usd: '$' };
 
 // Earnings by weeks or months (last 12) and the share of games. Computed from the sales history.
@@ -76,11 +77,11 @@ export default function EarningsChart({ sales }) {
   return (
     <div className="card earn">
       <div className="earn-head">
-        <h3>Заработок</h3>
+        <h3>{tr("EarningsChart.earnings")}</h3>
         <div className="earn-ctrl">
           <div className="seg">
-            <button type="button" className={period === 'week' ? 'on' : ''} onClick={() => setPeriod('week')}>Недели</button>
-            <button type="button" className={period === 'month' ? 'on' : ''} onClick={() => setPeriod('month')}>Месяцы</button>
+            <button type="button" className={period === 'week' ? 'on' : ''} onClick={() => setPeriod('week')}>{tr("EarningsChart.weeks")}</button>
+            <button type="button" className={period === 'month' ? 'on' : ''} onClick={() => setPeriod('month')}>{tr("EarningsChart.months")}</button>
           </div>
           <div className="seg">
             {['uah', 'rub', 'usd'].map((c) => (
@@ -90,10 +91,10 @@ export default function EarningsChart({ sales }) {
         </div>
       </div>
       <div className="muted earn-total">
-        За {N} {period === 'week' ? 'недель' : 'месяцев'}: <b>{money(data.total, cur)} {SYM[cur]}</b>
+        {tr("EarningsChart.last")} {N} {period === 'week' ? tr("EarningsChart.weeks_2") : tr("EarningsChart.months_2")}: <b>{money(data.total, cur)} {SYM[cur]}</b>
       </div>
       <div ref={wrapRef} style={{ width: '100%' }}>
-      <svg className="earn-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Заработок по периодам">
+      <svg className="earn-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tr("EarningsChart.earnings_by_period")}>
         <line x1="0" x2={W} y1={H - padB} y2={H - padB} stroke="rgba(255,255,255,0.12)" />
         {data.buckets.map((b, i) => {
           const h = ((H - padB - padT) * b.value) / max;

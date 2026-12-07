@@ -6,6 +6,7 @@ import { fmt2, fmtAmount, fmtMoney, fmtDate, fmtDateTime, fmtSize, fmtTime, fmtR
 import { unitSuffix, currencySymbol } from '../calc.js';
 import { IconClip } from '../components/Icons.jsx';
 
+import { tr } from '../i18n';
 const VIEWABLE = /^image\/(png|jpeg|gif|webp|bmp)$/;
 const isViewable = (f) => VIEWABLE.test(f.mime);
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -14,10 +15,10 @@ const ymd = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const PERIODS = [
-  { key: 'all', label: 'Всё время' },
-  { key: 'today', label: 'Сегодня' },
-  { key: '7', label: '7 дней' },
-  { key: '30', label: '30 дней' },
+  { key: 'all', label: tr("SalesHistory.all_time") },
+  { key: 'today', label: tr("SalesHistory.today") },
+  { key: '7', label: tr("SalesHistory.7_days") },
+  { key: '30', label: tr("SalesHistory.30_days") },
 ];
 
 function presetRange(key) {
@@ -33,11 +34,11 @@ function presetRange(key) {
 
 const byDate = (a, b) => new Date(b.sold_at) - new Date(a.sold_at) || b.id - a.id;
 const SORTS = {
-  date_desc: { label: 'Сначала новые', fn: byDate },
-  date_asc: { label: 'Сначала старые', fn: (a, b) => -byDate(a, b) },
-  uah_desc: { label: 'Сумма в грн: больше → меньше', fn: (a, b) => b.uah - a.uah || byDate(a, b) },
-  uah_asc: { label: 'Сумма в грн: меньше → больше', fn: (a, b) => a.uah - b.uah || byDate(a, b) },
-  game: { label: 'По игре', fn: (a, b) => a.game.localeCompare(b.game, 'ru') || byDate(a, b) },
+  date_desc: { label: tr("SalesHistory.newest_first"), fn: byDate },
+  date_asc: { label: tr("SalesHistory.oldest_first"), fn: (a, b) => -byDate(a, b) },
+  uah_desc: { label: tr("SalesHistory.amount_in_uah_high_low"), fn: (a, b) => b.uah - a.uah || byDate(a, b) },
+  uah_asc: { label: tr("SalesHistory.amount_in_uah_low_high"), fn: (a, b) => a.uah - b.uah || byDate(a, b) },
+  game: { label: tr("SalesHistory.by_game"), fn: (a, b) => a.game.localeCompare(b.game, 'ru') || byDate(a, b) },
 };
 
 async function downloadFile(saleId, f) {
@@ -131,7 +132,7 @@ function FilesViewer({ sale, onClose }) {
             </div>
             {sale.note && <div className="viewer-note">{sale.note}</div>}
           </div>
-          <button type="button" className="ghost icon-btn" onClick={onClose} aria-label="Закрыть">
+          <button type="button" className="ghost icon-btn" onClick={onClose} aria-label={tr("SalesHistory.close")}>
             ×
           </button>
         </div>
@@ -151,7 +152,7 @@ function FilesViewer({ sale, onClose }) {
             ))}
           </div>
         )}
-        {failed && <div className="error">Часть изображений не удалось загрузить</div>}
+        {failed && <div className="error">{tr("SalesHistory.some_images_could_not_be")}</div>}
 
         {others.length > 0 && (
           <div className="file-list">
@@ -172,17 +173,17 @@ function FilesViewer({ sale, onClose }) {
             setActive(null);
           }}
         >
-          <button type="button" className="ghost icon-btn lb-close" onClick={() => setActive(null)} aria-label="Закрыть">
+          <button type="button" className="ghost icon-btn lb-close" onClick={() => setActive(null)} aria-label={tr("SalesHistory.close")}>
             ×
           </button>
           {images.length > 1 && (
-            <button type="button" className="lb-nav prev" onClick={step(-1)} aria-label="Предыдущий">
+            <button type="button" className="lb-nav prev" onClick={step(-1)} aria-label={tr("SalesHistory.previous")}>
               ‹
             </button>
           )}
           <img src={urls[cur.id]} alt={cur.name} onClick={(e) => e.stopPropagation()} />
           {images.length > 1 && (
-            <button type="button" className="lb-nav next" onClick={step(1)} aria-label="Следующий">
+            <button type="button" className="lb-nav next" onClick={step(1)} aria-label={tr("SalesHistory.next")}>
               ›
             </button>
           )}
@@ -191,7 +192,7 @@ function FilesViewer({ sale, onClose }) {
               {cur.name} · {active + 1}/{images.length}
             </span>
             <button type="button" onClick={() => downloadFile(sale.id, cur)}>
-              Скачать
+              {tr("SalesHistory.download")}
             </button>
           </div>
         </div>
@@ -264,7 +265,7 @@ export default function SalesHistory() {
   // Undoing a sale is available for a day while the account exists: the amount returns to "Gross"
   const canUndo = (s) => s.account_id && Date.now() - new Date(s.sold_at).getTime() < 24 * 3600 * 1000;
   const undo = async (s) => {
-    const msg = `Отменить продажу и вернуть ${fmtAmount(s.amount, s.rate_unit)} ${s.currency} в «Грязными» аккаунта ${s.nickname}?`;
+    const msg = tr("SalesHistory.undo_the_sale_and_return", { p0: fmtAmount(s.amount, s.rate_unit), currency: s.currency, nickname: s.nickname });
     if (!confirm(msg)) return;
     try {
       await api.undoSale(s.id);
@@ -275,7 +276,7 @@ export default function SalesHistory() {
   };
 
   const remove = async (s) => {
-    const msg = `Удалить запись о продаже (${s.nickname}, ${s.game}) вместе со скриншотами? Значение «Грязными» в таблице не вернётся.`;
+    const msg = tr("SalesHistory.delete_the_sale_record_together", { nickname: s.nickname, game: s.game });
     if (!confirm(msg)) return;
     try {
       await api.deleteSale(s.id);
@@ -288,21 +289,21 @@ export default function SalesHistory() {
   if (error) {
     return (
       <div className="card error-card">
-        <strong>Не удалось загрузить историю: {error}</strong>
-        <button onClick={load}>Повторить</button>
+        <strong>{tr("SalesHistory.could_not_load_the_history")} {error}</strong>
+        <button onClick={load}>{tr("SalesHistory.retry")}</button>
       </div>
     );
   }
-  if (!sales) return <div className="empty">Загрузка…</div>;
+  if (!sales) return <div className="empty">{tr("SalesHistory.loading")}</div>;
 
   return (
     <>
       <div className="card filters">
         <div className="filter-grid">
           <label className="field">
-            Игра
+            {tr("SalesHistory.game")}
             <select value={game} onChange={(e) => setGame(e.target.value)}>
-              <option value="">Все игры</option>
+              <option value="">{tr("SalesHistory.all_games")}</option>
               {games.map((g) => (
                 <option key={g} value={g}>
                   {g}
@@ -311,31 +312,31 @@ export default function SalesHistory() {
             </select>
           </label>
           <label className="field">
-            Поиск
+            {tr("SalesHistory.search")}
             <input
-              placeholder="Аккаунт, сервер, логин, комментарий"
+              placeholder={tr("SalesHistory.account_server_login_comment")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
           </label>
           <label className="field">
-            С даты
+            {tr("SalesHistory.from_date")}
             <DatePicker value={from} onChange={setFrom} max={to || undefined} />
           </label>
           <label className="field">
-            По дату
+            {tr("SalesHistory.to_date")}
             <DatePicker value={to} onChange={setTo} min={from || undefined} />
           </label>
           <label className="field">
-            Скриншоты
+            {tr("SalesHistory.screenshots")}
             <select value={shots} onChange={(e) => setShots(e.target.value)}>
-              <option value="">Все</option>
-              <option value="with">Со скриншотами</option>
-              <option value="without">Без скриншотов</option>
+              <option value="">{tr("SalesHistory.all")}</option>
+              <option value="with">{tr("SalesHistory.with_screenshots")}</option>
+              <option value="without">{tr("SalesHistory.without_screenshots")}</option>
             </select>
           </label>
           <label className="field">
-            Сортировка
+            {tr("SalesHistory.sorting")}
             <select value={sort} onChange={(e) => setSort(e.target.value)}>
               {Object.entries(SORTS).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -364,7 +365,7 @@ export default function SalesHistory() {
           })}
           {filtered && (
             <button type="button" className="chip" onClick={reset}>
-              Сбросить фильтры
+              {tr("SalesHistory.reset_filters")}
             </button>
           )}
         </div>
@@ -372,25 +373,25 @@ export default function SalesHistory() {
 
       <div className="hist-stats">
         <div className="stat">
-          <div className="muted">Продаж</div>
+          <div className="muted">{tr("SalesHistory.sales")}</div>
           <div className="stat-value">{list.length}</div>
         </div>
         <div className="stat">
-          <div className="muted">Всего, грн</div>
+          <div className="muted">{tr("SalesHistory.total_uah")}</div>
           <div className="stat-value">{fmt2(totalUah)}</div>
         </div>
         <div className="stat">
-          <div className="muted">Всего, $</div>
+          <div className="muted">{tr("SalesHistory.total")}</div>
           <div className="stat-value">{anyUsd ? fmt2(totalUsd) : '—'}</div>
         </div>
       </div>
 
       {sales.length === 0 ? (
         <div className="card empty">
-          Продаж пока нет. Нажмите «Продано» в строке аккаунта на странице игры, и запись появится здесь.
+          {tr("SalesHistory.there_are_no_sales_yet")}
         </div>
       ) : list.length === 0 ? (
-        <div className="card empty">По выбранным фильтрам ничего не найдено.</div>
+        <div className="card empty">{tr("SalesHistory.nothing_found_for_the_selected")}</div>
       ) : (
         <div className="card">
           <div className="table-wrap">
@@ -402,30 +403,30 @@ export default function SalesHistory() {
               </colgroup>
               <thead>
                 <tr>
-                  <th>Дата</th>
-                  <th>Игра</th>
-                  <th>Сервер</th>
-                  <th>Аккаунт</th>
-                  <th>Валюта</th>
-                  <th title="Сколько было в наличии">Продано</th>
-                  <th title="После комиссии аукциона">Чистыми</th>
-                  <th title="Курс на момент продажи, его валюта и за какое количество">Курс</th>
-                  <th>Руб</th>
-                  <th>Грн</th>
+                  <th>{tr("SalesHistory.date")}</th>
+                  <th>{tr("SalesHistory.game")}</th>
+                  <th>{tr("SalesHistory.server")}</th>
+                  <th>{tr("SalesHistory.account")}</th>
+                  <th>{tr("SalesHistory.currency")}</th>
+                  <th title={tr("SalesHistory.how_much_was_in_stock")}>{tr("SalesHistory.sold")}</th>
+                  <th title={tr("SalesHistory.after_the_auction_fee")}>{tr("SalesHistory.net")}</th>
+                  <th title={tr("SalesHistory.the_rate_at_the_time")}>{tr("SalesHistory.rate")}</th>
+                  <th>{tr("SalesHistory.rub")}</th>
+                  <th>{tr("SalesHistory.uah")}</th>
                   <th>$</th>
-                  <th>Скрины</th>
+                  <th>{tr("SalesHistory.shots")}</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
                 {list.map((s) => (
                   <tr key={s.id}>
-                    <td data-label="Дата" className="c-date" title={fmtDateTime(s.sold_at)}>
+                    <td data-label={tr("SalesHistory.date")} className="c-date" title={fmtDateTime(s.sold_at)}>
                       <div className="dt-date">{fmtDate(s.sold_at)}</div>
                       <div className="dt-time muted">{fmtTime(s.sold_at)}</div>
                     </td>
-                    <td data-label="Игра">{s.game}</td>
-                    <td data-label="Сервер">{s.server || '—'}</td>
+                    <td data-label={tr("SalesHistory.game")}>{s.game}</td>
+                    <td data-label={tr("SalesHistory.server")}>{s.server || '—'}</td>
                     <td className="c-nick">
                       <strong>{s.nickname}</strong>
                       {s.note && (
@@ -434,10 +435,10 @@ export default function SalesHistory() {
                         </div>
                       )}
                     </td>
-                    <td data-label="Валюта">{s.currency}</td>
-                    <td data-label="Продано" className="num">{fmtAmount(s.amount, s.rate_unit)}</td>
-                    <td data-label="Чистыми" className="num">{fmtAmount(s.net, s.rate_unit)}</td>
-                    <td data-label="Курс" className="num">
+                    <td data-label={tr("SalesHistory.currency")}>{s.currency}</td>
+                    <td data-label={tr("SalesHistory.sold")} className="num">{fmtAmount(s.amount, s.rate_unit)}</td>
+                    <td data-label={tr("SalesHistory.net")} className="num">{fmtAmount(s.net, s.rate_unit)}</td>
+                    <td data-label={tr("SalesHistory.rate")} className="num">
                       {s.rate ? (
                         <>
                           {fmtRate(s.rate)}
@@ -447,10 +448,10 @@ export default function SalesHistory() {
                         '—'
                       )}
                     </td>
-                    <td data-label="Руб" className="num">{fmtMoney(s.rub, s.rate_unit)}</td>
-                    <td data-label="Грн" className="num uah">{fmtMoney(s.uah, s.rate_unit)}</td>
-                    <td data-label="$" className="num">{s.usd_rate > 0 ? fmt2(s.usd) : '—'}</td>
-                    <td data-label="Скрины" className="c-shots">
+                    <td data-label={tr("SalesHistory.rub")} className="num c-hmoney">{fmtMoney(s.rub, s.rate_unit)}</td>
+                    <td data-label={tr("SalesHistory.uah")} className="num uah c-hmoney">{fmtMoney(s.uah, s.rate_unit)}</td>
+                    <td data-label="$" className="num c-hmoney">{s.usd_rate > 0 ? fmt2(s.usd) : '—'}</td>
+                    <td data-label={tr("SalesHistory.shots")} className="c-shots">
                       {s.files.length > 0 ? (
                         <button type="button" className="shots-btn" onClick={() => setViewer(s)}>
                           <IconClip /> {s.files.length}
@@ -459,13 +460,13 @@ export default function SalesHistory() {
                         <span className="muted">—</span>
                       )}
                       {canUndo(s) && (
-                        <button type="button" className="ghost undo-btn" title="Отменить продажу: вернуть сумму в «Грязными»" onClick={() => undo(s)}>
-                          ↩ Отменить
+                        <button type="button" className="ghost undo-btn" title={tr("SalesHistory.undo_the_sale_return_the")} onClick={() => undo(s)}>
+                          {tr("SalesHistory.undo")}
                         </button>
                       )}
                     </td>
                     <td className="c-actions">
-                      <button type="button" className="ghost" title="Удалить запись" onClick={() => remove(s)}>
+                      <button type="button" className="ghost" title={tr("SalesHistory.delete_the_record")} onClick={() => remove(s)}>
                         ×
                       </button>
                     </td>

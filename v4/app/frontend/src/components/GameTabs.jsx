@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { api } from '../api.js';
 
+import { tr } from '../i18n';
 // Game tabs: normal mode (favorites first, with a star) and "Order" mode:
 // dragging by ⋮⋮ (mouse and touch) and the "favorite" star. Saved with the "Done" button.
 export default function GameTabs({ games, favs, hrefFor, activeGame, onSaved }) {
@@ -64,7 +65,7 @@ export default function GameTabs({ games, favs, hrefFor, activeGame, onSaved }) 
             {g}
           </a>
         ))}
-        <button type="button" className="tab-edit-btn" onClick={start} title="Порядок вкладок и избранное" aria-label="Порядок вкладок и избранное">
+        <button type="button" className="tab-edit-btn" onClick={start} title={tr("GameTabs.tab_order_and_favorites")} aria-label={tr("GameTabs.tab_order_and_favorites")}>
           ⇅
         </button>
       </>
@@ -77,7 +78,7 @@ export default function GameTabs({ games, favs, hrefFor, activeGame, onSaved }) 
         <div key={g} data-game={g} className={`tab-edit-item ${dragging === g ? 'dragging' : ''}`}>
           <span
             className="drag-handle"
-            title="Перетащите"
+            title={tr("GameTabs.drag")}
             onPointerDown={(e) => {
               e.preventDefault();
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -94,15 +95,15 @@ export default function GameTabs({ games, favs, hrefFor, activeGame, onSaved }) 
             type="button"
             className={`star-btn ${favSet.has(g) ? 'on' : ''}`}
             onClick={() => toggleFav(g)}
-            aria-label={favSet.has(g) ? 'Убрать из избранного' : 'В избранное'}
-            title={favSet.has(g) ? 'Убрать из избранного' : 'В избранное'}
+            aria-label={favSet.has(g) ? tr("GameTabs.remove_from_favorites") : tr("GameTabs.add_to_favorites")}
+            title={favSet.has(g) ? tr("GameTabs.remove_from_favorites") : tr("GameTabs.add_to_favorites")}
           >
             {favSet.has(g) ? '★' : '☆'}
           </button>
         </div>
       ))}
-      <button type="button" className="tab-edit-done" onClick={done} disabled={saving}>Готово</button>
-      <div className="tab-edit-hint muted">Тяните за ⋮⋮, чтобы поменять порядок. Звёздочка - избранные, они идут первыми.</div>
+      <button type="button" className="tab-edit-done" onClick={done} disabled={saving}>{tr("GameTabs.done")}</button>
+      <div className="tab-edit-hint muted">{tr("GameTabs.drag_by_to_change_the")}</div>
     </>
   );
 }

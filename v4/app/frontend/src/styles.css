@@ -264,3 +264,8 @@ h2 { margin: 0 0 6px; }
 
 /* refresh-interface button - only in the mobile header (see responsive.css) */
 .refresh-btn { display: none; }
+
+/* Language switch (RU/EN): small, next to the other header buttons; on the login card - top right corner */
+.lang-btn { min-width: 38px; padding: 6px 8px; font-size: 12px; font-weight: 600; }
+.auth { position: relative; }
+.auth-lang { position: absolute; top: 12px; right: 12px; }

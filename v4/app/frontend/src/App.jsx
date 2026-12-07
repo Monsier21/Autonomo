@@ -18,6 +18,7 @@ import SalesHistory from './pages/SalesHistory.jsx';
 import Announcements from './pages/Announcements.jsx';
 import AgentPage from './pages/AgentPage.jsx';
 
+import { tr, getLang, setLang, locale } from './i18n';
 // ---------- Simple navigation via #hash ----------
 const gamePath = (g) => `#/game/${encodeURIComponent(g)}`;
 // Switching between tabs without reloading the page: on iPhone (an app from the "Home" screen) links #...
@@ -108,20 +109,21 @@ function AuthForm({ onAuth }) {
   return (
     <div className="auth-wrap">
       <form className="card auth" onSubmit={submit}>
+        <button className="ghost lang-btn auth-lang" title="Language / Язык" aria-label="Language" onClick={() => setLang(getLang() === 'ru' ? 'en' : 'ru')}>{getLang() === 'ru' ? 'EN' : 'RU'}</button>
         <h1>Game Tracker</h1>
-        <p className="muted">{mode === 'login' ? 'Вход в личный кабинет' : 'Создание кабинета'}</p>
-        <input placeholder="Логин" value={username} onChange={(e) => setUsername(e.target.value)} required />
+        <p className="muted">{mode === 'login' ? tr("App.sign_in_to_your_cabinet") : tr("App.creating_a_cabinet")}</p>
+        <input placeholder={tr("App.login")} value={username} onChange={(e) => setUsername(e.target.value)} required />
         <input
           type="password"
-          placeholder="Пароль (минимум 8 символов)"
+          placeholder={tr("App.password_at_least_8_characters")}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
         />
         {error && <div className="error">{error}</div>}
-        <button type="submit">{mode === 'login' ? 'Войти' : 'Зарегистрироваться'}</button>
+        <button type="submit">{mode === 'login' ? tr("App.sign_in") : tr("App.register")}</button>
         <button type="button" className="link" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
-          {mode === 'login' ? 'Нет аккаунта? Регистрация' : 'Уже есть кабинет? Войти'}
+          {mode === 'login' ? tr("App.no_account_register") : tr("App.already_have_a_cabinet_sign")}
         </button>
       </form>
     </div>
@@ -150,28 +152,27 @@ function GlobalSettings({ settings, onSaved }) {
   return (
     <details className="card settings-fold">
       <summary>
-        <span className="sf-title">⚙️ Курсы и комиссия</span>
+        <span className="sf-title">{tr("App.rates_and_fee")}</span>
         <span className="muted sf-sum">
-          1 ₽ = {settings.rub_to_uah} грн · 1 $ = {settings.usd_rate || '—'} грн · {settings.fee_percent}%
+          1 ₽ = {settings.rub_to_uah} {tr("App.uah_1")} {settings.usd_rate || '—'} {tr("App.uah")} {settings.fee_percent}%
         </span>
       </summary>
       <div className="settings">
       <label>
-        1 руб = грн
+        {tr("App.1_rub_uah")}
         <input type="number" step="any" value={rate} onChange={(e) => setRate(e.target.value)} />
       </label>
       <label>
-        1 $ = грн
+        {tr("App.1_uah")}
         <input type="number" step="any" value={usd} onChange={(e) => setUsd(e.target.value)} />
       </label>
       <label>
-        Комиссия по умолчанию, %
+        {tr("App.default_fee")}
         <input type="number" step="any" value={fee} onChange={(e) => setFee(e.target.value)} />
       </label>
-      {dirty && <button onClick={save}>Сохранить</button>}
+      {dirty && <button onClick={save}>{tr("App.save")}</button>}
       <span className="muted formula">
-        Курсы руб→грн и $→грн общие для всех игр. Пока курс доллара не задан, доллары не считаются.
-        Комиссия по умолчанию подставляется в новые игры, комиссию и курс ФП каждой игры можно задать на её странице.
+        {tr("App.the_rub_uah_and_uah")}
       </span>
       </div>
     </details>
@@ -219,21 +220,21 @@ function CurrencyRow({ account, currency, settings, lead, onRemove, removeTitle,
     <>
     <tr>
       {lead}
-      <td data-label="Валюта" className="c-cur">{currency.name}<DiamondsStamp account={account} /></td>
-      <td data-label="Грязными" className="c-gross">
+      <td data-label={tr("App.currency")} className="c-cur">{currency.name}<DiamondsStamp account={account} /></td>
+      <td data-label={tr("App.gross")} className="c-gross">
         <input type="number" inputMode="decimal" step="any" value={gross} onChange={(e) => setGross(e.target.value)} />
       </td>
-      <td data-label="Чистыми" className="c-net num">{fmtAmount(net, settings.rate_unit)}</td>
-      <td data-label="Курс" className="c-rate num"><RateText rate={settings.rate} unit={settings.rate_unit} currency={settings.rate_currency} /></td>
-      <td data-label="Руб" className="c-rub num">{fmtMoney(rub, settings.rate_unit)}</td>
-      <td data-label="Грн" className="c-grn num uah">{fmtMoney(uah, settings.rate_unit)}</td>
+      <td data-label={tr("App.net")} className="c-net num">{fmtAmount(net, settings.rate_unit)}</td>
+      <td data-label={tr("App.rate")} className="c-rate num"><RateText rate={settings.rate} unit={settings.rate_unit} currency={settings.rate_currency} /></td>
+      <td data-label={tr("App.rub")} className="c-rub num">{fmtMoney(rub, settings.rate_unit)}</td>
+      <td data-label={tr("App.uah_2")} className="c-grn num uah">{fmtMoney(uah, settings.rate_unit)}</td>
       <td data-label="$" className="c-usd num">{fmtUsd(usd, settings)}</td>
       <td className="c-actions">
         <div className="actions">
           <button
             className={`icon-only btn-save ${dirty ? '' : 'invisible'}`}
-            title="Сохранить"
-            aria-label="Сохранить"
+            title={tr("App.save")}
+            aria-label={tr("App.save")}
             disabled={!dirty}
             tabIndex={dirty ? 0 : -1}
             onClick={save}
@@ -245,14 +246,14 @@ function CurrencyRow({ account, currency, settings, lead, onRemove, removeTitle,
             disabled={dirty || !(Number(currency.amount) > 0)}
             title={
               dirty
-                ? 'Сначала сохраните изменения'
+                ? tr("App.save_the_changes_first")
                 : Number(currency.amount) > 0
-                  ? 'Записать продажу и обнулить «Грязными»'
-                  : 'Нечего продавать: «Грязными» = 0'
+                  ? tr("App.record_the_sale_and_zero")
+                  : tr("App.nothing_to_sell_gross_0")
             }
             onClick={() => setSoldOpen(true)}
           >
-            <IconCheck /> Продано
+            <IconCheck /> {tr("App.sold")}
           </button>
           {toggle}
           <button className="ghost icon-only btn-del" title={removeTitle} aria-label={removeTitle} onClick={onRemove}>×</button>
@@ -267,7 +268,7 @@ function CurrencyRow({ account, currency, settings, lead, onRemove, removeTitle,
         onClose={() => setSoldOpen(false)}
         onDone={(res) => {
           setSoldOpen(false);
-          window.dispatchEvent(new CustomEvent('sale-done', { detail: { id: res?.id, text: `Продано: ${account.nickname}` } }));
+          window.dispatchEvent(new CustomEvent('sale-done', { detail: { id: res?.id, text: tr("App.sold_2", { nickname: account.nickname }) } }));
           onChange();
         }}
       />
@@ -307,21 +308,21 @@ function AddCurrencyRow({ account, settings, lead, onRemove, onChange }) {
   return (
     <tr className="add-row">
       {lead}
-      <td data-label="Валюта" className="c-cur">
-        <input placeholder="Валюта" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={onEnter} />
+      <td data-label={tr("App.currency")} className="c-cur">
+        <input placeholder={tr("App.currency")} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={onEnter} />
       </td>
-      <td data-label="Грязными" className="c-gross">
-        <input type="number" inputMode="decimal" step="any" placeholder="Грязными" value={gross} onChange={(e) => setGross(e.target.value)} onKeyDown={onEnter} />
+      <td data-label={tr("App.gross")} className="c-gross">
+        <input type="number" inputMode="decimal" step="any" placeholder={tr("App.gross")} value={gross} onChange={(e) => setGross(e.target.value)} onKeyDown={onEnter} />
       </td>
-      <td data-label="Чистыми" className="c-net num muted">{gross ? fmtAmount(net, settings.rate_unit) : '—'}</td>
-      <td data-label="Курс" className="c-rate num muted"><RateText rate={settings.rate} unit={settings.rate_unit} currency={settings.rate_currency} /></td>
-      <td data-label="Руб" className="c-rub num muted">{gross && settings.rate ? fmtMoney(rub, settings.rate_unit) : '—'}</td>
-      <td data-label="Грн" className="c-grn num muted">{gross && settings.rate ? fmtMoney(uah, settings.rate_unit) : '—'}</td>
+      <td data-label={tr("App.net")} className="c-net num muted">{gross ? fmtAmount(net, settings.rate_unit) : '—'}</td>
+      <td data-label={tr("App.rate")} className="c-rate num muted"><RateText rate={settings.rate} unit={settings.rate_unit} currency={settings.rate_currency} /></td>
+      <td data-label={tr("App.rub")} className="c-rub num muted">{gross && settings.rate ? fmtMoney(rub, settings.rate_unit) : '—'}</td>
+      <td data-label={tr("App.uah_2")} className="c-grn num muted">{gross && settings.rate ? fmtMoney(uah, settings.rate_unit) : '—'}</td>
       <td data-label="$" className="c-usd num muted">{gross && settings.rate && settings.usd_rate ? fmt2(usd) : '—'}</td>
       <td className="c-actions">
         <div className="actions">
-          <button className="icon-only" onClick={add} title="Добавить запись">+</button>
-          <button className="ghost icon-only btn-del" title="Удалить аккаунт" aria-label="Удалить аккаунт" onClick={onRemove}>×</button>
+          <button className="icon-only" onClick={add} title={tr("App.add_a_record")}>+</button>
+          <button className="ghost icon-only btn-del" title={tr("App.delete_account")} aria-label={tr("App.delete_account")} onClick={onRemove}>×</button>
         </div>
       </td>
     </tr>
@@ -334,10 +335,10 @@ function updatedAgo(iso) {
   if (!iso) return null;
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
   let text;
-  if (mins < 1) text = 'только что';
-  else if (mins < 60) text = `${mins} мин назад`;
-  else if (mins < 60 * 24) text = `${Math.floor(mins / 60)} ч назад`;
-  else text = `${Math.floor(mins / (60 * 24))} дн назад`;
+  if (mins < 1) text = tr("App.just_now");
+  else if (mins < 60) text = tr("App.min_ago", { mins });
+  else if (mins < 60 * 24) text = tr("App.h_ago", { p0: Math.floor(mins / 60) });
+  else text = tr("App.d_ago", { p0: Math.floor(mins / (60 * 24)) });
   return { text, old: mins >= 60 * 24 };
 }
 
@@ -350,7 +351,7 @@ function ServerCell({ account, servers, onChange }) {
   const save = async () => {
     const v = val.trim();
     if (v === (account.server || '')) { setEdit(false); return; }
-    if (!window.confirm(`Перенести ${account.nickname} на сервер «${v || 'без сервера'}»?`)) return;
+    if (!window.confirm(tr("App.move_to_server", { nickname: account.nickname, p1: v || tr("App.no_server") }))) return;
     try {
       await api.setAccountServer(account.id, v);
       setEdit(false);
@@ -363,18 +364,18 @@ function ServerCell({ account, servers, onChange }) {
     return (
       <span className="srv-cell">
         {account.server || '—'}
-        <button type="button" className="ghost icon-only srv-edit" title="Сменить сервер (трансфер)" aria-label="Сменить сервер"
+        <button type="button" className="ghost icon-only srv-edit" title={tr("App.change_server_transfer")} aria-label={tr("App.change_server")}
           onClick={() => { setVal(account.server || ''); setEdit(true); }}>✎</button>
       </span>
     );
   }
   return (
     <span className="srv-cell editing">
-      <input autoFocus list={listId} value={val} onChange={(e) => setVal(e.target.value)} placeholder="Сервер"
+      <input autoFocus list={listId} value={val} onChange={(e) => setVal(e.target.value)} placeholder={tr("App.server")}
         onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEdit(false); }} />
       <datalist id={listId}>{servers.map((x) => <option key={x} value={x} />)}</datalist>
-      <button type="button" className="icon-only" title="Сохранить" aria-label="Сохранить" onClick={save}><IconSave /></button>
-      <button type="button" className="ghost icon-only" title="Отмена" aria-label="Отмена" onClick={() => setEdit(false)}>×</button>
+      <button type="button" className="icon-only" title={tr("App.save")} aria-label={tr("App.save")} onClick={save}><IconSave /></button>
+      <button type="button" className="ghost icon-only" title={tr("App.cancel")} aria-label={tr("App.cancel")} onClick={() => setEdit(false)}>×</button>
     </span>
   );
 }
@@ -412,24 +413,24 @@ function AccountBody({ account, settings: gameSettings, servers = [], onChange }
 
   const lead = (
     <>
-      <td rowSpan={span} data-label="Сервер" className="acc-cell c-server"><ServerCell account={account} servers={servers} onChange={onChange} /></td>
+      <td rowSpan={span} data-label={tr("App.server")} className="acc-cell c-server"><ServerCell account={account} servers={servers} onChange={onChange} /></td>
       <td rowSpan={span} className="acc-cell c-nick">
         <strong>{account.nickname}</strong>
         {cur.length > 0 && (
-          <button type="button" className="hist-icon" title="График замеров" aria-label="График замеров"
+          <button type="button" className="hist-icon" title={tr("App.measurement_chart")} aria-label={tr("App.measurement_chart")}
             onClick={() => setHistOpen(true)}>📈</button>
         )}
         {account.notes && <div className="muted small">{account.notes}</div>}
         {(() => {
           const u = updatedAgo(cur[0]?.updated_at);
           return u && (
-            <div className={`small updated-ago ${u.old ? 'stale' : 'muted'}`} title="Когда число у аккаунта менялось в последний раз">
-              обновлено {u.text}
+            <div className={`small updated-ago ${u.old ? 'stale' : 'muted'}`} title={tr("App.when_the_account_s_number")}>
+              {tr("App.updated")} {u.text}
             </div>
           );
         })()}
       </td>
-      <td rowSpan={span} data-label="Логин" className="acc-cell c-login">{account.login || '—'}</td>
+      <td rowSpan={span} data-label={tr("App.login")} className="acc-cell c-login">{account.login || '—'}</td>
     </>
   );
 
@@ -443,15 +444,15 @@ function AccountBody({ account, settings: gameSettings, servers = [], onChange }
           settings={settings}
           lead={i === 0 ? lead : null}
           onRemove={i === 0 ? () => setConfirmDel(true) : () => removeRecord(c)}
-          removeTitle={i === 0 ? 'Удалить аккаунт' : 'Удалить лишнюю запись'}
+          removeTitle={i === 0 ? tr("App.delete_account") : tr("App.delete_the_extra_record")}
           onChange={onChange}
           toggle={i === 0 ? (
             <button
               type="button"
               className="ghost icon-only acc-toggle"
               aria-expanded={expanded}
-              title={expanded ? 'Свернуть' : 'Подробнее'}
-              aria-label={expanded ? 'Свернуть' : 'Подробнее'}
+              title={expanded ? tr("App.collapse") : tr("App.details")}
+              aria-label={expanded ? tr("App.collapse") : tr("App.details")}
               onClick={() => setExpanded((v) => !v)}
             >
               <span className={`chev ${expanded ? 'open' : ''}`}>▾</span>
@@ -472,10 +473,10 @@ function AccountBody({ account, settings: gameSettings, servers = [], onChange }
       {confirmDel && (
         <tr className="del-confirm">
           <td colSpan={11}>
-            <span>Удалить аккаунт <b>{account.nickname}</b> вместе с данными? Это нельзя отменить.</span>
+            <span>{tr("App.delete_account")} <b>{account.nickname}</b> {tr("App.together_with_its_data_this")}</span>
             <div className="del-confirm-btns">
-              <button type="button" className="ghost" onClick={() => setConfirmDel(false)}>Отмена</button>
-              <button type="button" className="danger-solid" onClick={removeAccount}>Удалить</button>
+              <button type="button" className="ghost" onClick={() => setConfirmDel(false)}>{tr("App.cancel")}</button>
+              <button type="button" className="danger-solid" onClick={removeAccount}>{tr("App.delete")}</button>
             </div>
           </td>
         </tr>
@@ -495,27 +496,27 @@ function AccountsTable({ accounts, settings, servers = [], onChange }) {
             ))}
           </colgroup>
           <thead>
-            <tr>
-              <th>Сервер</th>
-              <th>Аккаунт</th>
-              <th>Логин</th>
-              <th>Валюта</th>
+            <tr data-copy-title={tr("App.copy_column")}>
+              <th>{tr("App.server")}</th>
+              <th>{tr("App.account")}</th>
+              <th>{tr("App.login")}</th>
+              <th>{tr("App.currency")}</th>
               <th>
                 <div className="th-copy">
-                  <span title="Сколько в наличии">Грязными</span>
+                  <span data-pre={tr("App.copy_pre")} data-pre-short={tr("App.copy_pre_short")} title={tr("App.how_much_is_in_stock")}>{tr("App.gross")}</span>
                   <CopyColumnButton accounts={accounts} settings={settings} field="gross" />
                 </div>
               </th>
               <th>
                 <div className="th-copy">
-                  <span title="Сколько можно реализовать после комиссии аукциона">Чистыми</span>
+                  <span data-pre={tr("App.copy_pre")} data-pre-short={tr("App.copy_pre_short")} title={tr("App.how_much_can_be_sold")}>{tr("App.net")}</span>
                   <CopyColumnButton accounts={accounts} settings={settings} field="net" />
                 </div>
               </th>
-              <th title="Курс сервера, если задан (блок «Серверы»), иначе курс игры">Курс</th>
-              <th>Руб</th>
-              <th>Грн</th>
-              <th title="Грн ÷ курс доллара (задаётся на вкладке «Обзор»)">$</th>
+              <th title={tr("App.the_server_s_rate_if")}>{tr("App.rate")}</th>
+              <th>{tr("App.rub")}</th>
+              <th>{tr("App.uah_2")}</th>
+              <th title={tr("App.uah_dollar_rate_set_on")}>$</th>
               <th />
             </tr>
           </thead>
@@ -569,20 +570,20 @@ function AddAccountMenu({ game, onAdded }) {
     <div className="dropdown" ref={ref}>
       <button type="button" className="btn-primary" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="plus">+</span>
-        Новый аккаунт
+        {tr("App.new_account")}
         <span className={`chev ${open ? 'open' : ''}`}>▾</span>
       </button>
       {open && (
         <form className="dropdown-panel" onSubmit={submit}>
-          <h3>Новый аккаунт · {game}</h3>
+          <h3>{tr("App.new_account_2")} {game}</h3>
           <div className="add-grid">
-            <input autoFocus placeholder="Сервер" value={form.server} onChange={set('server')} />
-            <input placeholder="Аккаунт (ник)" value={form.nickname} onChange={set('nickname')} required />
-            <input placeholder="Логин (steam…)" value={form.login} onChange={set('login')} />
-            <input placeholder="Заметки (без паролей)" value={form.notes} onChange={set('notes')} />
+            <input autoFocus placeholder={tr("App.server")} value={form.server} onChange={set('server')} />
+            <input placeholder={tr("App.account_nick")} value={form.nickname} onChange={set('nickname')} required />
+            <input placeholder={tr("App.login_steam")} value={form.login} onChange={set('login')} />
+            <input placeholder={tr("App.notes_no_passwords")} value={form.notes} onChange={set('notes')} />
           </div>
           <div className="panel-actions">
-            <button type="submit">Добавить</button>
+            <button type="submit">{tr("App.add")}</button>
           </div>
         </form>
       )}
@@ -614,17 +615,17 @@ function GameParams({ game, fee, rate, unit, currency, onSaved }) {
 
   return (
     <div className="params-wrap">
-      <div className="box-head">Параметры</div>
+      <div className="box-head">{tr("App.parameters")}</div>
       <div className="fee-form">
         <label>
-          Комиссия аукциона, %
+          {tr("App.auction_fee")}
           <input type="number" step="any" value={feeValue} onChange={(e) => setFeeValue(e.target.value)} />
         </label>
         <div className="rate-field">
-          <span>Курс</span>
+          <span>{tr("App.rate")}</span>
           <div className="rate-row">
             <input type="number" step="any" value={rateValue} onChange={(e) => setRateValue(e.target.value)} />
-            <select className="cur-select" value={currencyValue} onChange={(e) => setCurrencyValue(e.target.value)} aria-label="Валюта курса">
+            <select className="cur-select" value={currencyValue} onChange={(e) => setCurrencyValue(e.target.value)} aria-label={tr("App.rate_currency")}>
               {RATE_CURRENCIES.map((c) => (
                 <option key={c.value} value={c.value}>{c.symbol} {c.label}</option>
               ))}
@@ -637,8 +638,8 @@ function GameParams({ game, fee, rate, unit, currency, onSaved }) {
           </div>
         </div>
         <div className="fee-form-tail">
-          {dirty && <button onClick={save}>Сохранить</button>}
-          {!Number(rate) && !dirty && <span className="muted">Задайте курс ФП, чтобы считались руб, грн и $.</span>}
+          {dirty && <button onClick={save}>{tr("App.save")}</button>}
+          {!Number(rate) && !dirty && <span className="muted">{tr("App.set_the_fp_rate_so")}</span>}
         </div>
       </div>
     </div>
@@ -661,9 +662,9 @@ function ServerRateInput({ game, server, settings, gameRate, onSaved }) {
   };
   return (
     <span className="srv-rate">
-      <input type="number" step="any" inputMode="decimal" value={v} placeholder={gameRate ? `${gameRate} (общий)` : 'общий'}
-        onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && dirty && save()} aria-label={`Курс сервера ${server}`} />
-      {dirty && <button type="button" className="icon-only" title="Сохранить курс сервера" aria-label="Сохранить" onClick={save}><IconSave /></button>}
+      <input type="number" step="any" inputMode="decimal" value={v} placeholder={gameRate ? tr("App.common", { gameRate }) : tr("App.common_2")}
+        onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && dirty && save()} aria-label={tr("App.server_rate", { server })} />
+      {dirty && <button type="button" className="icon-only" title={tr("App.save_the_server_rate")} aria-label={tr("App.save")} onClick={save}><IconSave /></button>}
     </span>
   );
 }
@@ -674,7 +675,7 @@ function ServersBlock({ game, accounts, settings, gameSettings, active, onPick, 
   if (!groups.some((g) => g.server)) return null;
   const unit = gameSettings.rate_unit;
   const rename = async (server, n) => {
-    const to = (window.prompt(`Новое название сервера «${server}» (у ${n} акк.). Если такой сервер уже есть - аккаунты объединятся.`, server) || '').trim();
+    const to = (window.prompt(tr("App.new_name_for_the_server", { server, n }), server) || '').trim();
     if (!to || to === server) return;
     try {
       await api.renameServer(game, server, to);
@@ -686,11 +687,11 @@ function ServersBlock({ game, accounts, settings, gameSettings, active, onPick, 
   };
   return (
     <div className="card servers-card">
-      <div className="box-head">Серверы</div>
+      <div className="box-head">{tr("App.servers")}</div>
       <div className="table-wrap">
         <table className="stack servers-table">
           <thead>
-            <tr><th>Сервер</th><th>Акк.</th><th>Грязными</th><th>Чистыми</th><th>Курс</th><th>Грн</th><th>$</th></tr>
+            <tr><th>{tr("App.server")}</th><th>{tr("App.acc")}</th><th>{tr("App.gross")}</th><th>{tr("App.net")}</th><th>{tr("App.rate")}</th><th>{tr("App.uah_2")}</th><th>$</th></tr>
           </thead>
           <tbody>
             {groups.map(({ server, accounts: list }) => {
@@ -701,21 +702,21 @@ function ServersBlock({ game, accounts, settings, gameSettings, active, onPick, 
                   <td className="c-nick">
                     {server ? (
                       <>
-                        <button type="button" className="link-btn" title={active === server ? 'Показать все серверы' : 'Показать только этот сервер'}
+                        <button type="button" className="link-btn" title={active === server ? tr("App.show_all_servers") : tr("App.show_only_this_server")}
                           onClick={() => onPick(active === server ? '' : server)}>{server}</button>
-                        <button type="button" className="ghost icon-only srv-edit" title="Переименовать сервер" aria-label="Переименовать сервер"
+                        <button type="button" className="ghost icon-only srv-edit" title={tr("App.rename_the_server")} aria-label={tr("App.rename_the_server")}
                           onClick={() => rename(server, list.length)}>✎</button>
                       </>
-                    ) : <span className="muted">без сервера</span>}
+                    ) : <span className="muted">{tr("App.no_server")}</span>}
                   </td>
-                  <td data-label="Акк." className="num">{list.length}</td>
-                  <td data-label="Грязными" className="num">{sums.map((x) => <div key={x.name}>{fmtAmount(x.gross, unit)} <span className="gt-name">{x.name}</span></div>)}</td>
-                  <td data-label="Чистыми" className="num">{sums.map((x) => <div key={x.name}>{fmtAmount(x.net, unit)} <span className="gt-name">{x.name}</span></div>)}</td>
-                  <td data-label="Курс" className="num">
+                  <td data-label={tr("App.acc")} className="num">{list.length}</td>
+                  <td data-label={tr("App.gross")} className="num">{sums.map((x) => <div key={x.name}>{fmtAmount(x.gross, unit)} <span className="gt-name">{x.name}</span></div>)}</td>
+                  <td data-label={tr("App.net")} className="num">{sums.map((x) => <div key={x.name}>{fmtAmount(x.net, unit)} <span className="gt-name">{x.name}</span></div>)}</td>
+                  <td data-label={tr("App.rate")} className="num">
                     {server ? <ServerRateInput game={game} server={server} settings={settings} gameRate={gameSettings.rate} onSaved={onChange} />
                       : <RateText rate={gameSettings.rate} unit={unit} currency={gameSettings.rate_currency} />}
                   </td>
-                  <td data-label="Грн" className="num uah">{fmtMoney(t.uah, unit)}</td>
+                  <td data-label={tr("App.uah_2")} className="num uah">{fmtMoney(t.uah, unit)}</td>
                   <td data-label="$" className="num">{fmtUsd(t.usd, gameSettings)}</td>
                 </tr>
               );
@@ -772,13 +773,13 @@ function GamePage({ game, accounts, allAccounts = [], settings, onChange }) {
           <div className="game-side">
             {filters.server && (
               <div className="gt-scope">
-                Сервер <b>{filters.server}</b>
-                <button type="button" className="ghost small" onClick={() => setFilters({ ...filters, server: '' })}>все серверы</button>
+                {tr("App.server")} <b>{filters.server}</b>
+                <button type="button" className="ghost small" onClick={() => setFilters({ ...filters, server: '' })}>{tr("App.all_servers")}</button>
               </div>
             )}
             <div className="game-total">
               <div className="gt-item">
-                <span className="gt-label">Грязными</span>
+                <span className="gt-label">{tr("App.gross")}</span>
                 {sums.length ? (
                   sums.map((x) => (
                     <span className="gt-value" key={x.name}>
@@ -790,7 +791,7 @@ function GamePage({ game, accounts, allAccounts = [], settings, onChange }) {
                 )}
               </div>
               <div className="gt-item">
-                <span className="gt-label">Чистыми</span>
+                <span className="gt-label">{tr("App.net")}</span>
                 {sums.length ? (
                   sums.map((x) => (
                     <span className="gt-value" key={x.name}>
@@ -802,12 +803,12 @@ function GamePage({ game, accounts, allAccounts = [], settings, onChange }) {
                 )}
               </div>
               <div className="gt-item">
-                <span className="gt-label">Грн</span>
+                <span className="gt-label">{tr("App.uah_2")}</span>
                 <span className="gt-value">{fmtMoney(total.uah, unit)}</span>
               </div>
               <div
                 className="gt-item"
-                title={settings.usd_rate ? undefined : 'Задайте курс доллара на вкладке «Обзор»'}
+                title={settings.usd_rate ? undefined : tr("App.set_the_dollar_rate_on")}
               >
                 <span className="gt-label">$</span>
                 <span className="gt-value">{fmtUsd(total.usd, gameSettings)}</span>
@@ -830,10 +831,10 @@ function GamePage({ game, accounts, allAccounts = [], settings, onChange }) {
         shown.length > 0 ? (
           <AccountsTable accounts={shown} settings={gameSettings} servers={servers} onChange={onChange} />
         ) : (
-          <div className="empty">По выбранным фильтрам ничего не найдено.</div>
+          <div className="empty">{tr("App.nothing_found_for_the_selected")}</div>
         )
       ) : (
-        <div className="empty">В этой игре пока нет аккаунтов.</div>
+        <div className="empty">{tr("App.there_are_no_accounts_in")}</div>
       )}
 
       <DangerZone game={game} accountsCount={accounts.length} onDelete={removeGame} />
@@ -847,14 +848,13 @@ function DangerZone({ game, accountsCount, onDelete }) {
   const ok = typed.trim() === game;
   return (
     <details className="danger-zone">
-      <summary>Удаление раздела игры</summary>
+      <summary>{tr("App.deleting_the_game_section")}</summary>
       <div className="danger-body">
         <p className="muted">
-          Игра «{game}» будет удалена вместе с аккаунтами ({accountsCount}) и всеми записями. Это нельзя отменить.
-          Чтобы подтвердить, введите название игры.
+          {tr("App.game")}{game}{tr("App.will_be_deleted_together_with")}{accountsCount}{tr("App.and_all_records_this_cannot")}
         </p>
-        <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={game} aria-label="Название игры для подтверждения" />
-        <button type="button" className="danger-solid" disabled={!ok} onClick={onDelete}>Удалить игру</button>
+        <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={game} aria-label={tr("App.game_name_for_confirmation")} />
+        <button type="button" className="danger-solid" disabled={!ok} onClick={onDelete}>{tr("App.delete_game")}</button>
       </div>
     </details>
   );
@@ -873,7 +873,7 @@ function NewGame({ games, settings, onCreated }) {
     const trimmed = name.trim();
     if (!trimmed) return;
     if (games.includes(trimmed)) {
-      alert('Такая игра уже есть');
+      alert(tr("App.such_a_game_already_exists"));
       return;
     }
     try {
@@ -887,20 +887,20 @@ function NewGame({ games, settings, onCreated }) {
 
   return (
     <form className="card new-game" onSubmit={submit}>
-      <h3>Новая игра</h3>
+      <h3>{tr("App.new_game")}</h3>
       <label>
-        Название
+        {tr("App.name")}
         <input value={name} onChange={(e) => setName(e.target.value)} required />
       </label>
       <label>
-        Комиссия аукциона, %
+        {tr("App.auction_fee")}
         <input type="number" step="any" value={fee} onChange={(e) => setFee(e.target.value)} required />
       </label>
       <div className="rate-field">
-        <span>Курс</span>
+        <span>{tr("App.rate")}</span>
         <div className="rate-row">
           <input type="number" step="any" value={rate} onChange={(e) => setRate(e.target.value)} />
-          <select className="cur-select" value={currency} onChange={(e) => setCurrency(e.target.value)} aria-label="Валюта курса">
+          <select className="cur-select" value={currency} onChange={(e) => setCurrency(e.target.value)} aria-label={tr("App.rate_currency")}>
             {RATE_CURRENCIES.map((c) => (
               <option key={c.value} value={c.value}>{c.symbol} {c.label}</option>
             ))}
@@ -912,7 +912,7 @@ function NewGame({ games, settings, onCreated }) {
           </select>
         </div>
       </div>
-      <button type="submit">Создать</button>
+      <button type="submit">{tr("App.create")}</button>
     </form>
   );
 }
@@ -940,11 +940,11 @@ function Overview({ games, accounts, settings, onSaved }) {
     <>
       <div className="totals">
         <div className="stat">
-          <div className="muted">Всего, грн</div>
+          <div className="muted">{tr("App.total_uah")}</div>
           <div className="stat-value">{fmt2(total.uah)}</div>
         </div>
         <div className="stat">
-          <div className="muted">Всего, $</div>
+          <div className="muted">{tr("App.total")}</div>
           <div className="stat-value">{fmtUsd(total.usd, settings)}</div>
         </div>
       </div>
@@ -958,19 +958,19 @@ function Overview({ games, accounts, settings, onSaved }) {
       {sales && sales.length > 0 && <EarningsChart sales={sales} />}
 
       {games.length === 0 ? (
-        <div className="card empty">Игр пока нет. Создайте первую на вкладке «+ Игра».</div>
+        <div className="card empty">{tr("App.there_are_no_games_yet")}</div>
       ) : (
         <div className="card">
           <div className="table-wrap">
             <table className="stack overview-table">
               <thead>
                 <tr>
-                  <th>Игра</th>
-                  <th>Комиссия, %</th>
-                  <th>Курс</th>
-                  <th>Аккаунтов</th>
-                  <th>Руб</th>
-                  <th>Грн</th>
+                  <th>{tr("App.game_2")}</th>
+                  <th>{tr("App.fee")}</th>
+                  <th>{tr("App.rate")}</th>
+                  <th>{tr("App.accounts")}</th>
+                  <th>{tr("App.rub")}</th>
+                  <th>{tr("App.uah_2")}</th>
                   <th>$</th>
                 </tr>
               </thead>
@@ -986,23 +986,23 @@ function Overview({ games, accounts, settings, onSaved }) {
                     <React.Fragment key={g}>
                     <tr>
                       <td className="c-nick"><a className="overview-link" href={gamePath(g)}>{g}</a></td>
-                      <td data-label="Комиссия, %" className="num">{feeFor(g, settings)}</td>
-                      <td data-label="Курс" className="c-rate num"><RateText rate={r} unit={u} currency={currencyFor(g, settings)} /></td>
-                      <td data-label="Аккаунтов" className="num">{list.length}</td>
-                      <td data-label="Руб" className="c-rub num">{fmtMoney(t.rub, u)}</td>
-                      <td data-label="Грн" className="c-grn num uah">{fmtMoney(t.uah, u)}</td>
+                      <td data-label={tr("App.fee")} className="num">{feeFor(g, settings)}</td>
+                      <td data-label={tr("App.rate")} className="c-rate num"><RateText rate={r} unit={u} currency={currencyFor(g, settings)} /></td>
+                      <td data-label={tr("App.accounts")} className="num">{list.length}</td>
+                      <td data-label={tr("App.rub")} className="c-rub num">{fmtMoney(t.rub, u)}</td>
+                      <td data-label={tr("App.uah_2")} className="c-grn num uah">{fmtMoney(t.uah, u)}</td>
                       <td data-label="$" className="c-usd num">{fmtUsd(t.usd, settings)}</td>
                     </tr>
                     {subs.map(({ server, accounts: sl }) => {
                       const st = totals(sl, settings);
                       return (
                         <tr key={`${g}|${server}`} className="ov-sub">
-                          <td className="c-nick"><span className="muted">└</span> {server || 'без сервера'}</td>
-                          <td data-label="Комиссия, %" className="num muted">{feeFor(g, settings)}</td>
-                          <td data-label="Курс" className="c-rate num"><RateText rate={rateFor(g, settings, server)} unit={u} currency={currencyFor(g, settings)} /></td>
-                          <td data-label="Аккаунтов" className="num">{sl.length}</td>
-                          <td data-label="Руб" className="c-rub num">{fmtMoney(st.rub, u)}</td>
-                          <td data-label="Грн" className="c-grn num uah">{fmtMoney(st.uah, u)}</td>
+                          <td className="c-nick"><span className="muted">└</span> {server || tr("App.no_server")}</td>
+                          <td data-label={tr("App.fee")} className="num muted">{feeFor(g, settings)}</td>
+                          <td data-label={tr("App.rate")} className="c-rate num"><RateText rate={rateFor(g, settings, server)} unit={u} currency={currencyFor(g, settings)} /></td>
+                          <td data-label={tr("App.accounts")} className="num">{sl.length}</td>
+                          <td data-label={tr("App.rub")} className="c-rub num">{fmtMoney(st.rub, u)}</td>
+                          <td data-label={tr("App.uah_2")} className="c-grn num uah">{fmtMoney(st.uah, u)}</td>
                           <td data-label="$" className="c-usd num">{fmtUsd(st.usd, settings)}</td>
                         </tr>
                       );
@@ -1026,21 +1026,21 @@ function DiamondsStamp({ account }) {
   const ok = account.diamonds_ok_at ? new Date(account.diamonds_ok_at) : null;
   const fail = account.diamonds_fail_at ? new Date(account.diamonds_fail_at) : null;
   if (!ok && !fail) return null;
-  const full = (d) => d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const full = (d) => d.toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   // short: today - only the time, otherwise "27.11 13:33"; details - in a tooltip
   const short = (d) => (new Date().toDateString() === d.toDateString()
-    ? d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+    ? d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
     : `${full(d).replace(',', '')}`);
   if (fail && (!ok || fail > ok)) {
     return (
       <span className="dstamp bad"
-        title={`не прочитано ${full(fail)}${ok ? `, число от ${full(ok)}` : ''}${account.diamonds_fail_reason ? ` (${account.diamonds_fail_reason})` : ''}`}>
+        title={tr("App.not_read", { when: full(fail), since: ok ? tr("App.number_from", { when: full(ok) }) : '', why: account.diamonds_fail_reason ? ` (${account.diamonds_fail_reason})` : '' })}>
         ⚠ {short(fail)}
       </span>
     );
   }
   const old = Date.now() - ok.getTime() > 24 * 3600 * 1000;
-  return <span className={`dstamp${old ? ' old' : ''}`} title={`обновлено ${full(ok)}`}>{short(ok)}</span>;
+  return <span className={`dstamp${old ? ' old' : ''}`} title={tr("App.updated_2", { p0: full(ok) })}>{short(ok)}</span>;
 }
 
 // ---------- "Update diamonds" button ----------
@@ -1110,36 +1110,36 @@ function DiamondsButton({ onUpdated }) {
 
   let text = '';
   if (err) text = err;
-  else if (job?.status === 'queued') text = 'Ждём скрипт на ПК…';
-  else if (job?.status === 'running') text = 'Читаем алмазы из игр…';
-  else if (job?.status === 'done' && job.result) text = `Готово: обновлено ${job.result.sent} из ${job.result.total}`;
-  else if (job?.status === 'timeout') text = 'ПК не ответил (агент v3 не запущен?)';
+  else if (job?.status === 'queued') text = tr("App.waiting_for_the_script_on");
+  else if (job?.status === 'running') text = tr("App.reading_diamonds_from_the_games");
+  else if (job?.status === 'done' && job.result) text = tr("App.done_updated_of", { sent: job.result.sent, total: job.result.total });
+  else if (job?.status === 'timeout') text = tr("App.the_pc_did_not_respond");
 
   return (
     <div className="diamonds-refresh">
-      <button className="ghost" onClick={click} disabled={busy}>Обновить алмазы</button>
+      <button className="ghost" onClick={click} disabled={busy}>{tr("App.update_diamonds")}</button>
       {report && (
         <div className="modal-overlay" role="dialog" aria-modal="true" onClick={() => setReport(null)}>
           <div className="modal report-modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <h3>Отчёт по алмазам</h3>
-              <button type="button" className="ghost" onClick={() => setReport(null)}>Закрыть</button>
+              <h3>{tr("App.diamond_report")}</h3>
+              <button type="button" className="ghost" onClick={() => setReport(null)}>{tr("App.close")}</button>
             </div>
             {reportList.length > 1 && (
               <select className="report-select" value={report.id} onChange={(e) => loadReport(e.target.value)}>
                 {reportList.map((r) => (
-                  <option key={r.id} value={r.id}>{new Date(r.created_at).toLocaleString('ru-RU')}</option>
+                  <option key={r.id} value={r.id}>{new Date(r.created_at).toLocaleString(locale())}</option>
                 ))}
               </select>
             )}
-            <iframe title="Отчёт по алмазам" className="report-frame" srcDoc={report.html} />
+            <iframe title={tr("App.diamond_report")} className="report-frame" srcDoc={report.html} />
           </div>
         </div>
       )}
       <div className="diamonds-info">
         {text && <span className="muted diamonds-status">{text}</span>}
         {job?.status === 'done' && (
-          <button type="button" className="diamonds-report-link link-btn" onClick={openReport}>отчёт</button>
+          <button type="button" className="diamonds-report-link link-btn" onClick={openReport}>{tr("App.report")}</button>
         )}
       </div>
     </div>
@@ -1205,45 +1205,45 @@ function Dashboard({ user, onLogout }) {
         <img src="/hero-spikes.png" alt="" />
       </div>
       <header>
-        <h1>Личный кабинет</h1>
+        <h1>{tr("App.personal_cabinet")}</h1>
         <div className="header-right">
-          <button className={`ghost pc-btn ${activePage === 'pc' ? 'active' : ''}`} onClick={() => go('#/pc')}>ПК</button>
+          <button className={`ghost pc-btn ${activePage === 'pc' ? 'active' : ''}`} onClick={() => go('#/pc')}>{tr("App.pc")}</button>
           <span className="muted">{user?.username || settings.username}</span>
-          <button className="ghost refresh-btn" title="Обновить интерфейс (подтянуть свежую версию)" aria-label="Обновить интерфейс"
+          <button className="ghost lang-btn" title="Language / Язык" aria-label="Language" onClick={() => setLang(getLang() === 'ru' ? 'en' : 'ru')}>{getLang() === 'ru' ? 'EN' : 'RU'}</button>
+          <button className="ghost refresh-btn" title={tr("App.refresh_the_interface_pull_the")} aria-label={tr("App.refresh_the_interface")}
             onClick={() => window.location.reload()}>⟳</button>
-          <button className="ghost" onClick={onLogout}>Выйти</button>
+          <button className="ghost" onClick={onLogout}>{tr("App.log_out")}</button>
         </div>
       </header>
 
       <nav className="tabs">
         <div className="tab-group">
-          <a href="#/" className={activePage === 'overview' ? 'active' : ''}>Обзор</a>
+          <a href="#/" className={activePage === 'overview' ? 'active' : ''}>{tr("App.overview")}</a>
           <GameTabs games={games} favs={favs} hrefFor={gamePath} activeGame={gameFound ? route.game : null} onSaved={load} />
         </div>
         <div className="tab-group">
           <a href="#/reports" className={`tab-feature ${activePage === 'reports' ? 'active' : ''}`}>
-            <IconChart /> Отчёты
+            <IconChart /> {tr("App.reports")}
           </a>
           <a href="#/history" className={`tab-feature ${activePage === 'history' ? 'active' : ''}`}>
-            <IconHistory /> История продаж
+            <IconHistory /> {tr("App.sales_history")}
           </a>
           <a href="#/announcements" className={`tab-feature ${activePage === 'announcements' ? 'active' : ''}`}>
-            <IconMegaphone /> Анонсы
+            <IconMegaphone /> {tr("App.announcements")}
           </a>
           <a href="#/new" className={`tab-add ${activePage === 'new' ? 'active' : ''}`}>
-            <span className="tab-plus">+</span> Игра
+            <span className="tab-plus">+</span> {tr("App.game_2")}
           </a>
         </div>
       </nav>
 
       {loadError && (
         <div className="card error-card">
-          <strong>Не удалось загрузить данные: {loadError}</strong>
+          <strong>{tr("App.could_not_load_the_data")} {loadError}</strong>
           <div className="muted">
-            Проверьте, что бэкенд запущен (окно с npm run dev) и контейнер с базой работает. Текст ошибки
-            смотрите в окне бэкенда.
+            {tr("App.check_that_the_backend_is")}
           </div>
-          <button onClick={load}>Повторить</button>
+          <button onClick={load}>{tr("App.retry")}</button>
         </div>
       )}
 

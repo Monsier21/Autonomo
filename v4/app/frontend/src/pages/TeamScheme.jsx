@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 
+import { tr } from '../i18n';
 // Live scheme of the agent team: updates every 5 s (PC status) and 15 s (AI agents).
 // Colors: green - working, blue - busy now, yellow - needs attention, red - problem, gray - disabled/no data.
 const GAME_TITLES = { rf: 'RF Online', vampir: 'Vampir', l2m: 'Lineage2M' };
-const LEVEL = { off: 'выкл', watch: 'наблюдает', suggest: 'спрашивает вас', learn: 'учится', auto: 'сам' };
+const LEVEL = { off: tr("TeamScheme.off"), watch: tr("TeamScheme.observes"), suggest: tr("TeamScheme.asks_you"), learn: tr("TeamScheme.learning"), auto: tr("TeamScheme.auto") };
 const mmss = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.round((s || 0) % 60)).padStart(2, '0')}`;
 
 const ago = (iso) => {
@@ -12,7 +13,7 @@ const ago = (iso) => {
   const t = typeof iso === 'number' ? iso : Date.parse(iso);
   if (!t) return '';
   const m = Math.round((Date.now() - t) / 60000);
-  return m < 1 ? 'только что' : m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.round(m / 60)} ч назад` : `${Math.round(m / 1440)} дн назад`;
+  return m < 1 ? tr("TeamScheme.just_now") : m < 60 ? tr("TeamScheme.min_ago", { m }) : m < 1440 ? tr("TeamScheme.h_ago", { p0: Math.round(m / 60) }) : tr("TeamScheme.d_ago", { p0: Math.round(m / 1440) });
 };
 
 function Node({ x, y, w = 200, h = 62, title, line, color }) {
@@ -61,12 +62,12 @@ export default function TeamScheme({ st }) {
 
   // --- nodes
   const disp = !online
-    ? { color: 'red', line: 'агент выключен' }
+    ? { color: 'red', line: tr("TeamScheme.agent_is_off") }
     : state.startsWith('pause:')
-      ? { color: 'yellow', line: `«я играю» до ${state.slice(6)}` }
+      ? { color: 'yellow', line: tr("TeamScheme.i_am_playing_until", { p0: state.slice(6) }) }
       : busy
-        ? { color: 'blue', line: `занят: ${busy}` }
-        : { color: 'green', line: 'ждёт команд' };
+        ? { color: 'blue', line: tr("TeamScheme.busy", { busy }) }
+        : { color: 'green', line: tr("TeamScheme.waiting_for_commands") };
 
   const games = ['rf', 'vampir', 'l2m'].map((g) => {
     const n = t.windows?.[g];
@@ -76,7 +77,7 @@ export default function TeamScheme({ st }) {
     return {
       g,
       color: maint ? 'yellow' : active ? 'blue' : n == null ? 'grey' : miss.length ? 'yellow' : n > 0 ? 'green' : 'grey',
-      line: maint ? 'техработы' : n == null ? 'нет данных' : `окон ${n}` + (miss.length ? `, нет: ${miss.slice(0, 2).join(', ')}` : ''),
+      line: maint ? tr("TeamScheme.maintenance") : n == null ? tr("TeamScheme.no_data") : tr("TeamScheme.windows", { n }) + (miss.length ? tr("TeamScheme.missing", { p0: miss.slice(0, 2).join(', ') }) : ''),
     };
   });
 
@@ -91,50 +92,50 @@ export default function TeamScheme({ st }) {
   const sd = t.safedel || {};
   const aiOk = h.ai === 'готов';
   const nodesAi = [
-    { title: 'Оператор', color: op.level === 'off' ? 'grey' : op.unchecked ? 'yellow' : 'green',
-      line: `${LEVEL[op.level] || '—'}` + (op.unchecked ? ` · ждут ответа ${op.unchecked}` : ` · выучено ${op.learned || 0}`) },
-    { title: 'Ремонтник якорей', color: t.fixer?.pending ? 'yellow' : fixer.level === 'off' ? 'grey' : 'green',
-      line: t.fixer?.pending ? `ждёт «Принять»: ${t.fixer.pending}` : 'картинки в порядке' },
-    { title: 'Тестировщик', color: tester.bad || tester.text_bad || tester.reh_bad ? 'red' : tester.total ? 'green' : 'grey',
-      line: tester.total ? [`экраны ${tester.total - (tester.bad || 0)}/${tester.total}`,
-        tester.text_total ? `текст ${tester.text_total - (tester.text_bad || 0)}/${tester.text_total}` : null,
-        tester.reh_total ? `репетиции ${tester.reh_total - (tester.reh_bad || 0)}/${tester.reh_total}` : null]
-        .filter(Boolean).join(' · ') : 'копит экраны' },
-    { title: 'Разбор сбоев', color: analyst.warnings ? 'yellow' : analyst.at ? 'green' : 'grey',
-      line: analyst.at ? (analyst.warnings ? `${analyst.run}: ${analyst.warnings} предупр.` : `${analyst.run}: чисто`) : 'ждёт прогона' },
-    { title: 'Предсказатель', color: pred.warnings ? 'yellow' : pred.at ? 'green' : 'grey',
-      line: pred.at ? (pred.warnings ? `предупреждений ${pred.warnings}` : 'рисков не видно') : 'раз в сутки' },
-    { title: 'Разведчик', color: (t.scout?.maintenance || []).length ? 'yellow' : 'green',
-      line: (t.scout?.maintenance || []).length ? `техработы: ${t.scout.maintenance.join(', ')}`
-        : t.scout?.last ? `проверил ${t.scout.last.at}: ${t.scout.last.new ? `новых ${t.scout.last.new}` : 'нового нет'}` : 'техработ нет' },
-    { title: 'Сборщик наград', color: busy === 'collect' ? 'blue' : col.level === 'off' ? 'grey' : 'green',
-      line: busy === 'collect' ? 'собирает награды' : `${col.level === 'auto' ? 'сам' : col.level === 'off' ? 'выкл' : 'учится'}`
-        + (t.collector?.last ? ` · сбор ${String(t.collector.last).slice(5).split('-').reverse().join('.')}` : ' · ещё не собирал') },
-    { title: 'Разборщик логов', color: !crew.reader_at ? 'grey' : crew.reader_keys ? 'yellow' : 'green',
-      line: crew.reader_at ? `${crew.reader_at.slice(5)} · замечаний ${crew.reader_keys || 0}` : 'ждёт прогона' },
-    { title: 'Кладовщик', color: crew.stock ? 'green' : 'grey',
-      line: crew.stock ? `аккаунтов ${crew.stock}${crew.stock_at ? ` · ${crew.stock_at.slice(5, 16)}` : ''}` : 'ждёт разбора сумки' },
-    { title: 'Сверщик времени', color: crew.time ? 'green' : 'grey', line: crew.time || 'нет данных' },
-    { title: 'Офлайн-кач', color: busy === 'offline_send' ? 'blue' : off.level === 'off' ? 'grey' : 'green',
-      line: busy === 'offline_send' ? 'отправляет окна в офлайн'
-        : `в офлайне: ${t.offline?.n ?? '—'}${t.offline_last ? ` · ${t.offline_last.at} ${t.offline_last.text}` : ''}` },
+    { title: tr("TeamScheme.operator"), color: op.level === 'off' ? 'grey' : op.unchecked ? 'yellow' : 'green',
+      line: `${LEVEL[op.level] || '—'}` + (op.unchecked ? tr("TeamScheme.awaiting_answers", { unchecked: op.unchecked }) : tr("TeamScheme.learned", { p0: op.learned || 0 })) },
+    { title: tr("TeamScheme.anchor_repairer"), color: t.fixer?.pending ? 'yellow' : fixer.level === 'off' ? 'grey' : 'green',
+      line: t.fixer?.pending ? tr("TeamScheme.waits_for_accept", { pending: t.fixer.pending }) : tr("TeamScheme.images_are_fine") },
+    { title: tr("TeamScheme.tester"), color: tester.bad || tester.text_bad || tester.reh_bad ? 'red' : tester.total ? 'green' : 'grey',
+      line: tester.total ? [tr("TeamScheme.screens", { p0: tester.total - (tester.bad || 0), total: tester.total }),
+        tester.text_total ? tr("TeamScheme.text", { p0: tester.text_total - (tester.text_bad || 0), text_total: tester.text_total }) : null,
+        tester.reh_total ? tr("TeamScheme.rehearsals", { p0: tester.reh_total - (tester.reh_bad || 0), reh_total: tester.reh_total }) : null]
+        .filter(Boolean).join(' · ') : tr("TeamScheme.collecting_screens") },
+    { title: tr("TeamScheme.failure_analyzer"), color: analyst.warnings ? 'yellow' : analyst.at ? 'green' : 'grey',
+      line: analyst.at ? (analyst.warnings ? tr("TeamScheme.warnings", { run: analyst.run, warnings: analyst.warnings }) : tr("TeamScheme.clean", { run: analyst.run })) : tr("TeamScheme.waiting_for_a_run") },
+    { title: tr("TeamScheme.predictor"), color: pred.warnings ? 'yellow' : pred.at ? 'green' : 'grey',
+      line: pred.at ? (pred.warnings ? tr("TeamScheme.warnings_2", { warnings: pred.warnings }) : tr("TeamScheme.no_risks_seen")) : tr("TeamScheme.once_a_day") },
+    { title: tr("TeamScheme.scout"), color: (t.scout?.maintenance || []).length ? 'yellow' : 'green',
+      line: (t.scout?.maintenance || []).length ? tr("TeamScheme.maintenance_2", { p0: t.scout.maintenance.join(', ') })
+        : t.scout?.last ? tr("TeamScheme.checked", { at: t.scout.last.at, p1: t.scout.last.new ? tr("TeamScheme.new", { new: t.scout.last.new }) : tr("TeamScheme.nothing_new") }) : tr("TeamScheme.no_maintenance") },
+    { title: tr("TeamScheme.reward_collector"), color: busy === 'collect' ? 'blue' : col.level === 'off' ? 'grey' : 'green',
+      line: busy === 'collect' ? tr("TeamScheme.collecting_rewards") : `${col.level === 'auto' ? tr("TeamScheme.auto") : col.level === 'off' ? tr("TeamScheme.off") : tr("TeamScheme.learning")}`
+        + (t.collector?.last ? tr("TeamScheme.collection", { p0: String(t.collector.last).slice(5).split('-').reverse().join('.') }) : tr("TeamScheme.has_not_collected_yet")) },
+    { title: tr("TeamScheme.log_analyzer"), color: !crew.reader_at ? 'grey' : crew.reader_keys ? 'yellow' : 'green',
+      line: crew.reader_at ? tr("TeamScheme.remarks", { p0: crew.reader_at.slice(5), p1: crew.reader_keys || 0 }) : tr("TeamScheme.waiting_for_a_run") },
+    { title: tr("TeamScheme.storekeeper"), color: crew.stock ? 'green' : 'grey',
+      line: crew.stock ? tr("TeamScheme.accounts", { stock: crew.stock, p1: crew.stock_at ? ` · ${crew.stock_at.slice(5, 16)}` : '' }) : tr("TeamScheme.waiting_for_the_bag_analysis") },
+    { title: tr("TeamScheme.timekeeper"), color: crew.time ? 'green' : 'grey', line: crew.time || tr("TeamScheme.no_data") },
+    { title: tr("TeamScheme.offline_farming"), color: busy === 'offline_send' ? 'blue' : off.level === 'off' ? 'grey' : 'green',
+      line: busy === 'offline_send' ? tr("TeamScheme.sends_windows_to_offline")
+        : tr("TeamScheme.offline", { p0: t.offline?.n ?? '—', p1: t.offline_last ? ` · ${t.offline_last.at} ${t.offline_last.text}` : '' }) },
   ];
   const lf = sb?.last_full;
   const wk = sb?.week_full;
   const gpu = h.gpu || {};
   const warn = h.reboot_pending || gpu.temp >= 85 || h.ram >= 92 || (h.disk_free_gb != null && h.disk_free_gb < 10);
   const nodesSvc = [
-    { title: 'Сторож ПК', color: stale ? 'grey' : warn ? 'yellow' : 'green',
-      line: gpu.temp != null ? `GPU ${Math.round(gpu.temp)}° · ${Math.round(gpu.power || 0)} Вт · RAM ${Math.round(h.ram || 0)}%` : 'нет данных' },
-    { title: 'Нейросеть (Ollama)', color: aiOk ? 'green' : h.ai ? 'red' : 'grey', line: h.ai || 'нет данных' },
-    { title: 'Секретарь', color: 'green', line: t.quiet ? `тихие часы · в сводке ${t.queue || 0}` : `в сводке ${t.queue || 0}` },
-    { title: 'Бэкап базы', color: t.backup ? 'green' : 'yellow', line: t.backup ? t.backup.slice(0, 16) : 'ещё не было' },
-    { title: 'Деплоер', color: !t.deploy?.at ? 'grey' : t.deploy.ok ? 'green' : 'red',
-      line: t.deploy?.at ? `${t.deploy.at.slice(5).replace('-', '.')} · ${t.deploy.ok ? 'обновлено' : 'сбой, откатил'}` : 'обновлений не было' },
-    { title: 'Охранник удаления', color: sd.on === false ? 'red' : sd.n ? 'green' : 'green',
-      line: sd.on === false ? 'ВЫКЛЮЧЕН (delete = off)' : `журнал: ${sd.n || 0} зап.${sd.last ? ` · ${sd.last.slice(5, 16)}` : ''}` },
-    { title: 'Табло качества', color: !lf ? 'grey' : wk && lf.guesses > (wk.guesses || 0) * 1.2 ? 'yellow' : 'green',
-      line: lf ? `цикл ${mmss(lf.secs)} · угадываний ${lf.guesses}` : 'ждёт полного цикла' },
+    { title: tr("TeamScheme.pc_watchdog"), color: stale ? 'grey' : warn ? 'yellow' : 'green',
+      line: gpu.temp != null ? tr("TeamScheme.gpu_w_ram", { p0: Math.round(gpu.temp), p1: Math.round(gpu.power || 0), p2: Math.round(h.ram || 0) }) : tr("TeamScheme.no_data") },
+    { title: tr("TeamScheme.neural_network_ollama"), color: aiOk ? 'green' : h.ai ? 'red' : 'grey', line: h.ai || tr("TeamScheme.no_data") },
+    { title: tr("TeamScheme.secretary"), color: 'green', line: t.quiet ? tr("TeamScheme.quiet_hours_in_the_summary", { p0: t.queue || 0 }) : tr("TeamScheme.in_the_summary", { p0: t.queue || 0 }) },
+    { title: tr("TeamScheme.database_backup"), color: t.backup ? 'green' : 'yellow', line: t.backup ? t.backup.slice(0, 16) : tr("TeamScheme.none_yet") },
+    { title: tr("TeamScheme.deployer"), color: !t.deploy?.at ? 'grey' : t.deploy.ok ? 'green' : 'red',
+      line: t.deploy?.at ? `${t.deploy.at.slice(5).replace('-', '.')} · ${t.deploy.ok ? tr("TeamScheme.updated") : tr("TeamScheme.failed_rolled_back")}` : tr("TeamScheme.no_updates") },
+    { title: tr("TeamScheme.deletion_guard"), color: sd.on === false ? 'red' : sd.n ? 'green' : 'green',
+      line: sd.on === false ? tr("TeamScheme.disabled_delete_off") : tr("TeamScheme.journal_rec", { p0: sd.n || 0, p1: sd.last ? ` · ${sd.last.slice(5, 16)}` : '' }) },
+    { title: tr("TeamScheme.quality_board"), color: !lf ? 'grey' : wk && lf.guesses > (wk.guesses || 0) * 1.2 ? 'yellow' : 'green',
+      line: lf ? tr("TeamScheme.cycle_guesses", { p0: mmss(lf.secs), guesses: lf.guesses }) : tr("TeamScheme.waiting_for_a_full_cycle") },
   ];
 
   // --- layout (viewBox 1000 x 520)
@@ -148,32 +149,32 @@ export default function TeamScheme({ st }) {
   const H = svcY + Math.ceil(nodesSvc.length / 4) * 72 + 40;
   return (
     <div className="card team-scheme">
-      <h3>Схема команды агентов · вживую</h3>
+      <h3>{tr("TeamScheme.agent_team_scheme_live")}</h3>
       <div className="muted ts-legend">
-        <span className="ts-dot ts-green" /> работает <span className="ts-dot ts-blue" /> занят сейчас{' '}
-        <span className="ts-dot ts-yellow" /> нужно внимание <span className="ts-dot ts-red" /> проблема{' '}
-        <span className="ts-dot ts-grey" /> выкл/нет данных · {h.at ? `ПК: ${ago(h.at)}` : 'ПК ещё не присылал данные'}
+        <span className="ts-dot ts-green" /> {tr("TeamScheme.working")} <span className="ts-dot ts-blue" /> {tr("TeamScheme.busy_now")}{' '}
+        <span className="ts-dot ts-yellow" /> {tr("TeamScheme.needs_attention")} <span className="ts-dot ts-red" /> {tr("TeamScheme.problem")}{' '}
+        <span className="ts-dot ts-grey" /> {tr("TeamScheme.off_no_data")} {h.at ? tr("TeamScheme.pc", { p0: ago(h.at) }) : tr("TeamScheme.the_pc_has_not_sent")}
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="ts-svg" role="img" aria-label="Схема команды агентов">
+      <svg viewBox={`0 0 ${W} ${H}`} className="ts-svg" role="img" aria-label={tr("TeamScheme.agent_team_scheme")}>
         {/* dispatcher -> games */}
         {gx.map((x, i) => (
           <Edge key={i} x1={top.x + 100} y1={top.y + 62} x2={x + 100} y2={130} live={games[i].color === 'blue'} />
         ))}
         {/* dispatcher -> AI and services */}
         <Edge x1={top.x + 100} y1={top.y + 62} x2={500} y2={250} live={false} />
-        <Node x={top.x} y={top.y} title="Диспетчер (агент v3)" line={disp.line} color={disp.color} />
+        <Node x={top.x} y={top.y} title={tr("TeamScheme.dispatcher_agent_v3")} line={disp.line} color={disp.color} />
         {games.map((g, i) => (
           <Node key={g.g} x={gx[i]} y={130} title={GAME_TITLES[g.g]} line={g.line} color={g.color} />
         ))}
-        <text x="20" y="245" className="ts-group">ИИ-агенты</text>
+        <text x="20" y="245" className="ts-group">{tr("TeamScheme.ai_agents")}</text>
         {nodesAi.map((n, i) => (
           <Node key={n.title} x={col4(i)} y={row(255, i)} w={235} title={n.title} line={n.line} color={n.color} />
         ))}
-        <text x="20" y={svcY - 10} className="ts-group">Службы</text>
+        <text x="20" y={svcY - 10} className="ts-group">{tr("TeamScheme.services")}</text>
         {nodesSvc.map((n, i) => (
           <Node key={n.title} x={col4(i)} y={row(svcY, i)} w={235} title={n.title} line={n.line} color={n.color} />
         ))}
-        <text x="20" y={H - 10} className="ts-foot">Обновляется каждые 5 с · данные агента приходят раз в минуту и в начале/конце каждого прогона</text>
+        <text x="20" y={H - 10} className="ts-foot">{tr("TeamScheme.updates_every_5_s_agent")}</text>
       </svg>
     </div>
   );

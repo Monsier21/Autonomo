@@ -4,17 +4,18 @@ import DatePicker from '../components/DatePicker.jsx';
 import { fmtAmount, fmtDateTime } from '../format.js';
 import { currencySymbol, unitSuffix } from '../calc.js';
 
+import { tr, locale } from '../i18n';
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+const MONTHS = [tr("Reports.january"), tr("Reports.february"), tr("Reports.march"), tr("Reports.april"), tr("Reports.may"), tr("Reports.june"), tr("Reports.july"), tr("Reports.august"), tr("Reports.september"), tr("Reports.october"), tr("Reports.november"), tr("Reports.december")];
 const round2 = (n) => Math.round(n * 100) / 100;
-const f0 = (n) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 0 });
-const f2 = (n) => Number(n).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const f0 = (n) => Number(n).toLocaleString(locale(), { maximumFractionDigits: 0 });
+const f2 = (n) => Number(n).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const GROUPS = [
-  ['game', 'По играм'],
-  ['account', 'По аккаунтам'],
-  ['day', 'По дням'],
-  ['month', 'По месяцам'],
+  ['game', tr("Reports.by_games")],
+  ['account', tr("Reports.by_accounts")],
+  ['day', tr("Reports.by_days")],
+  ['month', tr("Reports.by_months")],
 ];
 
 // CSV for Excel: separator ";", numbers with a comma, BOM for Cyrillic
@@ -76,7 +77,7 @@ export default function Reports() {
         label = `${s.nickname} · ${s.game}${s.server ? ` · ${s.server}` : ''}`;
       } else if (group === 'day') {
         key = ymd(d);
-        label = d.toLocaleDateString('ru-RU');
+        label = d.toLocaleDateString(locale());
       } else {
         key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
         label = `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
@@ -106,45 +107,45 @@ export default function Reports() {
   };
 
   const exportSummary = () =>
-    downloadCsv(`otchet-${group}.csv`, ['Группа', 'Продаж', 'Грн', '$'],
-      [...rows.map((r) => [r.label, r.count, round2(r.uah), round2(r.usd)]), ['Итого', tot.count, round2(tot.uah), round2(tot.usd)]]);
+    downloadCsv(`otchet-${group}.csv`, [tr("Reports.group"), tr("Reports.sales"), tr("Reports.uah"), '$'],
+      [...rows.map((r) => [r.label, r.count, round2(r.uah), round2(r.usd)]), [tr("Reports.total"), tot.count, round2(tot.uah), round2(tot.usd)]]);
   const exportSales = () =>
     downloadCsv('prodazhi.csv',
-      ['Дата', 'Игра', 'Сервер', 'Аккаунт', 'Валюта', 'Продано', 'Чистыми', 'Курс', 'Валюта курса', 'Единица курса', 'Грн', '$', 'Заметка'],
+      [tr("Reports.date"), tr("Reports.game"), tr("Reports.server"), tr("Reports.account"), tr("Reports.currency"), tr("Reports.sold"), tr("Reports.net"), tr("Reports.rate"), tr("Reports.rate_currency"), tr("Reports.rate_unit"), tr("Reports.uah"), '$', tr("Reports.note")],
       [...list].sort((a, b) => new Date(a.sold_at) - new Date(b.sold_at)).map((s) => [
         fmtDateTime(s.sold_at), s.game, s.server || '', s.nickname, s.currency, Number(fmtAmount(s.amount, s.rate_unit).replace(',', '.')) || 0,
-        Number(fmtAmount(s.net, s.rate_unit).replace(',', '.')) || 0, s.rate, currencySymbol(s.rate_currency), unitSuffix(s.rate_unit) || '1 шт',
+        Number(fmtAmount(s.net, s.rate_unit).replace(',', '.')) || 0, s.rate, currencySymbol(s.rate_currency), unitSuffix(s.rate_unit) || tr("Reports.1_pc"),
         s.uah, s.usd, s.note || '']));
 
-  if (error) return <div className="card error-card"><strong>Не удалось загрузить: {error}</strong><button onClick={load}>Повторить</button></div>;
-  if (!sales) return <div className="empty">Загрузка…</div>;
+  if (error) return <div className="card error-card"><strong>{tr("Reports.could_not_load")} {error}</strong><button onClick={load}>{tr("Reports.retry")}</button></div>;
+  if (!sales) return <div className="empty">{tr("Reports.loading")}</div>;
 
   return (
     <>
       <div className="card filters">
         <div className="filter-grid">
-          <label className="field">С даты<DatePicker value={from} onChange={setFrom} max={to || undefined} /></label>
-          <label className="field">По дату<DatePicker value={to} onChange={setTo} min={from || undefined} /></label>
-          <label className="field">Игра
+          <label className="field">{tr("Reports.from_date")}<DatePicker value={from} onChange={setFrom} max={to || undefined} /></label>
+          <label className="field">{tr("Reports.to_date")}<DatePicker value={to} onChange={setTo} min={from || undefined} /></label>
+          <label className="field">{tr("Reports.game")}
             <select value={game} onChange={(e) => setGame(e.target.value)}>
-              <option value="">Все игры</option>
+              <option value="">{tr("Reports.all_games")}</option>
               {games.map((g) => <option key={g} value={g}>{g}</option>)}
             </select>
           </label>
         </div>
         <div className="chips">
-          <button type="button" className="chip" onClick={() => preset('today')}>Сегодня</button>
-          <button type="button" className="chip" onClick={() => preset('7')}>7 дней</button>
-          <button type="button" className="chip" onClick={() => preset('30')}>30 дней</button>
-          <button type="button" className="chip" onClick={() => preset('month')}>Этот месяц</button>
-          <button type="button" className="chip" onClick={() => preset('all')}>Всё время</button>
+          <button type="button" className="chip" onClick={() => preset('today')}>{tr("Reports.today")}</button>
+          <button type="button" className="chip" onClick={() => preset('7')}>{tr("Reports.7_days")}</button>
+          <button type="button" className="chip" onClick={() => preset('30')}>{tr("Reports.30_days")}</button>
+          <button type="button" className="chip" onClick={() => preset('month')}>{tr("Reports.this_month")}</button>
+          <button type="button" className="chip" onClick={() => preset('all')}>{tr("Reports.all_time")}</button>
         </div>
       </div>
 
       <div className="hist-stats">
-        <div className="stat"><div className="muted">Продаж</div><div className="stat-value">{tot.count}</div></div>
-        <div className="stat"><div className="muted">Всего, грн</div><div className="stat-value">{f2(tot.uah)}</div></div>
-        <div className="stat"><div className="muted">Всего, $</div><div className="stat-value">{f2(tot.usd)}</div></div>
+        <div className="stat"><div className="muted">{tr("Reports.sales")}</div><div className="stat-value">{tot.count}</div></div>
+        <div className="stat"><div className="muted">{tr("Reports.total_uah")}</div><div className="stat-value">{f2(tot.uah)}</div></div>
+        <div className="stat"><div className="muted">{tr("Reports.total_2")}</div><div className="stat-value">{f2(tot.usd)}</div></div>
       </div>
 
       <div className="card">
@@ -155,17 +156,17 @@ export default function Reports() {
             ))}
           </div>
           <div className="report-export">
-            <button type="button" className="ghost" onClick={exportSummary} disabled={!rows.length}>Таблица в CSV</button>
-            <button type="button" className="ghost" onClick={exportSales} disabled={!list.length}>Все продажи в CSV</button>
+            <button type="button" className="ghost" onClick={exportSummary} disabled={!rows.length}>{tr("Reports.table_as_csv")}</button>
+            <button type="button" className="ghost" onClick={exportSales} disabled={!list.length}>{tr("Reports.all_sales_as_csv")}</button>
           </div>
         </div>
         {rows.length === 0 ? (
-          <div className="empty">За выбранный период продаж нет.</div>
+          <div className="empty">{tr("Reports.no_sales_in_the_selected")}</div>
         ) : (
           <div className="table-wrap">
             <table className="report-table">
               <thead>
-                <tr><th>Группа</th><th>Продаж</th><th>Грн</th><th>$</th></tr>
+                <tr><th>{tr("Reports.group")}</th><th>{tr("Reports.sales")}</th><th>{tr("Reports.uah")}</th><th>$</th></tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
@@ -177,7 +178,7 @@ export default function Reports() {
                   </tr>
                 ))}
                 <tr className="report-total">
-                  <td>Итого</td><td className="num">{tot.count}</td><td className="num uah">{f0(tot.uah)}</td><td className="num">{f2(tot.usd)}</td>
+                  <td>{tr("Reports.total")}</td><td className="num">{tot.count}</td><td className="num uah">{f0(tot.uah)}</td><td className="num">{f2(tot.usd)}</td>
                 </tr>
               </tbody>
             </table>

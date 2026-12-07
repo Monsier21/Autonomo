@@ -1,8 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-const DOW = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+import { tr } from '../i18n';
+const MONTHS = [tr("DatePicker.january"), tr("DatePicker.february"), tr("DatePicker.march"), tr("DatePicker.april"), tr("DatePicker.may"), tr("DatePicker.june"), tr("DatePicker.july"), tr("DatePicker.august"), tr("DatePicker.september"), tr("DatePicker.october"), tr("DatePicker.november"), tr("DatePicker.december")];
+const DOW = [tr("DatePicker.mon"), tr("DatePicker.tue"), tr("DatePicker.wed"), tr("DatePicker.thu"), tr("DatePicker.fri"), tr("DatePicker.sat"), tr("DatePicker.sun")];
 
 const pad = (n) => String(n).padStart(2, '0');
 const toKey = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
@@ -16,7 +17,7 @@ const show = (v) => {
 };
 
 // Dropdown calendar. value/onChange in YYYY-MM-DD format, like <input type="date">.
-export default function DatePicker({ value, onChange, placeholder = 'дд.мм.гггг', min, max }) {
+export default function DatePicker({ value, onChange, placeholder = tr("DatePicker.dd_mm_yyyy"), min, max }) {
   const [open, setOpen] = useState(false);
   const sel = parse(value);
   const now = new Date();
@@ -98,15 +99,15 @@ export default function DatePicker({ value, onChange, placeholder = 'дд.мм.�
         ref={popRef}
         className="dp-pop"
         role="dialog"
-        aria-label="Выбор даты"
+        aria-label={tr("DatePicker.date_picker")}
         style={pos ? { left: pos.left, top: pos.top } : undefined}
       >
         <div className="dp-head">
-          <button type="button" className="dp-nav" onClick={() => shiftMonth(-12)} aria-label="Год назад">«</button>
-          <button type="button" className="dp-nav" onClick={() => shiftMonth(-1)} aria-label="Месяц назад">‹</button>
+          <button type="button" className="dp-nav" onClick={() => shiftMonth(-12)} aria-label={tr("DatePicker.a_year_back")}>«</button>
+          <button type="button" className="dp-nav" onClick={() => shiftMonth(-1)} aria-label={tr("DatePicker.a_month_back")}>‹</button>
           <div className="dp-title">{MONTHS[view.m]} {view.y}</div>
-          <button type="button" className="dp-nav" onClick={() => shiftMonth(1)} aria-label="Месяц вперёд">›</button>
-          <button type="button" className="dp-nav" onClick={() => shiftMonth(12)} aria-label="Год вперёд">»</button>
+          <button type="button" className="dp-nav" onClick={() => shiftMonth(1)} aria-label={tr("DatePicker.a_month_forward")}>›</button>
+          <button type="button" className="dp-nav" onClick={() => shiftMonth(12)} aria-label={tr("DatePicker.a_year_forward")}>»</button>
         </div>
         <div className="dp-grid dp-dow">{DOW.map((d) => <span key={d}>{d}</span>)}</div>
         <div className="dp-grid">
@@ -119,8 +120,8 @@ export default function DatePicker({ value, onChange, placeholder = 'дд.мм.�
           })}
         </div>
         <div className="dp-foot">
-          <button type="button" className="dp-link" onClick={() => pick(toKey(today.y, today.m, today.d))}>Сегодня</button>
-          <button type="button" className="dp-link" onClick={() => pick('')}>Очистить</button>
+          <button type="button" className="dp-link" onClick={() => pick(toKey(today.y, today.m, today.d))}>{tr("DatePicker.today")}</button>
+          <button type="button" className="dp-link" onClick={() => pick('')}>{tr("DatePicker.clear")}</button>
         </div>
       </div>
     </>

@@ -3,6 +3,7 @@ import { IconExternal, IconMegaphone } from '../components/Icons.jsx';
 import feed from '../data/announcements.json';
 import './announcements.css';
 
+import { tr } from '../i18n';
 // Official publisher announcement boards. The addresses are taken from the official sites themselves
 // (AION 2 and Lineage2M: links from the NC site navigation; RAVEN2 and RF Online Next: the official Netmarble forum).
 const SOURCES = [
@@ -10,37 +11,37 @@ const SOURCES = [
     game: 'AION 2',
     publisher: 'NC',
     links: [
-      { label: 'Объявления', url: 'https://aion2.plaync.com/en-us/board/notice/list' },
-      { label: 'Обновления', url: 'https://aion2.plaync.com/en-us/board/update/list' },
+      { label: tr("Announcements.announcements"), url: 'https://aion2.plaync.com/en-us/board/notice/list' },
+      { label: tr("Announcements.updates"), url: 'https://aion2.plaync.com/en-us/board/update/list' },
     ],
   },
   {
     game: 'Lineage2M',
     publisher: 'NC · NA/EU',
     links: [
-      { label: 'Объявления', url: 'https://lineage2m.plaync.com/naeu/board/notice/list' },
-      { label: 'Обновления', url: 'https://lineage2m.plaync.com/naeu/board/update/list' },
+      { label: tr("Announcements.announcements"), url: 'https://lineage2m.plaync.com/naeu/board/notice/list' },
+      { label: tr("Announcements.updates"), url: 'https://lineage2m.plaync.com/naeu/board/update/list' },
     ],
   },
   {
     game: 'RAVEN2',
     publisher: 'Netmarble',
-    links: [{ label: 'Объявления', url: 'https://forum.netmarble.com/raven2_gb/list/27/1' }],
+    links: [{ label: tr("Announcements.announcements"), url: 'https://forum.netmarble.com/raven2_gb/list/27/1' }],
   },
   {
     game: 'RF Online Next',
     publisher: 'Netmarble',
-    links: [{ label: 'Объявления', url: 'https://forum.netmarble.com/rfonlinenext_gl/list/13/1' }],
+    links: [{ label: tr("Announcements.announcements"), url: 'https://forum.netmarble.com/rfonlinenext_gl/list/13/1' }],
   },
 ];
 
 const TYPES = {
-  server: 'Новый сервер',
-  release: 'Релиз',
-  other: 'Другое',
+  server: tr("Announcements.new_server"),
+  release: tr("Announcements.release"),
+  other: tr("Announcements.other"),
 };
 
-const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const MONTHS = [tr("Announcements.jan"), tr("Announcements.feb"), tr("Announcements.mar"), tr("Announcements.apr"), tr("Announcements.may"), tr("Announcements.jun"), tr("Announcements.jul"), tr("Announcements.aug"), tr("Announcements.sep"), tr("Announcements.oct"), tr("Announcements.nov"), tr("Announcements.dec")];
 
 // 'YYYY-MM-DD' -> local date without a time zone shift
 const parseDay = (s) => {
@@ -55,9 +56,9 @@ const daysLeft = (d) => {
 };
 
 const leftLabel = (n) => {
-  if (n === 0) return 'сегодня';
-  if (n === 1) return 'завтра';
-  return `через ${n} дн.`;
+  if (n === 0) return tr("Announcements.today");
+  if (n === 1) return tr("Announcements.tomorrow");
+  return tr("Announcements.in_d", { n });
 };
 
 function SourceCard({ s }) {
@@ -89,7 +90,7 @@ function Item({ it }) {
             <span>{MONTHS[d.getMonth()]}</span>
           </>
         ) : (
-          <span>дата не объявлена</span>
+          <span>{tr("Announcements.date_not_announced")}</span>
         )}
       </div>
       <div className="ann-body">
@@ -101,7 +102,7 @@ function Item({ it }) {
         <div className="ann-title">{it.title}</div>
         {it.summary && <div className="muted">{it.summary}</div>}
         <a className="ann-link" href={it.source_url} target="_blank" rel="noopener noreferrer">
-          Источник: {it.source_name} <IconExternal />
+          {tr("Announcements.source")} {it.source_name} <IconExternal />
         </a>
       </div>
     </div>
@@ -127,11 +128,10 @@ export default function Announcements() {
           <IconMegaphone />
         </div>
         <div>
-          <h2>Анонсы</h2>
+          <h2>{tr("Announcements.announcements_2")}</h2>
           <div className="muted">
-            Открытие серверов и релизы MMORPG. Показываю только то, что подтверждено на официальных сайтах
-            издателей, с датой и ссылкой на источник.
-            {feed.checked_at ? ` Лента проверена: ${feed.checked_at}.` : ''}
+            {tr("Announcements.server_openings_and_mmorpg_releases")}
+            {feed.checked_at ? tr("Announcements.feed_checked", { checked_at: feed.checked_at }) : ''}
           </div>
         </div>
       </div>
@@ -144,17 +144,15 @@ export default function Announcements() {
         </div>
       ) : (
         <div className="card ann-empty">
-          <b>Подтверждённых анонсов в ленте пока нет.</b>
+          <b>{tr("Announcements.there_are_no_confirmed_announcements")}</b>
           <div className="muted">
-            Официальные доски объявлений издателей подгружают список скриптами, поэтому автоматически прочитать
-            оттуда даты не получилось, а непроверенную информацию я не показываю. Свежие объявления открываются по
-            ссылкам ниже. Подтверждённые записи (дата и официальная ссылка) добавляются в файл{' '}
+            {tr("Announcements.the_publishers_official_announcement_boa")}{' '}
             <code>frontend/src/data/announcements.json</code>.
           </div>
         </div>
       )}
 
-      <h3 className="ann-sub">Официальные источники</h3>
+      <h3 className="ann-sub">{tr("Announcements.official_sources")}</h3>
       <div className="ann-grid">
         {SOURCES.map((s) => (
           <SourceCard key={s.game} s={s} />

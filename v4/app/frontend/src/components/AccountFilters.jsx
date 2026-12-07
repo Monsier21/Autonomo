@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { tr } from '../i18n';
 const DAY = 24 * 3600 * 1000;
 
 export const EMPTY_FILTERS = { q: '', server: '', mode: 'all' };
@@ -22,10 +23,10 @@ export function applyFilters(accounts, f) {
 }
 
 const MODES = [
-  ['all', 'Все'],
-  ['filled', 'С суммой'],
-  ['empty', 'Пустые'],
-  ['stale', 'Не обновлялись > суток'],
+  ['all', tr("AccountFilters.all")],
+  ['filled', tr("AccountFilters.with_amount")],
+  ['empty', tr("AccountFilters.empty")],
+  ['stale', tr("AccountFilters.not_updated_for_a_day")],
 ];
 
 export default function AccountFilters({ accounts, value, onChange, shown, others = [], hrefFor }) {
@@ -37,13 +38,13 @@ export default function AccountFilters({ accounts, value, onChange, shown, other
       <div className="acc-filters-row">
         <input
           type="search"
-          placeholder="Поиск по всем играм: ник, сервер, логин"
+          placeholder={tr("AccountFilters.search_across_all_games_nick")}
           value={value.q}
           onChange={(e) => set({ q: e.target.value })}
         />
         {servers.length > 1 && (
-          <select value={value.server} onChange={(e) => set({ server: e.target.value })} aria-label="Сервер">
-            <option value="">Все серверы</option>
+          <select value={value.server} onChange={(e) => set({ server: e.target.value })} aria-label={tr("AccountFilters.server")}>
+            <option value="">{tr("AccountFilters.all_servers")}</option>
             {servers.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
@@ -57,13 +58,13 @@ export default function AccountFilters({ accounts, value, onChange, shown, other
           </button>
         ))}
         {active && (
-          <button type="button" className="chip" onClick={() => onChange(EMPTY_FILTERS)}>Сбросить</button>
+          <button type="button" className="chip" onClick={() => onChange(EMPTY_FILTERS)}>{tr("AccountFilters.reset")}</button>
         )}
-        <span className="muted acc-filters-count">Показано {shown} из {accounts.length}</span>
+        <span className="muted acc-filters-count">{tr("AccountFilters.shown")} {shown} {tr("AccountFilters.of")} {accounts.length}</span>
       </div>
       {others.length > 0 && (
         <div className="acc-others">
-          <div className="muted">Найдено в других играх: {others.length}</div>
+          <div className="muted">{tr("AccountFilters.found_in_other_games")} {others.length}</div>
           <div className="acc-others-list">
             {others.slice(0, 12).map((a) => (
               <a
@@ -77,7 +78,7 @@ export default function AccountFilters({ accounts, value, onChange, shown, other
                 <b>{a.nickname}</b> · {a.game}{a.server ? ` · ${a.server}` : ''}
               </a>
             ))}
-            {others.length > 12 && <span className="muted">и ещё {others.length - 12}</span>}
+            {others.length > 12 && <span className="muted">{tr("AccountFilters.and")} {others.length - 12}</span>}
           </div>
         </div>
       )}
