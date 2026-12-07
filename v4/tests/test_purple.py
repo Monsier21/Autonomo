@@ -285,3 +285,18 @@ def test_launch_ahead_loads_next_while_previous_is_handled(tmp_path, monkeypatch
     learned = json.load(open(tmp_path / "emails.json", encoding="utf-8"))
     assert learned["sigmage"]["nick"] == "Отто" and learned["sigdi"]["nick"] == "Lakemoredi"
     assert L._pending is None
+
+
+def test_purple_profiles_only_from_config():
+    """07.12 (шаг 4e): имена профилей и начала почт - только в config.ini [purple] profileN, в коде плагина их нет."""
+    import configparser
+    import os
+    from plugins.launchers.purple.launcher import PurpleMixin, profiles_from_cfg
+    assert PurpleMixin.PU_PROFILES == {}
+    cfg = configparser.ConfigParser()
+    cfg.read_string("[purple]\nswitch_profiles = on\nprofile1 = Alpha, ab\nprofile2 = Beta , cd\nprofile3 = broken\n")
+    assert profiles_from_cfg(cfg) == {1: ("Alpha", "ab"), 2: ("Beta", "cd")}
+    assert profiles_from_cfg(configparser.ConfigParser()) == {}
+    src = open(os.path.join(os.path.dirname(__file__), "..", "plugins", "launchers", "purple", "launcher.py"),
+               encoding="utf-8").read()
+    assert "PU_PROFILES = {1:" not in src

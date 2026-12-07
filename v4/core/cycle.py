@@ -18,6 +18,7 @@ GAMES = ["rf", "vampir", "l2m"]
 from .shared import nick_key, _LOOK   # noqa: F401  (одно определение для всех прогонов - core/shared.py)
 from .errors import GameTimeout, Stopped
 from plugins.l2m.runner import L2MRunnerMixin
+from plugins.launchers.purple.launcher import profiles_from_cfg
 
 
 class Context:
@@ -61,8 +62,15 @@ class Runner(L2MRunnerMixin):
         self.launch = Launchers(ctx, vision.load_anchors(os.path.join(anchors_root, "launch")), self.games)
         # выключатель: агент не трогает меню учётных записей Purple (смена профиля, запуск аккаунтов профиля 2)
         self.launch.pu_switch_on = cfg.get("purple", "switch_profiles", fallback="off").strip().lower() in ("on", "1", "yes")
+        self.launch.PU_PROFILES = profiles_from_cfg(cfg)       # профили Purple - только из config.ini, в коде их нет
+        if self.launch.pu_switch_on and len(self.launch.PU_PROFILES) < 2:
+            self.log("Purple: switch_profiles = on, но в config.ini [purple] нет profile1/profile2 - смену профиля выключаю",
+                     level="warn")
+            self.launch.pu_switch_on = False
         # все аккаунты L2M в шестерёнке одной учётной записи (NickName): запуск строками, без смены профиля
         self.launch.rows_mode = cfg.get("purple", "rows_mode", fallback="on").strip().lower() in ("on", "1", "yes")
+        if self.launch.rows_mode and 1 not in self.launch.PU_PROFILES:
+            self.log("Purple: в config.ini [purple] нет profile1 - запуск L2M из шестерёнки работать не будет", level="warn")
         # порядок персонажей L2M при запусках и проверках (сверху вниз)
         self.l2m_order = [x.strip() for x in cfg.get("l2m", "order", fallback="").split(",") if x.strip()]
         self.launch.l2m_order = self.l2m_order
@@ -323,24 +331,6 @@ class Runner(L2MRunnerMixin):
             done.add(c)
             self.run_client(g, h, c)
         return [n for n, sl in slots_by_nick.items() if sl not in done]
-
-    def launch_l2m_missing(self, miss, why, wait=60, catch=True):
-        """Единственное место запуска недостающих L2M из шестерёнки Purple (полный цикл, проверка, запуск):
-        по очереди персонажей; каждое новое окно сразу доводится до охоты и сна (on_new)."""
-        g = "l2m"
-        self.log(f"Lineage2M ({why}): нет окон {', '.join(miss)} - запускаю из шестерёнки по очереди")
-        self.launched = True
-        try:
-            self.launch.launch_l2m_profile2(lambda: self.raw_clients(g), miss, lambda h: self.win_nick(g, h),
-                                            on_new=lambda h: self.run_client(g, h, 3))
-        except Exception as e:
-            if isinstance(e, Stopped) or not catch:
-                raise
-            self.log(f"Lineage2M ({why}): запуск из шестерёнки не удался: {e!r}", level="error")
-        t0 = time.time()                       # ники в заголовках новых окон появляются не сразу
-        keys = {nick_key(n) for n in miss}
-        while time.time() - t0 < wait and keys - {nick_key(self.win_nick(g, h)) for h in self.raw_clients(g)}:
-            self.log.sleep(3)
 
     # ---------- окно: разбудить / свернуть (одно место для всех прогонов) ----------
     WAKE_SWIPE = {"l2m": 0.29, "rf": 0.22, "vampir": 0.22}     # длина протяжки - доля ширины окна

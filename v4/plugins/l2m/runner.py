@@ -3,9 +3,28 @@
 import time  # noqa: F401
 from core import vision  # noqa: F401
 from core.errors import Stopped  # noqa: F401
+from core.shared import nick_key  # noqa: F401
 
 
 class L2MRunnerMixin:
+    def launch_l2m_missing(self, miss, why, wait=60, catch=True):
+        """Единственное место запуска недостающих L2M из шестерёнки Purple (полный цикл, проверка, запуск):
+        по очереди персонажей; каждое новое окно сразу доводится до охоты и сна (on_new)."""
+        g = "l2m"
+        self.log(f"Lineage2M ({why}): нет окон {', '.join(miss)} - запускаю из шестерёнки по очереди")
+        self.launched = True
+        try:
+            self.launch.launch_l2m_profile2(lambda: self.raw_clients(g), miss, lambda h: self.win_nick(g, h),
+                                            on_new=lambda h: self.run_client(g, h, 3))
+        except Exception as e:
+            if isinstance(e, Stopped) or not catch:
+                raise
+            self.log(f"Lineage2M ({why}): запуск из шестерёнки не удался: {e!r}", level="error")
+        t0 = time.time()                       # ники в заголовках новых окон появляются не сразу
+        keys = {nick_key(n) for n in miss}
+        while time.time() - t0 < wait and keys - {nick_key(self.win_nick(g, h)) for h in self.raw_clients(g)}:
+            self.log.sleep(3)
+
     def l2m_schedule_lost(self, h, asleep):
         """Расписание L2M кончилось: на экране экономии (asleep) «Идет автоохота» без «Автоматическое расписание в
         процессе»; в бодрствующем мире - та же надпись «Идет автоохота». Не прочитали - считаем, что всё в порядке."""
