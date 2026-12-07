@@ -612,3 +612,14 @@ def test_alch_result_non_gear_item_read_from_title_band():
     c._alch_read_won(1, "X")
     c._alch_tally("X")
     assert c.stats["alch"]["X"]["won"][0].startswith("Кристалл (привяз.)")
+
+
+def test_rank_by_color_measured_07_12():
+    from core.collector import Collector
+    f = Collector.rank_by_color
+    for rgb in ([42, 118, 171], [41, 118, 173], [43, 117, 170], [43, 119, 172]):
+        assert f(rgb) == "blue"
+    for rgb in ([45, 149, 92], [46, 148, 94]):
+        assert f(rgb) == "green"
+    for rgb in ([233, 212, 81], [214, 198, 99], [183, 186, 190], None):
+        assert f(rgb) is None                       # жёлтые эффекты, белёсый «Кристалл» - не угадываем

@@ -475,6 +475,40 @@ class L2MMixin:
             return None
 
     RANK_EMOJI = {"blue": "🟦", "red": "🟥", "purple": "🟪", "green": "🟩", "white": "⬜"}
+
+    @staticmethod
+    def rank_by_color(rgb):
+        """Грейд по цвету букв названия на экране результата алхимии. Замер 07.12 по 44 кадрам (Тестировщик):
+        синий ~(42,118,172), зелёный ~(45,149,92); жёлтые строки эффектов ~(233,212,81) - не название.
+        Красного/фиолетового/белого в выборке нет - их не угадываем (None), решает справочник."""
+        if not rgb:
+            return None
+        r, g, b = rgb[:3]
+        if b >= 140 and b - r >= 90 and b - g >= 30:
+            return "blue"
+        if g >= 120 and g - r >= 70 and g - b >= 30:
+            return "green"
+        return None
+
+    def _line_rgb(self, ws):
+        """Средний цвет букв строки (пиксели ярче фона) по последнему кадру чтения."""
+        try:
+            scr = getattr(self, "_last_grab", None)
+            if scr is None or not ws:
+                return None
+            x0 = min(w["x"] for w in ws)
+            y0 = min(w["y"] for w in ws)
+            x1 = max(w["x"] + w["w"] for w in ws)
+            y1 = max(w["y"] + w["h"] for w in ws)
+            a = scr.crop(int(x0), int(y0), int(x1 - x0) + 1, int(y1 - y0) + 1)
+            if a is None:
+                return None
+            px = np.asarray(a).reshape(-1, 3)
+            px = px[px.max(1) > 110]
+            return [int(v) for v in np.median(px, 0)] if len(px) >= 10 else None
+        except Exception:
+            return None
+
     def _alch_read_won(self, h, nick):
         """Экран результата (перед «Подтвердить»): что выиграли. Кадр сохраняем всегда (shots/alch_result_*), чтобы
         уточнять чтение; не прочитали - пишем «результат не прочитан», а не гадаем. Итог -> self._alch_won[nick]."""
@@ -483,10 +517,12 @@ class L2MMixin:
         try:
             from . import guide
             from .itemcat import norm_name
+            shot_p = None
             try:
-                self.log.shot(self.ctx.grab(), "alch_result")
+                shot_p = self.log.shot(self.ctx.grab(), "alch_result")
             except Exception:
                 pass
+            seen = []                                                 # 07.12: что распознавание видело - рядом с кадром
             skip = re.compile(r"результат|подтвердить|коснитесь|алхими|прогноз|слот|получен|ингредиент|предмет|отмена|"
                               r"сбросить|начать|шанс|^\d+$")
             found = []
@@ -496,6 +532,7 @@ class L2MMixin:
                 if att:
                     self.log.sleep(1.3)
                 lines = self.words(g, h, region=(0.15, 0.12, 0.85, 0.80), fast=True)
+                seen.append([[t, self._line_rgb(_ws)] for t, _ws in lines][:20])
                 found = []
                 for t, _ws in lines:
                     t = re.sub(r"\s+", " ", (t or "").strip())
@@ -513,6 +550,8 @@ class L2MMixin:
                             rk = self._itemcat().rank(norm_name(name))
                         except Exception:
                             rk = None
+                    if not rk:
+                        rk = self.rank_by_color(self._line_rgb(_ws))   # 07.12: вещи нет в справочниках - грейд по цвету букв
                     found.append((plus, name.strip(), rk))
                 if not found:
                     # 06.12 06aHa: синее название «+8 Сапоги Авадона» наложено на жёлтую строку эффекта - обычный OCR его не
@@ -563,6 +602,12 @@ class L2MMixin:
                         continue
                     found.append((0, t, None))
                     break
+            if shot_p:
+                try:
+                    with open(os.path.splitext(shot_p)[0] + ".json", "w", encoding="utf-8") as f_:
+                        json.dump({"nick": nick, "attempts": seen, "found": found}, f_, ensure_ascii=False)
+                except Exception:
+                    pass
             if found:
                 won = ", ".join((f"{n} +{p}" if p else n) + self.RANK_EMOJI.get(r or "", "") for p, n, r in found[:3])
         except Exception as e:
