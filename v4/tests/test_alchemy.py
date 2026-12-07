@@ -642,3 +642,21 @@ def test_alch_result_book_right_under_item_received_line():
     c._alch_read_won(1, "X")
     c._alch_tally("X")
     assert c.stats["alch"]["X"]["won"][0].startswith("инструкция к магической технике (мастер обстрела)")
+
+
+def test_alch_result_yellow_note_between_title_and_item():
+    """07.12 23:22 Lushpayka: under "item received" there is a yellow note "Pursuit stopped..." and only then the item
+    "• Kolishmard •". The note must not be taken for the item."""
+    c = C.Collector.__new__(C.Collector)
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None,
+                           "shot": lambda s, *a, **k: None})()
+    c.stats = {}
+    c.ctx = type("X", (), {"grab": lambda s: None})()
+    W = lambda t: {"t": t, "x": 0, "y": 0, "w": 10, "h": 10}
+    c.words = lambda g, h, region=None, scale=None, fast=False: [
+        ("\\лхимический процесс успешно завершен, получен предме-", [W("x")]),
+        ("преследование остановлено из-за смены или отмены цели.", [W("x")]),
+        ("• колишмард •", [W("x")]), ("+9", [W("x")])]
+    c._alch_read_won(1, "X")
+    c._alch_tally("X")
+    assert c.stats["alch"]["X"]["won"][0].startswith("колишмард")

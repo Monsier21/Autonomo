@@ -547,6 +547,8 @@ class L2MMixin:
                     if head or len(t) < 4 or skip.search(t.lower()):
                         after_head = head
                         continue
+                    if re.search(r"преследован|остановлен|смены|отмены цели", t.lower()):
+                        continue                                      # 07.12 23:22: yellow note between the title and the item; keep waiting for the item
                     m = re.match(r"^\+(\d+)\s+(.+)$", t)
                     plus, name = (int(m.group(1)), m.group(2)) if m else (0, t)
                     gd = guide.lookup(name)
