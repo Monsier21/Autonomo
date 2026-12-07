@@ -97,10 +97,11 @@ def test_summarize_groups_and_orders(tmp_path):
     tg, path = S.summarize(sl)
     assert tg[0].startswith("1715: «почта» - НЕ подтверждено")
     assert any("меню не открылось" in x for x in tg)
-    assert any("закрываю сумку" in x and "(x2)" in x for x in tg)
-    assert len(tg) == 3
+    # 07.12: «нет реакции на кадре» - не «требует внимания» (ложное в каждом отчёте), только справка числом
+    assert not any("закрываю сумку" in x for x in tg)
+    assert len(tg) == 2
     txt = open(path, encoding="utf-8").read()
-    assert "0001_a.jpg" in txt and "Требует внимания: 3" in txt
+    assert "Требует внимания: 2" in txt and "без видимой реакции на кадре - 2" in txt
 
 
 def test_summarize_empty_without_run(tmp_path):

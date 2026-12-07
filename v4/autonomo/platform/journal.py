@@ -34,6 +34,7 @@ class StepLog:
         self.stopped = False
         self.notable = []          # для итога прогона: нет реакции / «НЕ подтверждено» / предупреждения
         self.ok_after = {}         # (ник, что) -> номер шага последнего «подтверждено»: позже исправилось само
+        self.noreact = 0           # нажатий без видимой реакции на кадре (не «требует внимания»)
         self.t = None
         self._lock = threading.Lock()
 
@@ -80,7 +81,9 @@ class StepLog:
                 n = self.n
             self.last_any = time.time()
             rec = dict(rec, n=n, t=time.strftime("%H:%M:%S"))
-            if (rec.get("react") is False) or (rec.get("src") == "verify" and not rec.get("ok")):
+            if rec.get("react") is False:
+                self.noreact += 1                  # справка: нажатие без видимой реакции (итог проверяют следующие шаги)
+            elif rec.get("src") == "verify" and not rec.get("ok"):
                 self.notable.append(dict(rec, frames=[f"{n:04d}_a.jpg" if before else None, f"{n:04d}_b.jpg" if after else None]))
             elif rec.get("src") == "verify" and rec.get("ok"):
                 self.ok_after[(rec.get("nick"), rec.get("what"))] = n
@@ -97,7 +100,9 @@ class StepLog:
         """Строка журнала агента в хронологию прогона (без кадров). Пишется только когда прогон уже начался (есть папка)."""
         if not (self.enabled and self.dir):
             return
-        if level in ("warn", "error") and not msg.startswith(("проверка итога", "Тестировщик")) and "не отреагировала" not in msg:
+        # 07.12: «нет реакции на кадре» больше не warn (справка); «раздел не открылся (игра не отреагировала)» - настоящий
+        # промах следующего шага, его не прячем
+        if level in ("warn", "error") and not msg.startswith(("проверка итога", "Тестировщик")):
             self.notable.append({"src": "log", "level": level, "msg": msg[:300], "t": time.strftime("%H:%M:%S"),
                                  "near": self.n})       # кадры - у ближайшего шага (near)
         try:
@@ -151,6 +156,7 @@ class StepLog:
             self.stopped = False
             self.notable = []
             self.ok_after = {}
+            self.noreact = 0
             self.dir = None
             self.n = 0
             self.lost = 0
@@ -269,6 +275,9 @@ def summarize(sl, max_tg=6):
                 f.write(f"- {i['t']} {i['text']}" + (f" (x{i['count']})" if i["count"] > 1 else "") + (f" - {fr}" if fr else "") + "\n")
             if fixed:
                 f.write(f"\n## Исправлено само: {len(fixed)}\n\n" + "".join(f"- {x}\n" for x in fixed))
+            nr = getattr(sl, "noreact", 0)
+            if nr:
+                f.write(f"\nСправочно: нажатий без видимой реакции на кадре - {nr} (итог проверяют следующие шаги)\n")
     except Exception:
         path = None
     tg = [i["text"][:140] + (f" (x{i['count']})" if i["count"] > 1 else "") for i in items[:max_tg]]

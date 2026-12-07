@@ -521,9 +521,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         if ok and btn_case:
             self._btn_case_save(btn_case)
         if not ok and not quick:
+            # 07.12 (разбор 34 случаев за 3 дня): изменение кадра - только подсказка. Мир игры анимирован, и меню/окно
+            # открывается, а кадр меняется меньше порога (L2M меню, RF «Переработка») - ложная тревога в каждом отчёте.
+            # Настоящий промах всегда ловит следующий шаг своим предупреждением («меню не открылось», «окно разбора не
+            # открылось», «выход не помогает», «окно не закрылось», проверка итога) - поэтому здесь только справка.
             miss = getattr(getattr(self.ctx, "pace", None), "last_miss", None)
-            self.log(f"сборщик: «{why}» - игра не отреагировала" + (f" (кадр изменился на {miss['diff']} при пороге "
-                     f"{miss['thr']}, фон {miss['base']}, ждали {miss['wait']} с)" if miss else ""), level="warn")
+            self.log(f"сборщик: «{why}» - нет реакции на кадре, итог проверит следующий шаг" + (f" (кадр изменился на "
+                     f"{miss['diff']} при пороге {miss['thr']}, фон {miss['base']}, ждали {miss['wait']} с)" if miss else ""))
             self.stats.setdefault("noreact", 0)
             self.stats["noreact"] += 1
             self._trace_noreact(why)
@@ -1098,7 +1102,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                     self.trace("выход_не_закрыл_раздел", lines2, lossless=True)
                 if _exit_clicks > 2:
                     self._exit_clicks = 0
-                    self.log(f"сборщик: {TITLE[g]}: выход не помогает после 2 нажатий - останавливаю закрытие (см. снимок «выход_не_закрыл_раздел»)")
+                    self.log(f"сборщик: {TITLE[g]}: выход не помогает после 2 нажатий - останавливаю закрытие (см. снимок «выход_не_закрыл_раздел»)", level="warn")
                     return
                 x, y, w, hh = self.rect(h)
                 pos = self._plug(g).exit_pos(self, h)
