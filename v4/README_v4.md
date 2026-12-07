@@ -1,17 +1,17 @@
-# v4 - реплика v3 для перестройки (с 07.12.2026)
+# v4 - a replica of v3 for the rebuild (since 07.12.2026)
 
-- Эталон v3: git-метка `v3-stable-20261207`. v3 работает как раньше, его не трогаем.
-- v4 - копия кода и данных v3 на 07.12 (без снимков, журналов, окружения Python и training/golden_candidates).
-  Свои файлы памяти (копия на 07.12) - v4 не портит данные v3. Питон - общий, из v3\.venv.
-- Одновременно работает только один агент (общая метка «уже запущен»).
+- v3 reference: git tag `v3-stable-20261207`. v3 keeps working as before and is not touched.
+- v4 is a copy of the v3 code and data as of 07.12 (without shots, logs, the Python environment and training/golden_candidates).
+  It has its own memory files (a copy as of 07.12) - v4 does not corrupt v3 data. Python is shared, from v3\.venv.
+- Only one agent runs at a time (a shared "already running" marker).
 
-## Один раз
-`setup_v4_once.bat` (от администратора) - создаёт задачу «GameLauncher v4 RESTART» и ярлык «Agent v4». v4 при этом НЕ запускается.
+## Once
+`setup_v4_once.bat` (as administrator) - creates the "GameLauncher v4 RESTART" task and the "Agent v4" shortcut. v4 is NOT started by this.
 
-## Переключение
-- Ярлык «Agent v4» - закрыть работающего агента (v3) и запустить v4.
-- Ярлык «Agent v3» - закрыть v4 и запустить v3.
-- Утренний автозапуск всегда запускает v3.
+## Switching
+- The "Agent v4" shortcut - closes the running agent (v3) and starts v4.
+- The "Agent v3" shortcut - closes v4 and starts v3.
+- The morning autostart always starts v3.
 
-## Перед тем как сделать v4 основным
-Скопировать из v3 свежие файлы памяти (*.json в корне v3, training/items) - в v4 они на 07.12.
+## Before making v4 the main one
+Copy the fresh memory files from v3 (*.json in the v3 root, training/items) - in v4 they are as of 07.12.

@@ -1,35 +1,35 @@
-# Как работает команда агентов (устав)
+# How the agent team works (charter)
 
-**Цель.** Владелец не разбирает логи и не высматривает ошибки: он принимает решения. Агенты видят, считают и сводят
-в очередь на правку; Claude (разработка) чинит очередь по корневой причине. Деградация качества ловится по цифрам, а не по
-впечатлению.
+**Goal.** The owner does not sift through logs or hunt for errors: he makes decisions. The agents see, count and compile
+a fix queue; Claude (development) fixes the queue by root cause. Quality degradation is caught by numbers, not by
+impression.
 
-## Кто за что отвечает
-| Агент | Файл | Метрика | Что делает сам | Владельцу пишет, только если |
+## Who is responsible for what
+| Agent | File | Metric | What it does itself | Writes to the owner only if |
 |---|---|---|---|---|
-| Разборщик логов | `core/crew.py` LogReader | предупреждения прогона; книга проблем (в скольких из последних 10 прогонов было) | пишет `reports/OPEN_ISSUES.md` - очередь на правку; хроническое (≥3 из 10) выносит отдельно | появилось новое или хроническое |
-| Сравнение прогонов | `core/runwatch.py` | секунды на окно, «не отреагировала» на окно против медианы 5 прогонов | сигнал в журнал | стало заметно хуже |
-| Тестировщик | `core/tester.py` | экраны, подписи, репетиции записей после каждого обновления | сравнивает с прошлым обновлением | число нечитаемых снимков выросло (сейчас базовая линия 42 из 91 - открытая проблема) |
-| Сверщик времени | `core/crew.py` TimeKeeper | время обновления магазина | держит в рамках ±3 ч от 06:00 UTC | наблюдения противоречат |
-| Кладовщик | `core/crew.py` Storekeeper | материалы алхимии | предупреждает один раз | не хватает даже на цикл |
-| Разведчик | `core/scout.py` | объявления игр | - | есть новое |
-| Сторож ПК | `core/team.py` | видеокарта, память, диск, обновления Windows | - | проблема |
-| Секретарь | `core/team.py` | единый голос наружу | срочное сразу, остальное в дайджест | - |
+| Log Reader | `core/crew.py` LogReader | run warnings; the problem book (in how many of the last 10 runs it occurred) | writes `reports/OPEN_ISSUES.md` - the fix queue; chronic ones (≥3 of 10) are listed separately | something new or chronic appeared |
+| Run comparison | `core/runwatch.py` | seconds per window, "did not react" per window against the median of 5 runs | a signal into the log | it became noticeably worse |
+| Tester | `core/tester.py` | screens, captions, recording rehearsals after each update | compares with the previous update | the number of unreadable shots grew (the baseline is now 42 of 91 - an open problem) |
+| Time reconciler (TimeKeeper) | `core/crew.py` TimeKeeper | the shop refresh time | keeps it within ±3 h of 06:00 UTC | observations contradict |
+| Storekeeper | `core/crew.py` Storekeeper | alchemy materials | warns once | not enough even for one cycle |
+| Scout | `core/scout.py` | game announcements | - | there is news |
+| PC Watchdog | `core/team.py` | video card, memory, disk, Windows updates | - | a problem |
+| Secretary | `core/team.py` | the single voice outward | urgent at once, the rest into a digest | - |
 
-## Правила
-1. **Агент не «сообщает и забывает».** У каждого есть метрика, порог и действие. Результат сначала идёт в очередь
-   (`reports/OPEN_ISSUES.md`), владельцу - только то, где нужно его решение или уходит время/деньги.
-2. **Шум не прячем.** «Знакомое, не критично» - только то, что было меньше чем в 3 из последних 10 прогонов. Всё, что
-   чаще, считается хроническим и ждёт правки.
-3. **Порядок разработки (Claude).** Перед любой новой функцией: открыть `reports/OPEN_ISSUES.md` и `LESSONS.md`;
-   закрыть верхнее хроническое. Правка = корневая причина (по числам диагностики, а не по догадке) + тест + строка в
-   `FEATURES.md`, если затронут общий код. Через 3 прогона проверить, что запись из книги пропала; не пропала - причина
-   найдена неверно, искать заново.
-4. **Ворота после обновления.** Два следующих прогона: новое или рост хронического = регрессия; откат к
-   `.deploy/agent_good`, а не правки поверх.
-5. **Общий код - только с проверкой всех сценариев** (`FEATURES.md`): RF, Vampir, L2M разные; правка одного шага не
-   должна менять поведение других.
-6. **Файлы владельца не удаляем и не переписываем без вопроса** (`core/safedel.py`).
-7. **Тесты (подробнее в `tests/AUDIT.md`).** Логика с состоянием (очередь, отметки «сделано», время, перезапуск) -
-   только симуляцией на реальных данных (`tests/test_sim_queue.py`). Новый тест сначала показывается падающим на старом
-   коде. Проверка текста исходника тестом не считается.
+## Rules
+1. **An agent does not "report and forget".** Each has a metric, a threshold and an action. The result first goes into the queue
+   (`reports/OPEN_ISSUES.md`), to the owner - only what needs his decision or where time/money is being lost.
+2. **We do not hide noise.** "Familiar, not critical" - only what occurred in fewer than 3 of the last 10 runs. Anything
+   more frequent is chronic and waits for a fix.
+3. **Development order (Claude).** Before any new feature: open `reports/OPEN_ISSUES.md` and `LESSONS.md`;
+   close the top chronic issue. A fix = the root cause (by diagnostic numbers, not a guess) + a test + a line in
+   `FEATURES.md` if shared code is affected. After 3 runs check that the entry vanished from the book; if not -
+   the cause was found wrongly, search again.
+4. **Gate after an update.** The next two runs: something new or growth of a chronic issue = a regression; rollback to
+   `.deploy/agent_good`, not patches on top.
+5. **Shared code - only with a check of all scenarios** (`FEATURES.md`): RF, Vampir, L2M are different; a fix of one step
+   must not change the behaviour of the others.
+6. **The owner's files are not deleted or rewritten without asking** (`core/safedel.py`).
+7. **Tests (more in `tests/AUDIT.md`).** Logic with state (the queue, "done" marks, time, restart) -
+   only by simulation on real data (`tests/test_sim_queue.py`). A new test is first shown failing on the old
+   code. A test checking source text does not count.

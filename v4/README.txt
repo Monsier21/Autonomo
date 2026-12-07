@@ -1,31 +1,31 @@
-﻿ИГРЫ v3 - агент на Python
-==========================
+GAMES v3 - a Python agent
+=========================
 
-Что это
-  Один фоновый процесс (значок «v3» в трее). Запускает RF Online, Vampir и Lineage2M через лаунчеры,
-  входит в игры и включает расписание/поддержку/экономный режим. Работает вместо v2.
-  - Утром после входа в Windows: ждёт сеть и прогоняет полный цикл.
-  - Каждые 2 часа (когда за ПК никого нет 5+ минут): проверка - чинит только упавшие клиенты.
-  - Команды из приложения (страница «ПК» и кнопка «Проверить игры») приходят сразу.
-  - Итоги и неизвестные экраны со снимками - в Telegram и в ленте прогонов на странице «ПК».
-  - Алмазы по-прежнему читает первая версия (game-launcher.ahk) - после полного цикла агент запускает её сам.
+What it is
+  A single background process (a "v3" icon in the tray). It launches RF Online, Vampir and Lineage2M through their launchers,
+  logs in to the games and turns on the schedule/support/saving mode. It works instead of v2.
+  - In the morning after Windows login: waits for the network and runs a full cycle.
+  - Every 2 hours (when nobody has been at the PC for 5+ minutes): a check - it repairs only crashed clients.
+  - Commands from the app (the "PC" page and the "Check games" button) arrive at once.
+  - Results and unknown screens with shots - to Telegram and to the run feed on the "PC" page.
+  - Diamonds are still read by the first version (game-launcher.ahk) - after a full cycle the agent starts it itself.
 
-Установка (один раз)
-  1. install_v3.bat   - ставит Python 3.12 (если нет), пакеты, создаёт config.ini из настроек v1/v2.
-  2. switch_to_v3.bat - выключает задачи v2 (не удаляя), создаёт задачу v3 и запускает агента.
-  Вернуть v2: restore_v2.bat.
+Installation (once)
+  1. install_v3.bat   - installs Python 3.12 (if missing) and packages, creates config.ini from the v1/v2 settings.
+  2. switch_to_v3.bat - turns off the v2 tasks (without deleting them), creates the v3 task and starts the agent.
+  To return to v2: restore_v2.bat.
 
-Меню значка в трее
-  Полный цикл / Проверить игры / Только RF, Vampir, Lineage2M / Остановить (F12) / журнал / снимки / Выход.
+Tray icon menu
+  Full cycle / Check games / Only RF, Vampir, Lineage2M / Stop (F12) / log / shots / Exit.
 
-Где что лежит
-  games\*.yaml     - описание каждой игры: экраны (картинка-якорь), что нажать, что считается целью.
-                     Обновилась игра и появился новый экран - добавить якорь в anchors\<игра> и строку сюда.
-  anchors\         - картинки экранов (те же, что проверены в v2).
-  core\            - движок: окна, мышь, распознавание (картинки + OCR Windows), лаунчеры, сценарии.
-  config.ini       - адрес/токен приложения, Telegram, частота сторожа, пути. Не публиковать (там ключи).
-  v3_log.txt       - журнал; logs\*.jsonl - тот же журнал по событиям; shots\ - снимки (хранятся 7 дней).
+Where things are
+  games\*.yaml     - a description of each game: screens (an anchor picture), what to press, what counts as the goal.
+                     The game updated and a new screen appeared - add an anchor to anchors\<game> and a line here.
+  anchors\         - screen pictures (the same ones checked in v2).
+  core\            - the engine: windows, mouse, recognition (pictures + Windows OCR), launchers, scenarios.
+  config.ini       - app address/token, Telegram, watchdog frequency, paths. Do not publish (it holds keys).
+  v3_log.txt       - the log; logs\*.jsonl - the same log by events; shots\ - shots (kept for 7 days).
 
-Проверки (для правок)
-  .venv\Scripts\python -m pytest -q tests          - конфиги игр + распознавание на сохранённых снимках
-  .venv\Scripts\python tools\sim_replay.py         - прогон движка по кадрам реального прогона
+Checks (for edits)
+  .venv\Scripts\python -m pytest -q tests          - game configs + recognition on saved shots
+  .venv\Scripts\python tools\sim_replay.py         - run the engine over the frames of a real run

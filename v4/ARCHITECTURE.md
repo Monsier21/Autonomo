@@ -1,80 +1,80 @@
-# Autonomo — архитектура (утверждено 07.12.2026)
+# Autonomo — architecture (approved 07.12.2026)
 
-## Цели
-1. Правка игры не задевает другие игры и платформу.
-2. Новая игра = новая папка-плагин, ядро не меняется.
-3. Ни одного ника/почты/токена в коде — всё в конфиге пользователя.
-4. Работает у любого пользователя на любом мониторе (Windows).
-5. Публичный, понятный, без рисков банов.
+## Goals
+1. A change to one game does not touch the other games or the platform.
+2. A new game = a new plugin folder, the core does not change.
+3. Not a single nick/mail/token in the code — everything is in the user's config.
+4. Works for any user on any monitor (Windows).
+5. Public, clear, without ban risks.
 
-## Два репозитория
-- **Autonomo (публичный, GitHub, английский):** платформа + приложение + демо-плагин на тестовом приложении. Подача — фреймворк автоматизации интерфейса окон. Названий и кадров реальных игр нет.
-- **Приватный (ваш):** плагины L2M, RF, Vampir, их якоря, кадры, записи. Подключаются к платформе по пути из конфига.
+## Two repositories
+- **Autonomo (public, GitHub, English):** the platform + the app + a demo plugin on a test application. Positioned as a window UI automation framework. No names or frames of real games.
+- **Private (yours):** the L2M, RF, Vampir plugins, their anchors, frames, recordings. They connect to the platform by a path from the config.
 
-## Структура
+## Structure
 ```
 autonomo/
   platform/
-    input/ vision/ ocr/ windows/ pace/   ввод, экран, распознавание, окна, темп
-    journal/        журнал шагов, проверки итога, «Требует внимания»
-    gate/           обучение и одобрение: выключен / учится / сам / сухой прогон
-    runner/         очередь, расписание, утренний цикл, офлайн-правила, «я играю», сторож зависаний
-    launchers/      плагины лаунчеров (Purple, Netmarble...) — общие для нескольких игр
+    input/ vision/ ocr/ windows/ pace/   input, screen, recognition, windows, pace
+    journal/        step journal, outcome checks, "Needs attention"
+    gate/           training and approval: off / learning / auto / dry run
+    runner/         queue, schedule, morning cycle, offline rules, "I'm playing", hang watchdog
+    launchers/      launcher plugins (Purple, Netmarble...) — shared by several games
     services/       health, run_analyst, qa, notify, teach, scout
-    integrations/   API приложения, Telegram
-    deploy/         обновление и откат (только при зелёных тестах всех игр)
-  plugins/demo/     демо-игра на тестовом окне (для публичного репо и CI)
-  app/              приложение 2.0 (Node + React + Postgres) — админка и настройки
+    integrations/   app API, Telegram
+    deploy/         update and rollback (only when the tests of all games are green)
+  plugins/demo/     a demo game on a test window (for the public repo and CI)
+  app/              app 2.0 (Node + React + Postgres) — admin panel and settings
   config/           *.example.yaml
   docs/
-data/<игра>/        выученное (память, справочник предметов, записи) — у пользователя, вне репо
+data/<game>/        learned data (memory, item reference, recordings) — with the user, outside the repo
 ```
-Плагин игры (приватный репо): `game.py`, `skills/`, `screens.yaml`, `anchors/`, `tests/`, `fixtures/`, `services/` (свои помощники: у L2M — Кладовщик, Сверщик времени магазина).
+A game plugin (private repo): `game.py`, `skills/`, `screens.yaml`, `anchors/`, `tests/`, `fixtures/`, `services/` (its own helpers: for L2M — the Storekeeper, the shop TimeKeeper).
 
-## Контракты
+## Contracts
 **GamePlugin:** `launcher`, `detect(screen)`, `wake/sleep(win)`, `read_currency(win)`, `offline_left(win)`, `skills()`, `news_sources()`.
 
-**Skill:** `id`, `when(ctx)` → `run(ctx)` → `verify(ctx)` (обязательна). Платформа сама: журнал шагов, одобрение нажатий (gate), проверка итога, повтор по решению политики.
+**Skill:** `id`, `when(ctx)` → `run(ctx)` → `verify(ctx)` (mandatory). The platform itself provides: the step journal, approval of presses (gate), outcome checking, retry by a policy decision.
 
-## Команда помощников → сервисы
-| Было | Стало |
+## The helper team → services
+| Before | After |
 |---|---|
-| Сторож ПК, ресурсы/видеопамять | services/health |
-| Разборщик, сравнение прогонов, табло качества, профайлер | services/run_analyst |
-| Тестировщик, Ремонтник якорей | services/qa (+ ворота деплоя) |
-| Секретарь | services/notify |
-| Запись показом, плёнка, репетиции | services/teach |
-| Разведчик | services/scout (адреса даёт плагин) |
-| Кладовщик, Сверщик времени | плагин L2M |
-| ИИ-оператор | отключаемое дополнение, по умолчанию выключено |
-| Предсказатель, второй ИИ-разбор, авторазметка кадров | убрать |
-| Бэкап базы (WinRAR) | в приложение |
+| PC Watchdog, resources/video memory | services/health |
+| Log Reader, run comparison, quality dashboard, profiler | services/run_analyst |
+| Tester, Anchor Fixer | services/qa (+ the deploy gate) |
+| Secretary | services/notify |
+| Recording by demonstration, film, rehearsals | services/teach |
+| Scout | services/scout (addresses come from the plugin) |
+| Storekeeper, TimeKeeper | the L2M plugin |
+| AI Operator | a switchable add-on, off by default |
+| Predictor, second AI analysis, frame auto-labelling | remove |
+| Database backup (WinRAR) | into the app |
 
-## Экран любого пользователя
-- Агент ставит окну игры фиксированный размер клиентской части (напр. 1280×720) — координаты и якоря одинаковы на любом мониторе.
-- Координаты — в долях окна; якоря с подстройкой масштаба; где можно — поиск по тексту.
-- Мастер первой настройки: проверка узнавания ключевых экранов.
-- Требование: Windows 10/11 (распознавание текста Windows, управление окнами).
+## Any user's screen
+- The agent sets the game window a fixed client-area size (e.g. 1280×720) — coordinates and anchors are the same on any monitor.
+- Coordinates are in window fractions; anchors with scale adjustment; where possible — search by text.
+- A first-run wizard: a check that key screens are recognised.
+- Requirement: Windows 10/11 (Windows text recognition, window control).
 
-## Конфиг и данные пользователя
-- Аккаунты: игра, ник, лаунчер + профиль — в приложении; образец `accounts.example.yaml`.
-- Секреты (токены, почты лаунчеров): `.env` / хранилище учётных данных Windows. В коде и yaml — никогда.
-- Админка приложения: расписание, утренний цикл, офлайн-правила, умная очередь, «я играю», лимит видеопамяти, приоритеты, навыки по аккаунтам, уведомления. У всего — значения по умолчанию.
-- База приложения: в публичный репо — только схема и демо-данные.
-- Выученные данные: `data/<игра>/`, версия формата в файлах; скрипт переноса из v3.
+## User config and data
+- Accounts: game, nick, launcher + profile — in the app; sample `accounts.example.yaml`.
+- Secrets (tokens, launcher mails): `.env` / the Windows credential store. Never in code or yaml.
+- The app's admin panel: schedule, morning cycle, offline rules, smart queue, "I'm playing", video memory limit, priorities, skills per account, notifications. Everything has defaults.
+- The app database: in the public repo — only the schema and demo data.
+- Learned data: `data/<game>/`, the format version in the files; a migration script from v3.
 
-## Защита от поломок
-- Тесты каждой игры (эталонные кадры + репетиции); деплой блокируется, если упала хоть одна игра.
-- CI на GitHub: платформа + демо-плагин.
-- Критерий «не хуже v3»: время прогона и доля подтверждённых шагов по журналу — не хуже.
+## Protection against breakage
+- Tests for each game (reference frames + rehearsals); deploy is blocked if even one game fails.
+- CI on GitHub: the platform + the demo plugin.
+- The "no worse than v3" criterion: run time and the share of confirmed steps by the journal — no worse.
 
-## Этапы
-1. Каркас: platform/, контракты, gate, конфиг, загрузка плагинов. Перенос платформы из v4 без изменения поведения.
-2. L2M — плагин (+ фикс. размер окна, пересбор якорей). Тесты, репетиции, живой прогон v4.
-3. RF — плагин. 4. Vampir — плагин.
-5. Сервисы помощников по новой схеме.
-6. Приложение 2.0 в app/: админка настроек, аккаунты, бэкап.
-7. Публичный репо: английский, демо-плагин, README со схемой, CI, дисклеймер.
-8. Autonomo (v4) — основной, v3 — запасной.
+## Stages
+1. Skeleton: platform/, contracts, gate, config, plugin loading. Moving the platform from v4 without changing behaviour.
+2. L2M — a plugin (+ fixed window size, re-collecting anchors). Tests, rehearsals, a live v4 run.
+3. RF — a plugin. 4. Vampir — a plugin.
+5. Helper services under the new scheme.
+6. App 2.0 in app/: settings admin panel, accounts, backup.
+7. Public repo: English, demo plugin, README with a diagram, CI, disclaimer.
+8. Autonomo (v4) — the main one, v3 — the fallback.
 
-v3 работает как сейчас на всех этапах.
+v3 keeps working as now at every stage.

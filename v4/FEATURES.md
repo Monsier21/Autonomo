@@ -1,50 +1,50 @@
-# Карта функций агента v3
+# Agent v3 feature map
 
-**Зачем.** Одна и та же вещь (ник, сон окна, ожидание, отметка «сделано») нужна нескольким прогонам. Раньше у каждого
-была своя копия, и правка в одном месте ломала другое. Теперь такие вещи живут в `core/shared.py`, а этот файл говорит,
-кто что использует. **Перед правкой найди строку здесь и проверь все указанные места; после правки обнови строку.**
+**Why.** The same thing (a nick, window sleep, waiting, a "done" mark) is needed by several runs. Before, each had
+its own copy, and a fix in one place broke another. Now such things live in `core/shared.py`, and this file says
+who uses what. **Before a fix find the line here and check all the listed places; after the fix update the line.**
 
-## Прогоны (кто запускает работу с окнами)
-| Прогон | Файл | Что делает |
+## Runs (who starts work with windows)
+| Run | File | What it does |
 |---|---|---|
-| Полный цикл (утро, «Запустить окна») | `core/cycle.py`, `core/runner` | запуск окон, вход, автофарм, алмазы «во время цикла» |
-| Сборщик наград | `core/collector.py` | почта, бонусы, сезонный, аукцион, карты/души, алхимия, алмазы после окна |
-| Офлайн-кач | `core/offline.py`, `core/offsched.py` | отправка в офлайн, вывод из офлайна, остаток минут |
-| Алмазы («Обновить алмазы») | `core/cycle.py` (`read_*_diamond`), `core/l2m_diamonds.py` | чтение числа и отправка в приложение |
-| Умная очередь долга | `agent.py` (`collect_tick`) | кто из открытых окон ещё не собран за игровые сутки |
-| Тестировщик | `core/tester.py` | экраны, подписи текста, репетиции записей после обновления |
+| Full cycle (morning, "Launch windows") | `core/cycle.py`, `core/runner` | launching windows, login, auto-farm, diamonds "during the cycle" |
+| Reward Collector | `core/collector.py` | mail, bonuses, season pass, auction, cards/souls, alchemy, diamonds after the window |
+| Offline farming | `core/offline.py`, `core/offsched.py` | sending to offline, bringing out of offline, the remaining minutes |
+| Diamonds ("Update diamonds") | `core/cycle.py` (`read_*_diamond`), `core/l2m_diamonds.py` | reading the number and sending it to the app |
+| Smart debt queue | `agent.py` (`collect_tick`) | which of the open windows is not yet collected for the game day |
+| Tester | `core/tester.py` | screens, text captions, recording rehearsals after an update |
 
-## Сквозные вещи: единственное место
-| Вещь | Где живёт | Кто использует (проверять при правке) |
+## Cross-cutting things: the single place
+| Thing | Where it lives | Who uses it (check on a fix) |
 |---|---|---|
-| Ник, «Мұха = Муха» | `core/shared.py`: `nick_key`, `NickMap` | очередь (`agent._open_accounts`), Сборщик (`run`, `day_done`, магазин, карты, bag_state), `registry` (offline, offline_left), `cycle.win_nick/acc_name`. Файлы памяти читать только через `NickMap` |
-| Ожидание условия | `core/shared.py`: `wait_until` (временем); `core/pace.py` (реакция игры) | любые циклы «ждём кнопку/анимацию»: терпение задаётся **секундами**, не числом кругов (`_cards_result`: 15 с) |
-| Спящий экран | `core/shared.py`: `is_sleep_text`, `sleep_screen`; `L2.asleep` (тёмный экран) | `cycle.wake`, `read_rv_diamond`, `collector.wake/asleep_text` |
-| Темп (паузы, наведение, свежесть кадра) | `core/shared.py`: `TUNING`; `config.ini [speed]` | `collector.nap`, `pace.fresh`, `inputs.click(quick_hover)`, `_bag_settle`. Менять **только** здесь |
-| Паузы сразу после клика | `collector.nap(сек)` | только строки сразу после `self.click(...)` на том же уровне; в циклах ожидания использовать `self.log.sleep` |
-| Нажатие с проверкой реакции | `collector.click` -> `pace.click` | все клики Сборщика; `_last_react` читает `nap` |
-| Сравнение с прошлыми прогонами | `core/runwatch.py`, `run_history.json` | конец `Collector.run`; сигнал в журнал и Telegram |
+| Nick, look-alike letter equivalence | `core/shared.py`: `nick_key`, `NickMap` | the queue (`agent._open_accounts`), Collector (`run`, `day_done`, shop, cards, bag_state), `registry` (offline, offline_left), `cycle.win_nick/acc_name`. Memory files are read only through `NickMap` |
+| Waiting for a condition | `core/shared.py`: `wait_until` (by time); `core/pace.py` (the game's reaction) | any "wait for a button/animation" loops: patience is set in **seconds**, not in a number of rounds (`_cards_result`: 15 s) |
+| Sleeping screen | `core/shared.py`: `is_sleep_text`, `sleep_screen`; `L2.asleep` (dark screen) | `cycle.wake`, `read_rv_diamond`, `collector.wake/asleep_text` |
+| Pace (pauses, hover, frame freshness) | `core/shared.py`: `TUNING`; `config.ini [speed]` | `collector.nap`, `pace.fresh`, `inputs.click(quick_hover)`, `_bag_settle`. Change **only** here |
+| Pauses right after a click | `collector.nap(sec)` | only lines right after `self.click(...)` at the same level; in waiting loops use `self.log.sleep` |
+| A press with a reaction check | `collector.click` -> `pace.click` | all Collector clicks; `_last_react` is read by `nap` |
+| Comparison with past runs | `core/runwatch.py`, `run_history.json` | the end of `Collector.run`; a signal into the log and Telegram |
 
-## Отметки «сделано» (файлы памяти, у всех ключ — ник через `NickMap`)
-| Что | Файл | Когда ставится / снимается |
+## "Done" marks (memory files, all keyed by nick through `NickMap`)
+| What | File | When it is set / removed |
 |---|---|---|
-| Прогнан за игровые сутки | `collector_days.json` (`day_done/day_mark`) | сутки с 08:00 Киев; очередь долга и «Собрать выбранные» |
-| Магазин обработан | `collector_memory`-рядом, `shop_done/shop_mark` | до следующего обновления игры |
-| Карты/души открыты | `packs_memory.json` (`packs_mark/packs_clean`) | ставится только после повторной проверки «пусто»; живёт не дольше `packs_ttl_h` (4 ч); снимается при новой выдаче (`packs_touch`) |
-| Состояние сумки | `bag_state.json` | занято/ёмкость, «сумка была забита» |
-| Остаток офлайна | `offline_left.json`, `offline.json` | чтение с экрана / отправка в офлайн |
+| Run through for the game day | `collector_days.json` (`day_done/day_mark`) | a day from 08:00 Kyiv; the debt queue and "Collect selected" |
+| Shop handled | beside `collector_memory`, `shop_done/shop_mark` | until the next game refresh |
+| Cards/souls opened | `packs_memory.json` (`packs_mark/packs_clean`) | set only after a repeated "empty" check; lives no longer than `packs_ttl_h` (4 h); removed on a new issue (`packs_touch`) |
+| Bag state | `bag_state.json` | used/capacity, "the bag was full" |
+| Offline remainder | `offline_left.json`, `offline.json` | reading from the screen / sending to offline |
 
-## Правила изменений
-1. Нашёл ошибку — сначала снимок/случай в `tests/test_regressions.py` (он падает), потом исправление.
-2. Нужна общая вещь в двух местах — добавь в `core/shared.py`, не копируй.
-3. Меняешь скорость — только через `TUNING`/`[speed]`; после прогона смотри строки «тайминг прогона» и «сравнение с прошлыми».
-4. «Сделано/пусто» запоминаем только с доказательством (повторная проверка) и со сроком.
-5. После обновления: пробный прогон («🌅 имитация сбора») на одном окне. Тестировщик и `runwatch` сами скажут, если хуже.
-6. Каждое исправление в `test_key_fixes_present_in_source` — защита от тихо не применившейся правки.
+## Rules for changes
+1. Found a bug - first a shot/case in `tests/test_regressions.py` (it fails), then the fix.
+2. A shared thing is needed in two places - add it to `core/shared.py`, do not copy.
+3. Changing speed - only through `TUNING`/`[speed]`; after a run look at the "run timing" and "comparison with past" lines.
+4. "Done/empty" is remembered only with proof (a repeated check) and with an expiry.
+5. After an update: a trial run ("🌅 collection imitation") on one window. The Tester and `runwatch` will say themselves if it is worse.
+6. Every fix in `test_key_fixes_present_in_source` is protection against a fix that silently did not apply.
 
-## Известные нерешённые
-Репетиции расходятся с записями (11 из 18: RF/Vampir «События», «Магазин», точки закрытия); меню RF не читается OCR на двух снимках.
+## Known unresolved
+Rehearsals diverge from recordings (11 of 18: RF/Vampir "Events", "Shop", closing points); the RF menu is not read by OCR on two shots.
 
-## Перед правкой навыка - LESSONS.md
-Правила из ошибок (числа, проверка результата, клики, точки, меню) и чек-лист «найти то же в других играх». Автопроверки - `tests/test_lessons.py`.
-Прогон плёнки без игры: `python tools/film_replay.py shots/film_...` (раздел аукциона RF и красные точки по кадрам).
+## Before changing a skill - LESSONS.md
+Rules from mistakes (numbers, result checking, clicks, dots, menu) and a checklist "find the same in other games". Auto checks - `tests/test_lessons.py`.
+Film replay without the game: `python tools/film_replay.py shots/film_...` (the RF auction section and red dots by frames).
