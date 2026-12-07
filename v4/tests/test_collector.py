@@ -772,7 +772,7 @@ def test_world_icon_found_by_shape_not_exact_colors():
     from core.vision import Anchor, from_file
     import os
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    a = Anchor("rf_world", 2442, 40, 65, 43, os.path.join(root, "anchors", "rf", "rf_world.png"))
+    a = Anchor("rf_world", 2442, 40, 65, 43, os.path.join(root, "plugins", "rf", "anchors", "rf_world.png"))
     img = np.full((140, 2560, 3), 60, np.int16)
     rng = np.random.default_rng(3)
     img += rng.integers(-8, 8, img.shape).astype(np.int16)                     # «живой» фон
@@ -795,7 +795,7 @@ def test_detect_finds_rf_world_by_shape():
     from core.vision import Anchor, Screen
     from core.engine import GameDef as Game
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    a = Anchor("rf_world", 2442, 40, 65, 43, os.path.join(root, "anchors", "rf", "rf_world.png"))
+    a = Anchor("rf_world", 2442, 40, 65, 43, os.path.join(root, "plugins", "rf", "anchors", "rf_world.png"))
     img = np.full((140, 2560, 3), 60, np.int16)
     img += np.random.default_rng(3).integers(-8, 8, img.shape).astype(np.int16)
     ic = np.array(Image.open(a.path).convert("RGB")).astype(np.int16)

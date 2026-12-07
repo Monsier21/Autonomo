@@ -26,7 +26,7 @@ ORGS = [(0, 0), (8, 20), (0, 20), (-8, -20), (8, 8), (0, -20), (292, 176), (320,
 @pytest.mark.parametrize("gid", ["rf", "vampir", "l2m"])
 def test_game_config(gid):
     d = yaml.safe_load(open(os.path.join(BASE, "plugins", gid, "game.yaml"), encoding="utf-8"))
-    anchors = vision.load_anchors(os.path.join(BASE, "anchors", gid))
+    anchors = vision.load_anchors(os.path.join(BASE, "plugins", gid, "anchors"))
     for n in d["order"]:
         assert n in anchors, f"нет картинки якоря {n}"
         st = d["states"].get(d.get("alias", {}).get(n, n))
@@ -38,7 +38,7 @@ def test_game_config(gid):
 
 
 def test_launch_anchors():
-    a = vision.load_anchors(os.path.join(BASE, "anchors", "launch"))
+    a = vision.load_anchors(os.path.join(BASE, "plugins", "launchers", "anchors"))
     for n in ["pu_home", "pu_play", "pu_running", "pu_multi", "rfl_brin", "rfl_hann", "nl_list",
               "acc_brinisbar", "acc_hanniba", "launcher_dialog"]:
         assert n in a, n
@@ -47,7 +47,7 @@ def test_launch_anchors():
 def _all_anchors():
     out = {}
     for d in ["rf", "vampir", "l2m", "launch"]:
-        for n, a in vision.load_anchors(os.path.join(BASE, "anchors", d)).items():
+        for n, a in vision.load_anchors((os.path.join(BASE, "plugins", "launchers", "anchors") if d == "launch" else os.path.join(BASE, "plugins", d, "anchors"))).items():
             out[n] = a
     return out
 

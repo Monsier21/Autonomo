@@ -141,7 +141,7 @@ def check_samples(games, root):
 def code_hash(base):
     h = hashlib.sha1()
     for p in sorted(glob.glob(os.path.join(base, "core", "*.py")) + glob.glob(os.path.join(base, "plugins", "*", "*.yaml"))
-                    + glob.glob(os.path.join(base, "anchors", "*", "*.png")) + glob.glob(os.path.join(base, "anchors", "*", "*.ini"))):
+                    + glob.glob(os.path.join(base, "plugins", "*", "anchors", "*.png")) + glob.glob(os.path.join(base, "plugins", "*", "anchors", "*.ini"))):
         with open(p, "rb") as f:
             h.update(os.path.basename(p).encode() + f.read())
     return h.hexdigest()[:16]

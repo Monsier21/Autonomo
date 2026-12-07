@@ -13,7 +13,8 @@ from .errors import Stopped
 
 
 class GameDef:
-    def __init__(self, path, anchors_root):
+    def __init__(self, path, anchors_root=None):
+        """Якоря игры лежат в папке плагина рядом с game.yaml (plugins/<игра>/anchors); anchors_root - только для тестов."""
         d = yaml.safe_load(open(path, encoding="utf-8"))
         self.d = d
         self.id = d["id"]
@@ -28,7 +29,8 @@ class GameDef:
         self.blind = d.get("blind", [])
         self.freeze = d.get("freeze")
         self.text_states = [(re.compile(t["re"], re.I), t["state"]) for t in d.get("text_states", [])]
-        self.anchors = vision.load_anchors(os.path.join(anchors_root, self.id))
+        self.anchors_dir = os.path.join(anchors_root, self.id) if anchors_root else os.path.join(os.path.dirname(os.path.abspath(path)), "anchors")
+        self.anchors = vision.load_anchors(self.anchors_dir)
         missing = [n for n in self.order if n not in self.anchors]
         if missing:
             raise ValueError(f"{self.id}: нет картинок якорей {missing}")

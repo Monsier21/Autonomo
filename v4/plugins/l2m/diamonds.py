@@ -23,7 +23,7 @@ _T = None
 def _templates():
     global _T
     if _T is None:
-        p = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "anchors", "l2m_digits.json")   # корень агента
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "l2m_digits.json")
         with open(p, encoding="utf-8") as f:
             _T = np.array(json.load(f), dtype=float)      # 10 x 14 x 9
     return _T

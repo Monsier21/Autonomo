@@ -104,7 +104,7 @@ class AnchorFixer:
         if new is None:
             return None
         new = np.clip(new, 0, 255).astype(np.uint8)
-        old = np.array(Image.open(os.path.join(self.root, g.id, name + ".png")).convert("RGB"))
+        old = np.array(Image.open(os.path.join(g.anchors_dir, name + ".png")).convert("RGB"))
         if a.tb:                                  # якорь «по ярким пикселям»: фон остаётся чёрным, как в старой картинке
             new = np.where((old.sum(axis=2) > 0)[:, :, None], new, 0).astype(np.uint8)
         d = os.path.join(self.prop, g.id)
@@ -161,7 +161,7 @@ class AnchorFixer:
 
     def apply(self, p):
         g = self.games.get(p["game"])
-        folder = os.path.join(self.root, p["game"])
+        folder = g.anchors_dir
         src = os.path.join(self.prop, p["game"], p["name"] + ".png")
         dst = os.path.join(folder, p["name"] + ".png")
         if not os.path.exists(src):

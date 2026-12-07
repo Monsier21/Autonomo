@@ -22,7 +22,7 @@ from . import safedel
 
 NOWIN = 0x08000000                      # CREATE_NO_WINDOW
 CODE_GLOBS = (("", (".py",)), ("core", (".py",)))   # код агента
-ANCHOR_EXT = (".png", ".ini")              # якоря игр (anchors/<игра>/...) - тоже часть версии
+ANCHOR_EXT = (".png", ".ini")              # якоря игр (plugins/<игра>/anchors) - тоже часть версии
 TOP_FILES = ("config.ini",)                # настройки: откатываются только если новый агент не поднялся
 
 
@@ -96,7 +96,7 @@ def code_files(base):
             for f in os.listdir(d):
                 if f.endswith(exts) and os.path.isfile(os.path.join(d, f)):
                     yield os.path.join(sub, f) if sub else f
-    for top, exts in (("autonomo", (".py",)), ("plugins", (".py", ".json", ".yaml", ".yml"))):   # Autonomo: платформа и плагины
+    for top, exts in (("autonomo", (".py",)), ("plugins", (".py", ".json", ".yaml", ".yml", ".png", ".ini"))):   # Autonomo: платформа и плагины
         for root, dirs, files in os.walk(os.path.join(base, top)):
             dirs[:] = [d for d in dirs if d != "__pycache__"]
             for f in files:
@@ -105,11 +105,6 @@ def code_files(base):
     for f in TOP_FILES:
         if os.path.isfile(os.path.join(base, f)):
             yield f
-    a = os.path.join(base, "anchors")
-    for root, _dirs, files in os.walk(a):
-        for f in files:
-            if f.endswith(ANCHOR_EXT):
-                yield os.path.relpath(os.path.join(root, f), base)
 
 
 def snapshot_code(base, dst):

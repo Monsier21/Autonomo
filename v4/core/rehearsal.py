@@ -157,7 +157,7 @@ def rehearse(rec_dir, base, skill=None, nick="репетиция", autonomo=Fals
     g = world.game
     skill = skill or world.skill
     log = Log()
-    gd = GameDef(os.path.join(base, "plugins", g, "game.yaml"), os.path.join(base, "anchors"))
+    gd = GameDef(os.path.join(base, "plugins", g, "game.yaml"))
     W, H = world.w, world.h
 
     class Win:

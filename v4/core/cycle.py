@@ -62,9 +62,8 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         self.log = ctx.log
         self.win = ctx.win
         self.cfg = cfg
-        anchors_root = os.path.join(base, "anchors")
-        self.games = {g: GameDef(os.path.join(base, "plugins", g, "game.yaml"), anchors_root) for g in GAMES}
-        self.launch = Launchers(ctx, vision.load_anchors(os.path.join(anchors_root, "launch")), self.games)
+        self.games = {g: GameDef(os.path.join(base, "plugins", g, "game.yaml")) for g in GAMES}
+        self.launch = Launchers(ctx, vision.load_anchors(os.path.join(base, "plugins", "launchers", "anchors")), self.games)
         # выключатель: агент не трогает меню учётных записей Purple (смена профиля, запуск аккаунтов профиля 2)
         self.launch.pu_switch_on = cfg.get("purple", "switch_profiles", fallback="off").strip().lower() in ("on", "1", "yes")
         self.launch.PU_PROFILES = profiles_from_cfg(cfg)       # профили Purple - только из config.ini, в коде их нет

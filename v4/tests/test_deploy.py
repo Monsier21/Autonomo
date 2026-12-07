@@ -190,12 +190,12 @@ def test_edit_lock_holds_deploy(tmp_path, monkeypatch):
 
 def test_version_has_anchors_and_config(tmp_path):
     base = tmp_path / "v3"
-    (base / "anchors" / "l2m").mkdir(parents=True)
-    (base / "anchors" / "l2m" / "l2m_done.png").write_bytes(b"png")
-    (base / "anchors" / "l2m" / "anchors.ini").write_text("i")
+    (base / "plugins" / "l2m" / "anchors").mkdir(parents=True)
+    (base / "plugins" / "l2m" / "anchors" / "l2m_done.png").write_bytes(b"png")
+    (base / "plugins" / "l2m" / "anchors" / "anchors.ini").write_text("i")
     (base / "config.ini").write_text("c")
     got = sorted(f.replace(os.sep, "/") for f in D.code_files(str(base)))
-    assert got == ["anchors/l2m/anchors.ini", "anchors/l2m/l2m_done.png", "config.ini"]
+    assert got == ["config.ini", "plugins/l2m/anchors/anchors.ini", "plugins/l2m/anchors/l2m_done.png"]
 
 
 def test_changed_backend_is_restarted(tmp_path, monkeypatch):

@@ -26,7 +26,7 @@ class W:
 def _screen_with(g, name, shift=0, add=0):
     a = g.anchors[name]
     scr = np.full((1440, 2560, 3), 30, dtype=np.int16)
-    img = np.array(Image.open(os.path.join(BASE, "anchors", g.id, name + ".png")).convert("RGB")).astype(np.int16)
+    img = np.array(Image.open(os.path.join(BASE, "plugins", g.id, "anchors", name + ".png")).convert("RGB")).astype(np.int16)
     apos, _ = g.frame(W, 0)
     ex, ey = apos(a)
     x, y = int(ex) + shift, int(ey) + shift
@@ -40,7 +40,7 @@ def _screen_with(g, name, shift=0, add=0):
 
 
 def test_replay_roundtrip(tmp_path):
-    g = GameDef(os.path.join(BASE, "plugins", "l2m", "game.yaml"), os.path.join(BASE, "anchors"))
+    g = GameDef(os.path.join(BASE, "plugins", "l2m", "game.yaml"))
     scr = _screen_with(g, "l2m_done")
     st = T.ReplayStore(str(tmp_path), lambda *a, **k: None)
     st._save("l2m", "l2m_done", scr, RECT)
@@ -49,7 +49,7 @@ def test_replay_roundtrip(tmp_path):
 
 
 def test_fixer_proposes_and_applies(tmp_path):
-    shutil.copytree(os.path.join(BASE, "anchors", "l2m"), tmp_path / "anchors" / "l2m")
+    shutil.copytree(os.path.join(BASE, "plugins", "l2m", "anchors"), tmp_path / "anchors" / "l2m")
     g = GameDef(os.path.join(BASE, "plugins", "l2m", "game.yaml"), str(tmp_path / "anchors"))
     scr = _screen_with(g, "l2m_done", shift=6, add=58)             # игра обновилась: чуть ярче и сдвинулось
     apos, _ = g.frame(W, 0)
@@ -102,7 +102,7 @@ def test_predictor_hot_hours(tmp_path):
 
 
 def test_fixer_rolls_back_when_tester_fails(tmp_path):
-    shutil.copytree(os.path.join(BASE, "anchors", "l2m"), tmp_path / "anchors" / "l2m")
+    shutil.copytree(os.path.join(BASE, "plugins", "l2m", "anchors"), tmp_path / "anchors" / "l2m")
     g = GameDef(os.path.join(BASE, "plugins", "l2m", "game.yaml"), str(tmp_path / "anchors"))
     scr = _screen_with(g, "l2m_done", shift=6, add=58)
     old = (tmp_path / "anchors" / "l2m" / "l2m_done.png").read_bytes()

@@ -279,7 +279,7 @@ class L2MMixin:
         from PIL import Image
         if type(self)._SOULSHOT is None:                    # образцы: фиолетовые и золотые «соски» (29.11)
             import glob
-            ps = sorted(glob.glob(os.path.join(os.path.dirname(self.mem_path), "anchors", "l2m", "soulshot*.png")))
+            ps = sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "anchors", "soulshot*.png")))
             type(self)._SOULSHOT = [np.asarray(Image.open(p).convert("L")).astype(float) for p in ps] or False
         if type(self)._SOULSHOT is False:
             return k == 0                                  # нет образца - как вы сказали: соски всегда первые
