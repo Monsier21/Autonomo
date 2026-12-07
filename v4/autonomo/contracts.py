@@ -1,0 +1,92 @@
+"""Contracts between the platform and game plugins.
+
+A game plugin describes WHAT to do in one game; the platform decides HOW it is run, journaled, approved and verified.
+The platform never imports a concrete game: it only talks to these interfaces.
+"""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from typing import Any, Iterable, Optional
+
+
+@dataclass
+class Account:
+    """One game account as configured by the user (never hard-coded in plugins)."""
+    game: str
+    nick: str
+    launcher: str = ""          # launcher plugin id, e.g. "purple"
+    profile: str = ""           # launcher profile / slot
+    enabled: bool = True
+    extra: dict = field(default_factory=dict)
+
+
+@dataclass
+class Verdict:
+    """Result of Skill.verify: did the skill reach its goal on screen."""
+    ok: bool
+    detail: str = ""
+    retry: bool = False         # the skill asks the platform to run it once more (policy decides)
+
+
+@dataclass
+class SkillContext:
+    """Everything a skill may use. Platform services are passed in; skills do not import them."""
+    game: str
+    account: Account
+    window: Any                 # platform window handle
+    platform: Any               # facade: click / read_text / find / wait / journal / approve
+    state: dict = field(default_factory=dict)   # per-run scratch shared by skills of one window
+
+
+class Skill(ABC):
+    """One unit of work in a game window: when -> run -> verify."""
+    id: str = ""
+    title: str = ""
+
+    @abstractmethod
+    def when(self, ctx: SkillContext) -> bool:
+        """Should the skill run now (red dot, schedule, setting)."""
+
+    @abstractmethod
+    def run(self, ctx: SkillContext) -> int:
+        """Do the work. Returns how many things were collected/done."""
+
+    @abstractmethod
+    def verify(self, ctx: SkillContext) -> Verdict:
+        """Check the goal on screen. Mandatory: an unverified skill is a bug."""
+
+
+class GamePlugin(ABC):
+    """A game = a plugin folder. Adding a game must not require platform changes."""
+    id: str = ""
+    title: str = ""
+    launcher: str = ""          # default launcher plugin id
+    client_size: tuple = (1280, 720)   # fixed client area the platform sets for every window
+
+    @abstractmethod
+    def detect(self, screen: Any, window: Any) -> Optional[str]:
+        """Name of the screen state (world, menu, sleep, login...) or None."""
+
+    @abstractmethod
+    def wake(self, ctx: SkillContext) -> bool:
+        """Bring the window from power-saving to the game world."""
+
+    @abstractmethod
+    def sleep(self, ctx: SkillContext) -> bool:
+        """Put the window back to power-saving / farming."""
+
+    @abstractmethod
+    def skills(self) -> Iterable[Skill]:
+        """Skills in run order."""
+
+    def read_currency(self, ctx: SkillContext) -> Optional[int]:
+        return None
+
+    def offline_left(self, ctx: SkillContext) -> Optional[int]:
+        """Offline farming time left, minutes."""
+        return None
+
+    def news_sources(self) -> list:
+        """Official announcement URLs for the scout service."""
+        return []

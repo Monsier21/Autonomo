@@ -63,3 +63,5 @@ __pycache__/
 /v4/.venv/
 /v4/anchors/_proposed/
 /v4/_to_delete/
+/v4/config/accounts.yaml
+/v4/data/

@@ -1,0 +1,15 @@
+# Autonomo - accounts (copy to config/accounts.yaml; that file is git-ignored).
+# No secrets here: e-mails / tokens go to environment variables and are referenced as ${NAME}.
+plugins:
+  paths: ["plugins"]            # add the folder with your private game plugins
+
+games:
+  demo:
+    - nick: Player1
+      launcher: demo
+      profile: "1"
+    - nick: Player2
+      launcher: demo
+      profile: "2"
+      login_email: ${DEMO_LOGIN_EMAIL_2}     # resolved from the environment, never committed
+      enabled: false

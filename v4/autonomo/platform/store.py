@@ -1,0 +1,172 @@
+"""Надёжное хранение состояния агента в JSON-файлах.
+
+Зачем: раньше каждый модуль писал файл через open(..., "w") + json.dump.
+Обрыв питания или падение посреди записи оставляли обрезанный файл, а два
+потока могли писать один файл одновременно.
+
+Что даёт модуль:
+  * atomic_write_json — запись во временный файл рядом, fsync, os.replace:
+    читатель видит либо старую версию целиком, либо новую целиком;
+  * read_json — чтение, которое не падает на пустом или битом файле;
+  * JsonStore — объект над одним файлом: блокировка (потоки + файл-замок
+    между процессами), версия схемы и миграции, update() «прочитал-изменил-записал».
+
+Модуль ничего не делает сам: существующие файлы он не трогает, пока модуль-хозяин
+явно не перейдёт на него. Версия схемы хранится в словарях под ключом "_schema";
+файл без ключа считается версией 0, так что старые файлы читаются как есть.
+"""
+import json
+import os
+import tempfile
+import threading
+import time
+
+from . import safedel
+
+SCHEMA_KEY = "_schema"
+
+_thread_locks = {}
+_thread_locks_guard = threading.Lock()
+
+
+def _thread_lock(path):
+    key = os.path.abspath(path)
+    with _thread_locks_guard:
+        lk = _thread_locks.get(key)
+        if lk is None:
+            lk = _thread_locks[key] = threading.RLock()
+        return lk
+
+
+def atomic_write_json(path, data, indent=None, ensure_ascii=False):
+    """Записывает data в path атомарно. Бросает исключение, если не вышло;
+    старый файл при этом остаётся нетронутым."""
+    path = os.path.abspath(path)
+    d = os.path.dirname(path)
+    os.makedirs(d, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=os.path.basename(path) + ".", suffix=".tmp", dir=d)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=ensure_ascii, indent=indent)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            safedel.remove_file(tmp, d, "временный файл неудавшейся записи", audit=False)
+        except OSError:
+            pass
+        raise
+
+
+def read_json(path, default=None):
+    """Читает JSON; при отсутствии, пустом или битом файле возвращает default."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+class _FileLock:
+    """Межпроцессный замок через создание файла (O_EXCL). Зависший замок
+    старше stale секунд считается брошенным и снимается."""
+
+    def __init__(self, path, timeout=10.0, stale=30.0):
+        self.path = path + ".lock"
+        self.timeout = timeout
+        self.stale = stale
+        self.fd = None
+
+    def acquire(self):
+        t0 = time.time()
+        while True:
+            try:
+                self.fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                return
+            except FileExistsError:
+                try:
+                    if time.time() - os.path.getmtime(self.path) > self.stale:
+                        safedel.remove_file(self.path, os.path.dirname(self.path), "брошенный замок", audit=False)
+                        continue
+                except OSError:
+                    continue
+                if time.time() - t0 > self.timeout:
+                    raise TimeoutError("замок занят: " + self.path)
+                time.sleep(0.05)
+
+    def release(self):
+        if self.fd is not None:
+            try:
+                os.close(self.fd)
+            finally:
+                self.fd = None
+                try:
+                    safedel.remove_file(self.path, os.path.dirname(self.path), "замок снят", audit=False)
+                except OSError:
+                    pass
+
+
+class JsonStore:
+    """Состояние одного файла.
+
+    version    — текущая версия схемы (для словарей).
+    migrations — {из_версии: функция(data) -> data}; применяются по цепочке.
+    default    — фабрика значения по умолчанию (по умолчанию dict).
+    """
+
+    def __init__(self, path, version=1, migrations=None, default=dict, indent=1):
+        self.path = path
+        self.version = version
+        self.migrations = migrations or {}
+        self.default = default
+        self.indent = indent
+
+    def _migrate(self, data):
+        if not isinstance(data, dict):
+            return data
+        v = data.get(SCHEMA_KEY, 0)
+        while v < self.version:
+            fn = self.migrations.get(v)
+            if fn is not None:
+                data = fn(data)
+            v += 1
+            data[SCHEMA_KEY] = v
+        return data
+
+    def load(self):
+        data = read_json(self.path, None)
+        if data is None:
+            return self.default()
+        return self._migrate(data)
+
+    def save(self, data):
+        if isinstance(data, dict):
+            data = dict(data)
+            data[SCHEMA_KEY] = self.version
+        with _thread_lock(self.path):
+            lk = _FileLock(self.path)
+            lk.acquire()
+            try:
+                atomic_write_json(self.path, data, indent=self.indent)
+            finally:
+                lk.release()
+
+    def update(self, fn):
+        """Читает, вызывает fn(data) (может изменить на месте или вернуть новое),
+        записывает. Всё под одним замком."""
+        with _thread_lock(self.path):
+            lk = _FileLock(self.path)
+            lk.acquire()
+            try:
+                data = self.load()
+                res = fn(data)
+                if res is not None:
+                    data = res
+                if isinstance(data, dict):
+                    data = dict(data)
+                    data[SCHEMA_KEY] = self.version
+                atomic_write_json(self.path, data, indent=self.indent)
+                return data
+            finally:
+                lk.release()

@@ -96,6 +96,11 @@ def code_files(base):
             for f in os.listdir(d):
                 if f.endswith(exts) and os.path.isfile(os.path.join(d, f)):
                     yield os.path.join(sub, f) if sub else f
+    for root, dirs, files in os.walk(os.path.join(base, "autonomo")):   # Autonomo: платформа - вложенные папки
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        for f in files:
+            if f.endswith(".py"):
+                yield os.path.relpath(os.path.join(root, f), base)
     for f in TOP_FILES:
         if os.path.isfile(os.path.join(base, f)):
             yield f
