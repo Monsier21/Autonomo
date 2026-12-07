@@ -70,10 +70,13 @@ def test_packs_mark_expires(tmp_path):
     c.packs_mark("Ник", ("карта", "душа"))
     assert c.packs_clean("Ник", ("карта", "душа"))
     d = c._packs_load()
+    # ваше правило 01.12: метка живёт до обновления игровых суток (не по часам), сбрасывают её бонусы/почта/сезонный
     d["Ник"]["done"] = time.time() - (TUNING["packs_ttl_h"] + 1) * 3600
     import json
     json.dump(d, open(c._packs_path(), "w", encoding="utf-8"))
-    assert not c.packs_clean("Ник", ("карта", "душа"))       # старая метка не отключает поиск в сумке
+    assert c.packs_clean("Ник", ("карта", "душа"))           # часы прошли, сутки нет - метка держится
+    c._shop_reset_ts = lambda: time.time() - 60                  # наступили новые игровые сутки
+    assert not c.packs_clean("Ник", ("карта", "душа"))
 
 
 # --- терпение - временем: паузы можно менять, ожидание остаётся

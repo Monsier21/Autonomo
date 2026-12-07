@@ -27,6 +27,7 @@ def make(word_results):
     o.packs_mark = lambda *a: None
     o._bag_state_put = lambda *a, **k: None
     o.nap = lambda s: None
+    o._verify = lambda *a, **k: None                 # проверка итога (07.12) - здесь не проверяется
     return o
 
 

@@ -80,6 +80,7 @@ def test_every_fixture_is_used():
 def _py_files():
     out = [os.path.join(ROOT, "agent.py")]
     out += glob.glob(os.path.join(ROOT, "core", "*.py"))
+    out += glob.glob(os.path.join(ROOT, "autonomo", "**", "*.py"), recursive=True)   # переехавшее в платформу - тоже считаем
     return out
 
 
@@ -102,8 +103,10 @@ def test_r13_broad_except_does_not_grow():
                 broad += 1
                 if ln.rstrip().endswith(":") and i + 1 < len(lines) and lines[i + 1].strip() == "pass":
                     silent += 1
-    assert broad <= 177, f"широких except стало {broad} (было 177)"
-    assert silent <= 42, f"молчаливых except-pass стало {silent} (было 42)"
+    # 07.12 (эталон v3-stable + платформа autonomo/ в подсчёте): новая точка отсчёта храповика; при выносе игр
+    # в плагины число только уменьшаем (журнал/проверки должны молчать, но не все места - должны)
+    assert broad <= 241, f"широких except стало {broad} (было 241)"
+    assert silent <= 61, f"молчаливых except-pass стало {silent} (было 61)"
 
 
 def test_r14_deletions_only_through_safedel():
