@@ -22,7 +22,7 @@
   "AgentPage.accuracy_2": "🎯 Точность",
   "AgentPage.acts_by_itself_you_check": "действует сам, вы проверяете потом",
   "AgentPage.agent": "● Агент",
-  "AgentPage.agent_is_off": "агент выключен{p0}",
+  "AgentPage.agent_is_off": "выключен{p0}",
   "AgentPage.ai_team": "Команда ИИ",
   "AgentPage.all_agents": "все агенты",
   "AgentPage.all_farm": "все фармят",
