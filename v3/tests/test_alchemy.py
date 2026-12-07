@@ -621,5 +621,6 @@ def test_rank_by_color_measured_07_12():
         assert f(rgb) == "blue"
     for rgb in ([45, 149, 92], [46, 148, 94]):
         assert f(rgb) == "green"
+    assert f([152, 47, 77]) == "red"                  # «Ледяной Укус», кадр 20261203-080809
     for rgb in ([233, 212, 81], [214, 198, 99], [183, 186, 190], None):
         assert f(rgb) is None                       # жёлтые эффекты, белёсый «Кристалл» - не угадываем
