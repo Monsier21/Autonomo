@@ -1889,18 +1889,37 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin):
                     if m_:
                         left = int(m_.group(1)) * 60 + int(m_.group(2))
                         self.log(f"запас офлайна: RF {nick} - время дочитано отдельно: {m_.group(0)}")
+                    if not left:
+                        # 07.12 (ваш кадр «Время режима вне игры ⧗06:09:16»): цифры остатка чисто белые (>=230), подпись
+                        # и значок часов серые (<210). Обычное чтение цифр не видит (видело только часы игры «3:47»), поэтому
+                        # берём одно белое справа от подписи, крупно, английским OCR - как алмазы
+                        from . import diamond_ocr as DO
+                        X0, Y0 = int(lx1 + (ly1 - ly0) * 0.3), int(ly0 - pad)
+                        X1, Y1 = int(lx1 + lw * 0.8), int(ly1 + pad)
+                        a_ = self.ctx.grab().crop(X0, Y0, X1 - X0, Y1 - Y0)
+                        for thr in ((215, 200, 230) if a_ is not None else ()):
+                            tt = self.r._ocr_text(DO.binarize(a_, thr=thr, scale=4), "en")
+                            tt = tt.translate(str.maketrans("OoОоDQ", "000000"))
+                            m_ = re.search(r"(\d{1,2})\s?[:.]\s?(\d{2})\s?[:.]\s?(\d{2})", tt)
+                            if m_:
+                                left = int(m_.group(1)) * 60 + int(m_.group(2))
+                                self.log(f"запас офлайна: RF {nick} - время дочитано по белым цифрам: {m_.group(0)}")
+                                break
             except Exception as e_:
                 if isinstance(e_, Stopped):
                     raise
         if not left:
-            self.log(f"запас офлайна: RF {nick} - время в окне не прочитано; вижу: {self.full_text(dlg)[:200]}", level="warn")
+            shot = self.log.shot(self.ctx.grab(), "rf_offline_left")      # кадр окна - разобрать, что не прочиталось
+            self.log(f"запас офлайна: RF {nick} - время в окне не прочитано; вижу: {self.full_text(dlg)[:200]}", level="warn",
+                     shot=shot)
         # 06.12 (ваш кадр): в окне «Выйти из игры?» кнопки «Нет» / «Да» / «Режим вне игры» - «Отмена» там нет, а прежний
         # запасной путь (back) мог промахнуться рядом с «Да» (выход из игры). Жмём только «Нет» или «Отмена»; нет их -
         # крестик самого окна-вопроса справа вверху. «Да» и «Режим вне игры» не трогаем никогда.
         cancel = [c for c in self.phrase(dlg, ("нет", "отмена"), exact=True) if self._is_button(c[0])]
         if cancel:
             c = sorted(cancel, key=lambda c: (-c[2], c[1]))[0]        # нижняя строка кнопок, самая левая
-            self.click(c[1], c[2], f"RF {nick}: «{c[3].capitalize()}» (остаток прочитан, из игры не выхожу)")
+            self.click(c[1], c[2], f"RF {nick}: «{c[3].capitalize()}» (остаток {'прочитан' if left else 'не прочитан'}, "
+                                   "из игры не выхожу)")
         else:
             self.log(f"запас офлайна: RF {nick} - в окне нет «Нет»/«Отмена», закрываю крестиком окна-вопроса", level="warn")
             self.click(x + w * 0.676, y + hh * 0.315, f"RF {nick}: крестик окна «Выйти из игры?»")

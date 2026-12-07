@@ -66,3 +66,40 @@ def test_time_reread_separately_when_dialog_text_misses_it():
         assert not any("«Да»" in w for _, _, w in c.clicks)
     finally:
         T.DLG = DLG
+
+
+def test_time_read_by_white_digits_when_ocr_sees_only_game_clock():
+    """07.12 (ваш кадр «Время режима вне игры ⧗06:09:16»): обычное чтение видело только часы игры «3:47» -
+    остаток берём по белым цифрам справа от подписи (бинаризация + английский OCR). Часы игры не годятся."""
+    import numpy as np
+    import tests.test_left_rf as T
+    T.DLG = [_w("Выйти из игры? 3:47", 1280, 550), _w("Время режима вне игры", 1000, 830),
+             _w("Нет", 950, 963), _w("Да", 1280, 963), _w("Режим вне игры", 1608, 963)]
+    try:
+        c = _c(dlg_after=[_w("8", 1420, 830)])                    # крупное обычное чтение тоже мимо
+        c.ctx = type("X", (), {"grab": lambda s: type("S", (), {"crop": lambda s, *a: np.full((30, 200, 3), 255, np.uint8)})()})()
+        seen = []
+        c.r = type("R", (), {"_ocr_text": lambda s, pil, lang=None: seen.append(lang) or "O6:09:16"})()
+        assert c._left_rf(1, "Brinisbar") == 369
+        assert seen == ["en"]
+        assert any("остаток прочитан" in w for _, _, w in c.clicks)
+    finally:
+        T.DLG = DLG
+
+
+def test_unread_time_says_not_read_and_saves_frame():
+    import numpy as np
+    import tests.test_left_rf as T
+    T.DLG = [_w("Выйти из игры?", 1280, 550), _w("Время режима вне игры", 1000, 830),
+             _w("Нет", 950, 963), _w("Да", 1280, 963), _w("Режим вне игры", 1608, 963)]
+    try:
+        c = _c(dlg_after=[_w("8", 1420, 830)])
+        c.ctx = type("X", (), {"grab": lambda s: type("S", (), {"crop": lambda s, *a: np.zeros((30, 200, 3), np.uint8)})()})()
+        c.r = type("R", (), {"_ocr_text": lambda s, pil, lang=None: ""})()
+        shots = []
+        c.log.shot = lambda img, tag: shots.append(tag) or "shot.png"
+        assert c._left_rf(1, "Brinisbar") is None
+        assert shots == ["rf_offline_left"]
+        assert any("остаток не прочитан" in w for _, _, w in c.clicks)
+    finally:
+        T.DLG = DLG
