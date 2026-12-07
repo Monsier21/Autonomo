@@ -892,14 +892,65 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         want = tuple(l for l in VISIT[g] + PAID[g] if self.label_on(g, l))
         self.menu_case(g, h, lines)
         out = []
-        for c in self.phrase(lines, want):
+        hits = list(self.phrase(lines, want))
+        mem = self._label_mem()
+        for c in hits:                                       # где подписи стоят сейчас - запоминаем (меню в игре на одном месте)
+            mem[(g, c[3])] = ((c[1] - x) / w, (c[2] - ICON_DY[g] * hh - y) / hh)
+        by_mem = set()
+        for lb in want:
+            if any(c[3] == lb for c in hits):
+                continue
+            # 07.12 (каждый прогон: «почта» читается как «пои“ та», строка «задания/магазин» - мусором): подпись не прочиталась -
+            # точка у её значка терялась. Сначала похожая подпись, иначе место, где пункт стоял раньше (меню не двигается)
+            fz = self.fuzzy_label(lines, lb)
+            if fz:
+                hits += fz
+            elif (g, lb) in mem:
+                fx_, fy_ = mem[(g, lb)]
+                cx_, cy_ = x + fx_ * w, y + fy_ * hh + ICON_DY[g] * hh
+                hits.append(("", cx_, cy_, lb, (cx_, cy_, cx_, cy_)))
+                by_mem.add(lb)
+        self._label_mem_save()
+        for c in hits:
             lx, ly = c[1] - x, c[2] - y
             # точка - у правого верхнего угла значка над подписью
             bx0, bx1, by0, by1 = DOT_BOX[g]
             if any(bx0 * w <= dx - lx <= bx1 * w and by0 * hh <= dy - ly <= by1 * hh for dx, dy, _ in dots):
                 if c[3] not in out:
                     out.append(c[3])
+                    if c[3] in by_mem:
+                        self.log(f"сборщик: {TITLE[g]} - подпись «{c[3]}» не прочиталась, красную точку нашёл у места, "
+                                 "где пункт стоял раньше")
         return out
+
+    def _label_mem_path(self):
+        return os.path.join(os.path.dirname(self.mem_path), "menu_labels.json") if getattr(self, "mem_path", None) else None
+
+    def _label_mem(self):
+        """Где стоят пункты меню (доли окна, значок): {(игра, подпись): (x, y)}. Помним между запусками агента."""
+        mem = self.__dict__.get("_label_mem_d")
+        if mem is None:
+            mem = {}
+            p = self._label_mem_path()
+            try:
+                with open(p, encoding="utf-8") as f:
+                    for k, v in json.load(f).items():
+                        g_, lb = k.split("|", 1)
+                        mem[(g_, lb)] = tuple(v)
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+            self._label_mem_d = mem
+        return mem
+
+    def _label_mem_save(self):
+        p = self._label_mem_path()
+        if not p:
+            return
+        try:
+            from autonomo.platform.store import atomic_write_json
+            atomic_write_json(p, {f"{g_}|{lb}": [round(v[0], 4), round(v[1], 4)] for (g_, lb), v in self._label_mem().items()})
+        except (OSError, ValueError, TypeError):
+            pass
 
     @staticmethod
     def fuzzy_label(lines, label, ratio=0.75):
@@ -930,7 +981,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             return False
         hit = self.phrase(lines, (label,), exact=True) or self.phrase(lines, (label,)) or self.fuzzy_label(lines, label)
         _x, _y, _w, hh = self.rect(h)
-        mem = self.__dict__.setdefault("_label_mem", {})
+        mem = self._label_mem()
         if not hit:
             # 06.12 Lakemoredi: «почта» с красной точкой не прочиталась с первого раза - почту не собрали. Перечитываем меню,
             # потом берём то место, где этот пункт стоял в прошлый раз (меню в игре на одном месте)

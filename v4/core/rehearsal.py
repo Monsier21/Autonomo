@@ -230,6 +230,7 @@ def rehearse(rec_dir, base, skill=None, nick="репетиция", autonomo=Fals
     c.shop_mark = lambda *a, **k: None
     c.day_mark = lambda *a, **k: None               # и отметки «окно прогнано сегодня»
     c._bag_state_put = lambda *a, **k: None         # и состояние сумки
+    c._label_mem_d, c._label_mem_save = {}, (lambda: None)   # и запомненные места пунктов меню
     c.gate = lambda *a, **k: True
     def words(g_, h_, region=None, scale=None, fast=False):
         ls = world.lines()
