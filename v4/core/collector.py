@@ -2128,7 +2128,35 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             self.log(f"сборщик: L2M {nick} - второй заход в почту не удался ({e!r})", level="warn")
         return got
 
+    def _hooks_for(self, g):
+        """Autonomo: плагин игры с крючками прогона окна, если в config.ini [autonomo] <игра> = on. Иначе None -
+        работает прежний _one. Сломанный плагин - None и предупреждение (прогон не падает)."""
+        cache = self.__dict__.setdefault("_hooks_cache", {})
+        if g in cache:
+            return cache[g]
+        hooks = None
+        try:
+            cfg = getattr(self.r, "cfg", None)
+            on = cfg is not None and cfg.has_section("autonomo") and cfg.get("autonomo", g, fallback="off").strip() == "on"
+            if on:
+                from autonomo.plugins import discover
+                base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                hooks = discover([os.path.join(base, "plugins")], log=self.log).get(g)
+                self.log(f"сборщик: {TITLE.get(g, g)} - прогон окна по плагину Autonomo" if hooks else
+                         f"сборщик: {TITLE.get(g, g)} - плагин Autonomo не найден, работаю по-старому", level="info" if hooks else "warn")
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
+            self.log(f"сборщик: плагин Autonomo для {g} не загрузился ({e!r}) - работаю по-старому", level="warn")
+            hooks = None
+        cache[g] = hooks
+        return hooks
+
     def _one(self, g, h, nick):
+        hooks = self._hooks_for(g)
+        if hooks is not None:
+            from .routine import run_window
+            return run_window(self, hooks, g, h, nick)
         self.cur_h = h                                 # для нажатий без явного окна (закрыть, ОК)
         self._dropped_now = False
         self._bag_full, self._nick = False, nick

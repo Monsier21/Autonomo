@@ -150,8 +150,9 @@ class World:
             self.extra.append((self.cur + 1, "Esc"))
 
 
-def rehearse(rec_dir, base, skill=None, nick="репетиция"):
-    """Прогнать навык по записи. Возвращает (отчёт-строки, world)."""
+def rehearse(rec_dir, base, skill=None, nick="репетиция", autonomo=False):
+    """Прогнать навык по записи. Возвращает (отчёт-строки, world). autonomo=True - прогон окна по плагину игры
+    (для сверки: тот же результат, что по-старому)."""
     world = World(rec_dir)
     g = world.game
     skill = skill or world.skill
@@ -193,8 +194,14 @@ def rehearse(rec_dir, base, skill=None, nick="репетиция"):
     ctx.pace = Pace(ctx.grab, log, lambda s: None)
     ctx.pace.timeout = lambda h: 0.05
 
+    import configparser
+    _cfg = configparser.ConfigParser()
+    if autonomo:
+        _cfg.read_dict({"autonomo": {g: "on"}})
+
     class Runner:
         games = {g: gd}
+        cfg = _cfg
         def __init__(self): self.ctx, self.win = ctx, ctx.win
         def wake(self, g, h, force=False):
             e = world.expected()                      # запись началась с пробуждения (протяжка по спящему экрану) - агент будит сам
