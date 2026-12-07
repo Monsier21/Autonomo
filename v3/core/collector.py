@@ -1471,8 +1471,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                 pace = getattr(self.ctx, "pace", None)
                 c = None
                 for _i in range(3):
-                    c = self.phrase(self.words(g, h), (tab,))      # сначала смотрим сразу: вкладка обычно уже видна
+                    lines_ = self.words(g, h)
+                    c = self.phrase(lines_, (tab,))      # сначала смотрим сразу: вкладка обычно уже видна
                     if c:
+                        break
+                    # 07.12 (пауза ~10 с у каждого окна): вкладки «башня испытаний» в этом сезоне нет. Если соседняя вкладка
+                    # видна - экран уже загружен, ждать нечего
+                    if any(self.phrase(lines_, (o,)) for o in self.SEASON_TABS if o and o != tab):
                         break
                     if pace:
                         pace.stable(self.rect(h), h, timeout=3.0 if _i else 4.0)
@@ -2437,6 +2442,26 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                      f"{self.full_text(dlg or [])[:160]}", level="warn")
             return None
         left = self._left_from(dlg)
+        if not left:
+            # 07.12: текст окна прочитался, а время справа от «Время режима вне игры» - нет («...вне игры 8 нет»): белые цифры
+            # на тёмной плашке. Дочитываем только этот кусок, крупнее
+            try:
+                ln = next((ws for t, ws in dlg if "вне игры" in t and "время" in t), None)
+                if ln:
+                    lx1 = max(wd["x"] + wd["w"] for wd in ln)
+                    ly0 = min(wd["y"] for wd in ln)
+                    ly1 = max(wd["y"] + wd["h"] for wd in ln)
+                    lw = lx1 - min(wd["x"] for wd in ln)
+                    pad = (ly1 - ly0) * 0.6
+                    reg = ((lx1 - x) / w, (ly0 - pad - y) / hh, (lx1 + lw * 0.8 - x) / w, (ly1 + pad - y) / hh)
+                    tt = self.full_text(self.words(g, h, region=reg, scale=3))
+                    m_ = re.search(r"(\d{1,2})\s?[:.]\s?(\d{2})\s?[:.]\s?(\d{2})", tt)
+                    if m_:
+                        left = int(m_.group(1)) * 60 + int(m_.group(2))
+                        self.log(f"запас офлайна: RF {nick} - время дочитано отдельно: {m_.group(0)}")
+            except Exception as e_:
+                if isinstance(e_, Stopped):
+                    raise
         if not left:
             self.log(f"запас офлайна: RF {nick} - время в окне не прочитано; вижу: {self.full_text(dlg)[:200]}", level="warn")
         # 06.12 (ваш кадр): в окне «Выйти из игры?» кнопки «Нет» / «Да» / «Режим вне игры» - «Отмена» там нет, а прежний

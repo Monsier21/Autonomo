@@ -54,3 +54,15 @@ def test_vampir_left_ignores_dungeon_timer():
     t = "угасшее наследие (осталось 44 мин. 36 с.) 12 мин. 35 с. режим поддержки осталось 4 ч. 25 мин. автономный режим"
     assert O.parse_left(O, t) == 265
     assert O.parse_left(O, "осталось 57 мин. автономный режим") == 57
+
+
+def test_time_reread_separately_when_dialog_text_misses_it():
+    import tests.test_left_rf as T
+    T.DLG = [_w("Выйти из игры?", 1280, 550), _w("Время режима вне игры 8", 1000, 830),
+             _w("Нет", 950, 963), _w("Да", 1280, 963), _w("Режим вне игры", 1608, 963)]
+    try:
+        c = _c(dlg_after=[_w("06:27:11", 1420, 830)])
+        assert c._left_rf(1, "Hanniba") == 387
+        assert not any("«Да»" in w for _, _, w in c.clicks)
+    finally:
+        T.DLG = DLG
