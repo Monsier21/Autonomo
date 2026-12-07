@@ -47,3 +47,10 @@ def test_without_no_button_closes_dialog_cross_not_yes():
         assert c.clicks[-1][0] == int(2560 * 0.676)
     finally:
         T.DLG = DLG
+
+
+def test_vampir_left_ignores_dungeon_timer():
+    from core.offline import OfflineWatch as O
+    t = "угасшее наследие (осталось 44 мин. 36 с.) 12 мин. 35 с. режим поддержки осталось 4 ч. 25 мин. автономный режим"
+    assert O.parse_left(O, t) == 265
+    assert O.parse_left(O, "осталось 57 мин. автономный режим") == 57

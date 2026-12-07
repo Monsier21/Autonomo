@@ -150,13 +150,22 @@ class OfflineWatch:
 
     def parse_left(self, txt):
         for rx, kind in self.LEFT_RE:
-            m = rx.search(txt)
-            if not m:
-                continue
             if kind == "hms":
-                return int(m.group(1)) * 60 + int(m.group(2))
-            if m.group(1) or m.group(2):
-                return int(m.group(1) or 0) * 60 + int(m.group(2) or 0)
+                m = rx.search(txt)
+                if m:
+                    return int(m.group(1)) * 60 + int(m.group(2))
+                continue
+            # 07.12 Vampir: на экране сна два «Осталось»: время подземелья «(Осталось 44 мин. 36 с.)» и запас офлайна
+            # «Осталось 4 ч. 25 мин.». Таймер с секундами - не офлайн; из остальных берём тот, где есть часы
+            cands = []
+            for m in rx.finditer(txt):
+                if not (m.group(1) or m.group(2)):
+                    continue
+                if re.match(r"[.\s]*\d{1,2}\s*с\b", txt[m.end():m.end() + 8]):
+                    continue                                   # «... мин. 36 с.» - таймер подземелья
+                cands.append((1 if m.group(1) else 0, int(m.group(1) or 0) * 60 + int(m.group(2) or 0)))
+            if cands:
+                return sorted(cands, key=lambda c: -c[0])[0][1]
         return None
 
     def nick_of(self, g, h):
