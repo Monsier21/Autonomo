@@ -8,6 +8,7 @@
   уснут и отдадут память); не дождались - не запускаем и сообщаем.
 """
 import subprocess
+import threading
 import time
 
 try:
@@ -77,6 +78,35 @@ class VramGate:
         self.log, self.say = log, say
         self.min_free, self.wait_sec, self.probe = min_free, wait_sec, probe
         self.park = park                 # свернуть отработавшие окна (освободить видеопамять), прежде чем ждать
+        # 07.12: сколько реально берёт новое окно - замер до запуска и через after_sec после (для подбора min_free)
+        self.after_sec = 120
+        self.launches = []               # [{what, before, t}] - запуски за время работы агента
+
+    def _track(self, what, free):
+        """Запуск разрешён: записать «до» и через after_sec замерить «после» (в отдельном потоке, прогон не ждёт)."""
+        if free is None:
+            return
+        rec = {"what": what, "before": free, "t": time.time()}
+        self.launches.append(rec)
+        self.log(f"ресурсы: перед запуском {what} свободно видеопамяти {free} МБ")
+        if self.after_sec:
+            th = threading.Timer(self.after_sec, self._after, args=(rec,))
+            th.daemon = True
+            th.start()
+
+    def _after(self, rec):
+        try:
+            now = self.probe()
+            if now is None:
+                return
+            others = [r["what"] for r in self.launches if r is not rec and rec["t"] < r["t"] <= time.time()]
+            took = rec["before"] - now
+            self.log(f"ресурсы: {rec['what']} - видеопамяти до запуска {rec['before']} МБ, через "
+                     f"{self.after_sec // 60} мин {now} МБ: окно заняло примерно {took} МБ"
+                     + (f" (за это время запускались ещё: {', '.join(others)} - число общее)" if others else ""))
+            rec["after"], rec["took"] = now, took
+        except Exception:
+            pass
 
     def ok(self, what):
         """Можно ли запускать следующее окно игры. Ждёт до wait_sec, пока освободится видеопамять."""
@@ -89,6 +119,7 @@ class VramGate:
             if free is None or free >= self.min_free:
                 if said:
                     self.log(f"ресурсы: видеопамяти стало {free} МБ - запускаю {what}")
+                self._track(what, free)
                 return True
             if not said:
                 said = True
