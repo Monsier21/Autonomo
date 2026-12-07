@@ -95,18 +95,15 @@ class VramGate:
             th.start()
 
     def _after(self, rec):
-        try:
-            now = self.probe()
-            if now is None:
-                return
-            others = [r["what"] for r in self.launches if r is not rec and rec["t"] < r["t"] <= time.time()]
-            took = rec["before"] - now
-            self.log(f"ресурсы: {rec['what']} - видеопамяти до запуска {rec['before']} МБ, через "
-                     f"{self.after_sec // 60} мин {now} МБ: окно заняло примерно {took} МБ"
-                     + (f" (за это время запускались ещё: {', '.join(others)} - число общее)" if others else ""))
-            rec["after"], rec["took"] = now, took
-        except Exception:
-            pass
+        now = self.probe()                    # probe сам не бросает (None - nvidia-smi недоступна)
+        if now is None:
+            return
+        others = [r["what"] for r in self.launches if r is not rec and rec["t"] < r["t"] <= time.time()]
+        took = rec["before"] - now
+        rec["after"], rec["took"] = now, took
+        self.log(f"ресурсы: {rec['what']} - видеопамяти до запуска {rec['before']} МБ, через "
+                 f"{self.after_sec // 60} мин {now} МБ: окно заняло примерно {took} МБ"
+                 + (f" (за это время запускались ещё: {', '.join(others)} - число общее)" if others else ""))
 
     def ok(self, what):
         """Можно ли запускать следующее окно игры. Ждёт до wait_sec, пока освободится видеопамять."""
