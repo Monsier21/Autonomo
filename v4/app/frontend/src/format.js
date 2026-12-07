@@ -2,27 +2,27 @@ export const fmt2 = (n) =>
   Number(n).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const fmt0 = (n) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 0 });
 
-// Суммы «Грязными»/«Чистыми»: при курсе «за 1 шт» — целое число (математическое округление),
-// при курсе «за 1к»/«за 1кк» — один знак после запятой.
+// "Gross"/"Net" amounts: at a per-1-piece rate - a whole number (mathematical rounding),
+// at a per-1k/per-1kk rate - one decimal place.
 export const fmtAmount = (n, unit) => {
   const digits = Number(unit) === 1 ? 0 : 1;
   return Number(n).toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
 };
-// Та же точность, что и fmtAmount, но как число — для полей ввода и сравнений
-// (чтобы «Чистыми к продаже» по умолчанию совпадало с тем, что показано в сводке).
+// The same precision as fmtAmount, but as a number - for input fields and comparisons
+// (so that "Net to sell" by default matches what the summary shows).
 export const roundAmount = (n, unit) => {
   const digits = Number(unit) === 1 ? 0 : 1;
   const k = 10 ** digits;
   return Math.round((Number(n) || 0) * k) / k;
 };
-// Руб/Грн: при курсе «за 1 шт» — целое число (как и раньше), при «за 1к»/«за 1кк» — до 2 знаков после запятой,
-// иначе маленькие суммы (ввод курса в сокращённом виде, напр. «1» = 1кк) округлялись бы в 0 и выглядели сломанными.
+// Rub/UAH: at a per-1-piece rate - a whole number (as before), at per-1k/per-1kk - up to 2 decimals,
+// otherwise small amounts (a rate typed in abbreviated form, e.g. "1" = 1kk) would be rounded to 0 and look broken.
 export const fmtMoney = (n, unit) => {
   const digits = Number(unit) === 1 ? 0 : 2;
   return Number(n).toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 };
 export const fmtRate = (n) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 4 });
-// Доллары показываем, только когда задан курс доллара (иначе вместо 0,00 стоит прочерк)
+// Dollars are shown only when the dollar rate is set (otherwise a dash instead of 0.00)
 export const fmtUsd = (n, settings) =>
   Number(settings.usd_rate) > 0 || settings.rate_currency === 'USD' ? fmt2(n) : '—';
 
@@ -38,7 +38,7 @@ export const fmtDateTime = (iso) =>
 export const fmtSize = (bytes) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} КБ` : `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
 
-// Цена за единицу валюты: крупные суммы без копеек, мелкие (доли рубля) с четырьмя значащими цифрами
+// Price per currency unit: large sums without cents, small ones (fractions of a ruble) with four significant digits
 export const fmtPrice = (n) => {
   const v = Number(n);
   if (!Number.isFinite(v) || v === 0) return '0';
@@ -48,7 +48,7 @@ export const fmtPrice = (n) => {
   return v.toLocaleString('ru-RU', opts);
 };
 
-// Дата и время отдельно: в истории они стоят на двух строках
+// Date and time separately: in the history they are on two lines
 export const fmtDate = (iso) =>
   new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 export const fmtTime = (iso) =>

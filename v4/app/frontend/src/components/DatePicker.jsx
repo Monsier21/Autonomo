@@ -15,7 +15,7 @@ const show = (v) => {
   return p ? `${pad(p.d)}.${pad(p.m + 1)}.${p.y}` : '';
 };
 
-// Выпадающий календарь. value/onChange в формате ГГГГ-ММ-ДД, как у <input type="date">.
+// Dropdown calendar. value/onChange in YYYY-MM-DD format, like <input type="date">.
 export default function DatePicker({ value, onChange, placeholder = 'дд.мм.гггг', min, max }) {
   const [open, setOpen] = useState(false);
   const sel = parse(value);
@@ -32,7 +32,7 @@ export default function DatePicker({ value, onChange, placeholder = 'дд.мм.�
     setOpen(true);
   };
 
-  // Позиция под полем (на узком экране календарь - нижняя панель, позиция не нужна)
+  // Position under the field (on a narrow screen the calendar is a bottom panel, no position needed)
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
@@ -81,7 +81,7 @@ export default function DatePicker({ value, onChange, placeholder = 'дд.мм.�
     setOpen(false);
   };
 
-  // Сетка: недели с понедельника, 6 строк - высота не прыгает при смене месяца
+  // Grid: weeks from Monday, 6 rows - the height does not jump when the month changes
   const first = new Date(view.y, view.m, 1);
   const lead = (first.getDay() + 6) % 7;
   const cells = [];

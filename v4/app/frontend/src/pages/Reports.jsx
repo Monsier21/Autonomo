@@ -17,7 +17,7 @@ const GROUPS = [
   ['month', 'По месяцам'],
 ];
 
-// CSV для Excel: разделитель «;», числа с запятой, BOM для кириллицы
+// CSV for Excel: separator ";", numbers with a comma, BOM for Cyrillic
 function downloadCsv(name, headers, rows) {
   const cell = (v) => {
     const s = typeof v === 'number' ? String(v).replace('.', ',') : String(v ?? '');

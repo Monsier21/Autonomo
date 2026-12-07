@@ -3,8 +3,8 @@ import { IconExternal, IconMegaphone } from '../components/Icons.jsx';
 import feed from '../data/announcements.json';
 import './announcements.css';
 
-// Официальные доски объявлений издателей. Адреса взяты с самих официальных сайтов
-// (AION 2 и Lineage2M: ссылки из навигации сайтов NC; RAVEN2 и RF Online Next: официальный форум Netmarble).
+// Official publisher announcement boards. The addresses are taken from the official sites themselves
+// (AION 2 and Lineage2M: links from the NC site navigation; RAVEN2 and RF Online Next: the official Netmarble forum).
 const SOURCES = [
   {
     game: 'AION 2',
@@ -42,7 +42,7 @@ const TYPES = {
 
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
-// 'YYYY-MM-DD' -> локальная дата без сдвига по часовому поясу
+// 'YYYY-MM-DD' -> local date without a time zone shift
 const parseDay = (s) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
@@ -111,7 +111,7 @@ function Item({ it }) {
 export default function Announcements() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  // Показываем только записи с официальной ссылкой; прошедшие даты скрываем
+  // Show only entries with an official link; hide past dates
   const items = (feed.items || [])
     .filter((it) => it.source_url && it.source_name)
     .filter((it) => {

@@ -1,42 +1,42 @@
-/* ===== Адаптив: вертикальный монитор, планшет, iPhone ===== */
+/* ===== Responsive: vertical monitor, tablet, iPhone ===== */
 
-/* --- Общее: чтобы ничего не прыгало и не вылезало --- */
+/* --- General: so that nothing jumps or overflows --- */
 html { -webkit-text-size-adjust: 100%; }
 body { overflow-x: hidden; }
 img, svg { max-width: 100%; }
 .num, .stat-value, .gt-value { font-variant-numeric: tabular-nums; }
 .container { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: max(48px, env(safe-area-inset-bottom)); }
 
-/* Статус «Обновить алмазы» не двигает шапку: на ПК он лежит под кнопкой */
+/* The "Update diamonds" status does not move the header: on a PC it sits under the button */
 .diamonds-refresh { position: relative; display: block; }
 .diamonds-info { position: absolute; top: calc(100% + 3px); left: 0; display: flex; gap: 8px; white-space: nowrap; line-height: 1.2; }
 .diamonds-refresh button { white-space: nowrap; }
 
-/* Длинные значения (логины, e-mail) переносятся аккуратно, а не по буквам внахлёст */
+/* Long values (logins, e-mails) wrap neatly, not letter by letter on top of each other */
 .accounts-table .c-nick, .accounts-table .c-login, .accounts-table .c-server { overflow-wrap: anywhere; word-break: normal; }
 .accounts-table .c-login { font-size: 12px; }
 .updated-ago { white-space: normal; line-height: 1.25; }
 
-/* ===== Планшет / вертикальный монитор ≤ 1100px ===== */
+/* ===== Tablet / vertical monitor ≤ 1100px ===== */
 @media (max-width: 1100px) {
   .game-grid { grid-template-columns: 1fr; }
   .game-total { justify-content: flex-start; }
 }
 
-/* ===== Таблицы -> карточки ≤ 1200px ===== */
+/* ===== Tables -> cards ≤ 1200px ===== */
 @media (max-width: 1200px) {
   .table-wrap { overflow: visible; }
   table.stack, table.stack thead, table.stack tbody, table.stack tr, table.stack td { display: block; }
   table.stack { min-width: 0 !important; width: 100%; table-layout: auto; }
   table.stack colgroup { display: none; }
 
-  /* Шапка таблицы: оставляем только кнопки копирования колонок */
+  /* Table header: keep only the column copy buttons */
   .accounts-table thead tr { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
   .accounts-table thead th { display: none; padding: 0; border: 0; }
   .accounts-table thead th:nth-child(5), .accounts-table thead th:nth-child(6) { display: block; }
   table.stack.history-table thead, table.stack.overview-table thead { display: none; }
 
-  /* Одна запись = одна карточка */
+  /* One record = one card */
   table.stack tbody { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
   table.stack tbody:last-child { margin-bottom: 0; }
   table.stack tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; padding: 0; border: 0; }
@@ -54,21 +54,21 @@ img, svg { max-width: 100%; }
   table.stack td.num { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap !important; }
   table.stack td.num.muted { font-size: 15px; }
 
-  /* ===== Карточка аккаунта: сетка из 12 колонок ===== */
+  /* ===== Account card: a 12-column grid ===== */
   .accounts-table tbody { position: relative; }
-  /* Разделитель между «вводом» и «результатами», чтобы блоки читались отдельно */
+  /* Divider between "input" and "results" so the blocks read separately */
 
-  /* Удаление: маленькая кнопка в углу карточки, подальше от «Продано» */
+  /* Delete: a small button in the card corner, away from "Sold" */
   .accounts-table .btn-del { position: absolute; top: 0; right: 0; width: 36px !important; min-width: 36px !important; height: 36px !important; min-height: 36px; border-radius: 50%; font-size: 18px; color: var(--muted); opacity: 0.8; z-index: 1; }
   .accounts-table .btn-del:hover { color: var(--danger); border-color: var(--danger); }
 
-  /* Подтверждение удаления */
+  /* Delete confirmation */
   table.stack tr.del-confirm { display: flex; flex-direction: column; gap: 10px; background: rgba(255, 77, 94, 0.1); border: 1px solid var(--danger); border-radius: 10px; padding: 12px; }
   table.stack tr.del-confirm td { display: block; }
   table.stack tr.del-confirm .del-confirm-btns { display: flex; gap: 10px; margin: 10px 0 0; }
   table.stack tr.del-confirm .del-confirm-btns button { flex: 1; height: 44px; }
 
-  /* Копирование столбцов: понятные подписанные кнопки над списком */
+  /* Column copying: clear labeled buttons above the list */
   .accounts-table thead tr { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
   .accounts-table thead tr::before { content: 'Скопировать столбец:'; color: var(--muted); font-size: 13px; flex: 1 1 100%; }
   .accounts-table thead th:nth-child(5), .accounts-table thead th:nth-child(6) { display: block; flex: 1 1 0; }
@@ -84,28 +84,28 @@ img, svg { max-width: 100%; }
   .actions .invisible { display: none; }
   .accounts-table .actions .invisible { display: none; }
 
-  /* Обзор */
+  /* Overview */
   .overview-table td.c-nick { grid-column: 1 / -1; font-size: 17px; font-weight: 600; }
 
-  /* История */
+  /* History */
   .history-table td.c-actions { grid-column: 1 / -1; }
   .history-table td.c-actions .ghost { width: 100%; height: 44px; }
   .history-table td.c-shots .shots-btn { height: 40px; }
   .history-table .note-line { white-space: normal; }
 }
 
-/* ===== Телефон ≤ 700px (iPhone 15 Pro Max ≈ 430px) ===== */
+/* ===== Phone ≤ 700px (iPhone 15 Pro Max ≈ 430px) ===== */
 @media (max-width: 700px) {
   .container { padding-top: max(14px, env(safe-area-inset-top)); }
   .card { padding: 12px; border-radius: 12px; }
 
-  /* Карточки в 2 колонки */
+  /* Cards in 2 columns */
   table.stack tr { grid-template-columns: 1fr 1fr; gap: 10px 14px; }
   .history-table td.c-nick { grid-column: 1 / -1; }
   .history-table td.c-date { grid-column: 1 / -1; display: flex; gap: 8px; align-items: baseline; }
   .history-table td.c-date::before { display: none; }
 
-  /* Шапка: заголовок и пользователь в строке, кнопка алмазов на всю ширину */
+  /* Header: title and user in a row, the diamonds button full width */
   header { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 14px; }
   header h1 { font-size: 22px; margin: 0; }
   .header-right { display: grid; grid-template-columns: auto 1fr auto auto; grid-template-areas: 'pc user ref out'; gap: 10px; align-items: center; }
@@ -118,14 +118,14 @@ img, svg { max-width: 100%; }
   .diamonds-info { position: static; margin-top: 6px; min-height: 18px; white-space: normal; flex-wrap: wrap; }
   .diamonds-status { font-size: 12.5px; }
 
-  /* Вкладки: игры в сетке, без горизонтальной прокрутки */
+  /* Tabs: games in a grid, no horizontal scrolling */
   .tabs { flex-direction: column; align-items: stretch; gap: 8px; }
   .tabs { justify-content: flex-start; align-content: flex-start; }
   .tab-group { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; }
   .tab-group > a { flex: 1 1 calc(33% - 6px); }
   .tabs a { justify-content: center; text-align: center; min-height: 40px; display: inline-flex; align-items: center; padding: 8px 10px; }
 
-  /* Формы и поля: на всю ширину, 16px чтобы iOS не увеличивал экран */
+  /* Forms and fields: full width, 16px so that iOS does not zoom the screen */
   input, textarea, select { font-size: 16px; min-height: 44px; }
   select { min-width: 0; width: 100%; }
   button { min-height: 44px; }
@@ -142,7 +142,7 @@ img, svg { max-width: 100%; }
   .new-game { max-width: none; }
   .game-left > button { width: 100%; }
 
-  /* Итоги */
+  /* Totals */
   .totals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .totals select { grid-column: 1 / -1; margin-left: 0; }
   .stat { min-width: 0; padding: 10px 12px; }
@@ -153,18 +153,18 @@ img, svg { max-width: 100%; }
   .hist-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .hist-stats .stat:first-child { grid-column: 1 / -1; }
 
-  /* Кнопка «Новый аккаунт» и её панель */
+  /* The "New account" button and its panel */
   .dropdown { display: block; }
   .dropdown > .btn-primary { width: 100%; justify-content: center; }
   .dropdown-panel { position: static; width: 100%; margin-top: 8px; }
   .add-grid { grid-template-columns: 1fr; }
   .panel-actions button { width: 100%; }
 
-  /* Фильтры истории */
+  /* History filters */
   .filter-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .chips .chip { min-height: 40px; }
 
-  /* Окна: снизу, на всю ширину */
+  /* Windows: from the bottom, full width */
   .modal-overlay { place-items: end center; padding: 0; }
   .modal { width: 100% !important; max-height: 92dvh; border-radius: 16px 16px 0 0; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); }
   .modal-actions { flex-direction: column-reverse; align-items: stretch; }
@@ -175,14 +175,14 @@ img, svg { max-width: 100%; }
   .lb-nav.next { right: 6px; }
   .lb-close { top: max(10px, env(safe-area-inset-top)); right: 10px; }
 
-  /* Анонсы */
+  /* Announcements */
   .ann-grid { grid-template-columns: 1fr; }
   .ann-item { gap: 12px; }
   .ann-date { width: 54px; }
   .ann-body { min-width: 0; }
   .ann-title { overflow-wrap: anywhere; }
 
-  /* Свечи курса: вписываем в ширину */
+  /* Rate candles: fit into the width */
   .candles-scroll { justify-content: flex-start; }
 }
 
@@ -194,7 +194,7 @@ img, svg { max-width: 100%; }
 tr.del-confirm td { padding: 10px 8px; }
 .del-confirm-btns { display: inline-flex; gap: 8px; margin-left: 14px; }
 
-/* ===== Карточки истории и обзора: карточка = строка (tr), чётко отделена от соседних ===== */
+/* ===== History and overview cards: a card = a row (tr), clearly separated from its neighbors ===== */
 @media (max-width: 1200px) {
   table.stack.history-table tbody, table.stack.overview-table tbody { background: none; border: 0; padding: 0; margin: 0; }
   table.stack.history-table tr, table.stack.overview-table tr {
@@ -209,7 +209,7 @@ tr.del-confirm td { padding: 10px 8px; }
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
   }
   table.stack.history-table tr:last-child, table.stack.overview-table tr:last-child { margin-bottom: 0; }
-  /* такая же полоса слева у аккаунтов */
+  /* the same stripe on the left for accounts */
   table.stack.accounts-table tbody { border-left: 3px solid var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); margin-bottom: 14px; }
 
   .history-table td { grid-column: span 3; }
@@ -237,7 +237,7 @@ tr.del-confirm td { padding: 10px 8px; }
 }
 
 
-/* ===== Карточка аккаунта: одна сетка с именованными областями ===== */
+/* ===== Account card: one grid with named areas ===== */
 @media (max-width: 1200px) {
   table.stack.accounts-table tbody tr { display: grid; gap: 12px 12px; position: relative; grid-template-columns: repeat(10, minmax(0, 1fr));
     grid-template-areas:
@@ -255,14 +255,14 @@ tr.del-confirm td { padding: 10px 8px; }
   .accounts-table td.c-usd    { grid-area: usd; }
   .accounts-table td.c-gross input { width: 100%; max-width: 120px; min-width: 84px; height: 40px; text-align: center; padding: 6px; font-size: 16px; }
   .accounts-table td.num { font-size: 14px; white-space: nowrap; }
-  /* Кнопки действий: «Продано» / «Сохранить» занимают область act; × - в углу (см. выше) */
+  /* Action buttons: "Sold" / "Save" take the act area; × is in the corner (see above) */
   .accounts-table td.c-actions, .accounts-table td.c-actions .actions { display: contents; }
   .accounts-table .btn-sold, .accounts-table .btn-save, .accounts-table .add-row .actions .icon-only:not(.btn-del) {
     grid-area: act; align-self: end; width: 100%; height: 40px !important; min-height: 40px; justify-content: center; font-size: 14px !important; }
   .accounts-table .btn-save:not(.invisible) + .btn-sold { display: none; }
 }
 
-/* ===== Телефон: ввод и главное сверху, мелкие значения и кнопка под ними ===== */
+/* ===== Phone: input and the main thing on top, small values and the button below them ===== */
 @media (max-width: 700px) {
   table.stack.accounts-table tbody tr { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px;
     grid-template-areas:
@@ -285,7 +285,7 @@ tr.del-confirm td { padding: 10px 8px; }
   .accounts-table .btn-sold, .accounts-table .btn-save, .accounts-table .add-row .actions .icon-only:not(.btn-del) { height: 46px !important; min-height: 46px; font-size: 15px !important; }
 }
 
-/* Опасная зона: удаление игры */
+/* Danger zone: game deletion */
 .danger-zone { margin-top: 28px; border: 1px dashed rgba(255, 77, 94, 0.4); border-radius: 12px; padding: 0 14px; }
 .danger-zone summary { cursor: pointer; padding: 12px 0; color: var(--muted); font-size: 14px; list-style: none; }
 .danger-zone summary::-webkit-details-marker { display: none; }
@@ -294,7 +294,7 @@ tr.del-confirm td { padding: 10px 8px; }
 .danger-body p { margin: 0; }
 .danger-solid:disabled { opacity: 0.35; cursor: not-allowed; }
 
-/* ===== Порядок вкладок игр и избранное ===== */
+/* ===== Game tab order and favorites ===== */
 .fav-star { color: #f5b942; margin-right: 6px; font-size: 12px; }
 .tabs a.active .fav-star { color: #fff; }
 .tab-edit-btn { padding: 0 12px; height: 36px; min-height: 36px; font-size: 16px; background: rgba(255,255,255,0.04); color: var(--muted); border: 1px dashed var(--border); border-radius: 8px; }
@@ -313,7 +313,7 @@ tr.del-confirm td { padding: 10px 8px; }
   .star-btn, .drag-handle { min-width: 36px; text-align: center; padding: 8px; }
 }
 
-/* ===== Шапка страницы игры: заголовок и итоги в одной строке, ниже параметры слева и график справа ===== */
+/* ===== Game page header: title and totals in one row, below parameters on the left and the chart on the right ===== */
 .game-left, .game-side { display: contents; }
 .game-grid { align-items: start; }
 .game-left h2 { grid-area: title; align-self: center; margin: 0; }
@@ -345,17 +345,17 @@ tr.del-confirm td { padding: 10px 8px; }
   .game-grid .rate-row select { flex: none; }
 }
 
-/* ===== Страница игры (ПК): ровная сетка, левая колонка - название и параметры, правая - итоги и график ===== */
+/* ===== Game page (PC): an even grid, left column - name and parameters, right - totals and chart ===== */
 @media (min-width: 1101px) {
   .game-grid { grid-template-columns: 320px minmax(0, 1fr); gap: 16px 28px; align-items: stretch; }
   .game-left h2 { font-size: 28px; line-height: 1; }
 
-  /* итоги: 4 одинаковые плитки по всей ширине правой колонки, края совпадают с графиком */
+  /* totals: 4 equal tiles across the whole right column, edges match the chart */
   .game-total { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; justify-content: stretch; }
   .gt-item { min-width: 0; align-items: center; justify-content: center; padding: 8px 10px; }
   .gt-value { font-size: 18px; }
 
-  /* параметры: подписи слева, поля выровнены по правому краю в одну колонку */
+  /* parameters: labels on the left, fields aligned to the right edge in one column */
   .game-left .params-wrap { display: flex; flex-direction: column; justify-content: flex-start; height: 100%; padding: 16px 18px; }
   .game-grid .fee-form { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
   .game-grid .fee-form label,
@@ -368,7 +368,7 @@ tr.del-confirm td { padding: 10px 8px; }
   .game-side .candles-wrap { display: flex; flex-direction: column; }
 }
 
-/* Выбор валюты курса рядом с полем курса */
+/* Rate currency picker next to the rate field */
 .cur-select { min-width: 84px; }
 @media (min-width: 1101px) {
   .game-grid .rate-field { flex-direction: column; align-items: stretch; gap: 8px; }
@@ -381,7 +381,7 @@ tr.del-confirm td { padding: 10px 8px; }
   .rate-row input { grid-column: 1 / -1; }
 }
 
-/* Исправление наложения: левая колонка шире, ряд «курс + валюта + единица» не вылезает за блок */
+/* Overlap fix: the left column is wider, the "rate + currency + unit" row does not stick out of the block */
 @media (min-width: 1101px) {
   .game-grid { grid-template-columns: minmax(360px, 400px) minmax(0, 1fr); }
   .game-left .params-wrap { min-width: 0; box-sizing: border-box; }
@@ -397,7 +397,7 @@ tr.del-confirm td { padding: 10px 8px; }
   .game-grid .rate-row select { flex: 0 0 auto; width: auto; min-width: 92px; }
 }
 
-/* ===== Блок параметров игры: единый вид - подпись над полем, поля одной высоты ===== */
+/* ===== Game parameters block: one look - label above the field, fields of equal height ===== */
 @media (min-width: 701px) {
   .game-grid .params-wrap { padding: 16px 18px; }
   .game-grid .fee-form { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
@@ -416,7 +416,7 @@ tr.del-confirm td { padding: 10px 8px; }
   .game-grid .rate-field { flex: 1 1 320px; }
 }
 
-/* ===== Симметрия: два одинаковых блока (параметры и график) ===== */
+/* ===== Symmetry: two equal blocks (parameters and chart) ===== */
 .game-grid .params-wrap, .game-grid .candles-wrap {
   box-sizing: border-box;
   display: flex;
@@ -432,16 +432,16 @@ tr.del-confirm td { padding: 10px 8px; }
 .box-head { display: flex; align-items: center; }
 .candles-head .muted { font-size: 13px; }
 .candles-head .candles-last { font-size: 15px; }
-/* вложенная рамка графика не нужна - рамка у всего блока */
+/* the nested chart frame is not needed - the whole block has a frame */
 .game-grid .candles-wrap > div:nth-child(2) { border: 0 !important; background: transparent !important; margin-top: auto; }
 .game-grid .params-wrap .fee-form { margin-top: auto; margin-bottom: auto; }
 @media (max-width: 700px) {
   .game-grid .params-wrap, .game-grid .candles-wrap { padding: 12px; height: auto; }
 }
 
-/* ===== Симметрия карточек на широких экранах (701-1200 px): равные колонки, столбцы совпадают в обеих строках ===== */
+/* ===== Card symmetry on wide screens (701-1200 px): equal columns, columns match in both rows ===== */
 @media (min-width: 701px) and (max-width: 1200px) {
-  /* Аккаунт: 8 равных колонок */
+  /* Account: 8 equal columns */
   table.stack.accounts-table tbody tr {
     grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 14px 16px;
@@ -454,7 +454,7 @@ tr.del-confirm td { padding: 10px 8px; }
   .accounts-table td.c-gross input { max-width: none; width: 100%; }
   .accounts-table .btn-sold, .accounts-table .btn-save, .accounts-table .add-row .actions .icon-only:not(.btn-del) { align-self: end; }
 
-  /* История продаж: та же сетка, 2 ряда по 8 колонок */
+  /* Sales history: the same grid, 2 rows of 8 columns */
   table.stack.history-table tr { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 14px 16px; align-items: start; }
   .history-table td { grid-column: auto; grid-row: 2; }
   .history-table td:nth-child(4) { grid-row: 1; grid-column: 1 / span 2; padding-right: 8px !important; }
@@ -472,10 +472,10 @@ tr.del-confirm td { padding: 10px 8px; }
   .history-table td.c-nick { order: 0; }
 }
 
-/* График занимает всю высоту блока, а не фиксированные 124 px */
+/* The chart takes the whole block height, not a fixed 124 px */
 .game-grid .candles-wrap > div:nth-child(2) { flex: 1 1 auto; height: auto !important; min-height: 124px; margin-top: 0 !important; }
 
-/* ===== Новые блоки: отмена продажи, фильтры, график заработка, отчёты, история замеров, копия данных ===== */
+/* ===== New blocks: sale undo, filters, earnings chart, reports, measurement history, data copy ===== */
 .undo-snack { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 200; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; background: #23283b; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 34px rgba(0,0,0,0.55); max-width: calc(100vw - 24px); }
 .undo-snack-btn { min-height: 36px; padding: 0 14px; background: var(--accent); }
 .undo-snack-x { background: none; border: 0; color: var(--muted); font-size: 20px; min-height: 36px; padding: 0 6px; }
@@ -536,7 +536,7 @@ tr.del-confirm td { padding: 10px 8px; }
   .report-table th, .report-table td { padding: 7px 4px; font-size: 13px; }
 }
 
-/* Кнопки копирования столбцов на узком экране: текст не залезает под иконку */
+/* Column copy buttons on a narrow screen: the text does not go under the icon */
 @media (max-width: 700px) {
   .accounts-table .th-copy { padding: 0 38px 0 10px; font-size: 13px; white-space: nowrap; overflow: hidden; }
   .accounts-table .th-copy > span:first-child { overflow: hidden; text-overflow: ellipsis; }
@@ -546,7 +546,7 @@ tr.del-confirm td { padding: 10px 8px; }
   .accounts-table .th-copy > span:first-child::before { content: ''; }
 }
 
-/* «Динамика курса» в стиле графика «Заработок»: столбики с подписями значений и дат */
+/* "Rate dynamics" in the style of the "Earnings" chart: bars with value and date labels */
 .game-grid .candles-wrap.earn > div:nth-child(2) { flex: 0 0 auto !important; min-height: 0 !important; margin: 6px 0 4px !important; height: auto !important; }
 .game-grid .candles-wrap.earn { display: flex; flex-direction: column; }
 .game-grid .candles-wrap.earn > div:nth-child(3) { flex: 1 1 auto; display: flex; align-items: flex-end; }
@@ -554,7 +554,7 @@ tr.del-confirm td { padding: 10px 8px; }
 .candles-wrap.earn .candles-last.up { color: #2dd47a; }
 .candles-wrap.earn .candles-last.down { color: #ff6b7a; }
 
-/* Кнопки «Отчёты / История продаж / Анонсы» одной высоты: текст в одну строку */
+/* "Reports / Sales history / Announcements" buttons of equal height: text in one line */
 .tabs a.tab-feature { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
 @media (max-width: 700px) {
   .tabs a.tab-feature { min-height: 44px; height: 44px; padding: 0 8px; font-size: 13px; min-width: 0; }
@@ -568,10 +568,10 @@ tr.del-confirm td { padding: 10px 8px; }
   .tabs a.tab-feature { font-size: 12px; }
 }
 
-/* Тёмный фон на уровне html: без белых вспышек при перерисовке и «резинке» прокрутки на iPhone */
+/* Dark background at the html level: no white flashes on redraw and on iPhone scroll "rubber banding" */
 html { background: #0a0a0b; color-scheme: dark; }
 
-/* Выпадающий календарь */
+/* Dropdown calendar */
 .dp-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; text-align: left; }
 .dp-field.open, .dp-field:focus-visible { border-color: var(--accent); outline: none; }
 .dp-field svg { color: var(--muted); flex: none; }
@@ -603,27 +603,27 @@ html { background: #0a0a0b; color-scheme: dark; }
 .dp-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .dp-day { padding: 0; min-width: 0; width: 100%; }
 
-/* Результаты поиска из других игр */
+/* Search results from other games */
 .acc-others { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .acc-others-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .acc-others-list a.chip { text-decoration: none; color: var(--text); }
 .acc-others-list a.chip b { font-weight: 700; }
 
-/* Отчёт по алмазам в окне */
+/* Diamond report in a window */
 .link-btn { background: none; border: 0; padding: 0; color: var(--accent, #4f8cff); text-decoration: underline; cursor: pointer; font: inherit; }
 .report-modal { width: min(1000px, 96vw); }
 .report-frame { width: 100%; height: 70dvh; border: 1px solid var(--border, #ddd); border-radius: 8px; background: #fff; }
 .report-select { margin: 0 0 8px; max-width: 100%; }
 
-/* ===== Карточка аккаунта на узких экранах: свёрнутая - компактная строка, развёрнутая - полная карточка ===== */
-/* на широком экране кнопки раскрытия нет (иначе она лезет в строку и даёт горизонтальный скролл) */
+/* ===== Account card on narrow screens: collapsed - a compact row, expanded - a full card ===== */
+/* on a wide screen there is no expand button (otherwise it pushes into the row and gives horizontal scroll) */
 .accounts-table .actions .acc-toggle { display: none; }
 .acc-toggle .chev { display: inline-block; transition: transform 0.15s; font-size: 14px; }
 .acc-toggle .chev.open { transform: rotate(180deg); }
 @media (max-width: 1200px) {
   .accounts-table .actions .acc-toggle { display: inline-flex; width: 36px !important; min-width: 36px !important; height: 36px !important; min-height: 36px; padding: 0; border-radius: 50%; color: var(--muted); align-items: center; justify-content: center; }
 
-  /* --- свёрнуто: только сервер, ник, грязными, чистыми и «Продано» --- */
+  /* --- collapsed: only server, nick, gross, net and "Sold" --- */
   table.stack.accounts-table tbody.acc-collapsed { padding: 10px 12px; }
   table.stack.accounts-table tbody.acc-collapsed tr {
     grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px 10px; align-items: center;
@@ -640,10 +640,10 @@ html { background: #0a0a0b; color-scheme: dark; }
   tbody.acc-collapsed .btn-sold, tbody.acc-collapsed .btn-save { height: 38px !important; min-height: 38px; font-size: 13px !important; padding: 0 8px; align-self: center; }
   tbody.acc-collapsed .acc-toggle { grid-area: tog; position: static; justify-self: end; }
 
-  /* --- развёрнуто: полная карточка, «Продано» - небольшая аккуратная кнопка справа --- */
-  /* кнопка свернуть/развернуть - всегда в одном месте (справа вверху), под пальцем не оказывается «удалить» */
+  /* --- expanded: a full card, "Sold" is a small neat button on the right --- */
+  /* collapse/expand button - always in one place (top right), so "delete" is not under the finger */
   tbody.acc-open .acc-toggle { position: absolute; top: 0; right: 0; z-index: 2; }
-  /* «удалить» в развёрнутой карточке - внизу слева, далеко от сворачивания и от «Продано» */
+  /* "delete" in the expanded card - bottom left, far from collapse and from "Sold" */
   tbody.acc-open .btn-del { top: auto !important; bottom: 4px; right: auto !important; left: 0; }
   tbody.acc-open .btn-sold, tbody.acc-open .btn-save { width: auto !important; min-width: 140px; justify-self: end; height: 38px !important; min-height: 38px; padding: 0 18px; font-size: 14px !important; }
   tbody.acc-open td.c-nick { padding-right: 48px !important; }
@@ -658,18 +658,18 @@ html { background: #0a0a0b; color-scheme: dark; }
   tbody.acc-open td.c-nick { padding-right: 48px !important; }
 }
 
-/* Телефон: без заголовка «Личный кабинет» и красного пятна за ним - шапка сразу с ПК / ником / Выйти */
+/* Phone: no "Personal cabinet" title and no red spot behind it - the header goes straight to PC / nick / Log out */
 @media (max-width: 700px) {
   header h1, .hero-glow { display: none; }
 }
 
-/* Телефон, развёрнутая карточка: симметрия - две равные половины и четыре равные колонки */
+/* Phone, expanded card: symmetry - two equal halves and four equal columns */
 @media (max-width: 700px) {
   tbody.acc-open td.c-server, tbody.acc-open td.c-cur { justify-self: stretch; text-align: left; }
   tbody.acc-open td.c-gross input { max-width: none; width: 100%; }
   tbody.acc-open td.c-gross, tbody.acc-open td.c-net { align-self: end; }
   tbody.acc-open td.c-gross::before { display: block; text-align: center; }
-  /* «Чистыми»: подпись сверху, число по центру на высоте поля «Грязными» - зеркально к нему */
+  /* "Net": label on top, the number centered at the height of the "Gross" field - a mirror of it */
   tbody.acc-open td.c-net { display: grid !important; grid-template-rows: auto 44px; align-items: center; justify-items: center;
     text-align: center !important; }
   tbody.acc-open td.c-rate, tbody.acc-open td.c-rub, tbody.acc-open td.c-grn, tbody.acc-open td.c-usd { text-align: center !important; }

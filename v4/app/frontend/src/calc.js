@@ -1,20 +1,20 @@
 const round2 = (n) => Math.round(n * 100) / 100;
 
-// Единицы, в которых задаётся курс ФП: за 1 шт, за 1к (1 000) или за 1кк (1 000 000).
-// Количество «Грязными» вводится в этих же единицах (например, 12,47 при курсе за 1кк = 12,47 кк).
+// Units in which the FP rate is set: per 1 piece, per 1k (1,000) or per 1kk (1,000,000).
+// The "Gross" amount is entered in the same units (for example, 12.47 at a per-1kk rate = 12.47 kk).
 export const RATE_UNITS = [
   { value: 1, label: 'за 1 шт', short: '1 шт', suffix: '' },
   { value: 1000, label: 'за 1к', short: '1к', suffix: '/1к' },
   { value: 1000000, label: 'за 1кк', short: '1кк', suffix: '/1кк' },
 ];
 
-// Комиссия аукциона конкретной игры; если для игры не задана, берётся комиссия по умолчанию
+// Auction fee of a specific game; if the game has none, the default fee is used
 export function feeFor(game, settings) {
   const fees = settings.game_fees || {};
   return fees[game] !== undefined ? fees[game] : settings.fee_percent;
 }
 
-// Курс ФП игры (руб за единицу курса); если не задан, 0. С сервером - свой курс сервера, если он задан
+// FP rate of the game (rubles per rate unit); 0 if not set. With a server - the server's own rate, if set
 export function rateFor(game, settings, server) {
   const own = server ? ((settings.server_rates || {})[game] || {})[server] : undefined;
   if (Number(own) > 0) return Number(own);
@@ -22,11 +22,11 @@ export function rateFor(game, settings, server) {
   return rates[game] !== undefined ? rates[game] : 0;
 }
 
-// Свой ли курс у сервера (а не общий курс игры)
+// Whether the server has its own rate (rather than the game's common rate)
 export const hasServerRate = (game, server, settings) =>
   !!server && Number(((settings.server_rates || {})[game] || {})[server]) > 0;
 
-// Серверы игры по аккаунтам: [{ server, accounts: [...] }], без сервера - «—» в конце
+// Game servers by accounts: [{ server, accounts: [...] }], those without a server - "—" at the end
 export function serverGroups(accounts) {
   const map = new Map();
   for (const a of accounts) {
@@ -39,7 +39,7 @@ export function serverGroups(accounts) {
     .map(([server, list]) => ({ server, accounts: list }));
 }
 
-// Валюта курса игры: RUB (по умолчанию), UAH или USD
+// Rate currency of the game: RUB (default), UAH or USD
 export const RATE_CURRENCIES = [
   { value: 'RUB', label: 'руб', symbol: '₽' },
   { value: 'UAH', label: 'грн', symbol: '₴' },
@@ -51,20 +51,20 @@ export function currencyFor(game, settings) {
 }
 export const currencySymbol = (c) => RATE_CURRENCIES.find((x) => x.value === c)?.symbol || '₽';
 
-// Единица курса ФП игры: 1 (шт), 1000 (1к) или 1000000 (1кк); по умолчанию 1
+// FP rate unit of the game: 1 (piece), 1000 (1k) or 1000000 (1kk); default 1
 export function unitFor(game, settings) {
   const units = settings.game_units || {};
   const u = Number(units[game]);
   return u > 0 ? u : 1;
 }
 
-// Пометка единицы для таблицы: пусто для «за 1 шт», иначе «/1к» или «/1кк»
+// Unit label for the table: empty for "per 1 piece", otherwise "/1k" or "/1kk"
 export const unitSuffix = (unit) => RATE_UNITS.find((x) => x.value === Number(unit))?.suffix || '';
 
-// Грязными -> Чистыми (минус комиссия) -> Руб (по курсу ФП) -> Грн (по курсу руб→грн) -> Доллары (грн ÷ курс доллара).
-// Округление: чистыми и доллары всегда до 2 знаков. Руб и грн — до целых при курсе «за 1 шт» (как раньше),
-// а при курсе «за 1к»/«за 1кк» — до 2 знаков после запятой: суммы вводятся в сокращённом виде (например,
-// «1» при курсе за 1кк значит 1 000 000), и округление до целых рублей/гривен часто обнуляло бы результат.
+// Gross -> Net (minus the fee) -> Rub (at the FP rate) -> UAH (at the rub→UAH rate) -> Dollars (UAH ÷ dollar rate).
+// Rounding: net and dollars are always to 2 decimals. Rub and UAH are whole numbers at a per-1-piece rate (as before),
+// and at a per-1k/per-1kk rate they are to 2 decimals: amounts are typed in abbreviated form (for example,
+// "1" at a per-1kk rate means 1,000,000), and rounding to whole rubles/hryvnias would often zero the result.
 export function calc({ gross, rate, rateUnit, feePercent, rubToUah, usdRate, rateCurrency }) {
   const g = Number(gross) || 0;
   const r = Number(rate) || 0;
@@ -76,8 +76,8 @@ export function calc({ gross, rate, rateUnit, feePercent, rubToUah, usdRate, rat
 
   const net = round2(g * (1 - fee / 100));
   const cur = rateCurrency || 'RUB';
-  // Сумма в валюте курса (руб, грн или доллары), остальные считаются через общие курсы
-  // k = сколько грн в одном рубле, u = сколько грн в одном долларе
+  // Amount in the rate currency (rub, UAH or dollars); the others are computed through the common rates
+  // k = UAH per one ruble, u = UAH per one dollar
   if (cur === 'UAH') {
     const uah = Math.round(net * r * p) / p;
     const rub = k > 0 ? Math.round((uah / k) * p) / p : 0;
@@ -96,8 +96,8 @@ export function calc({ gross, rate, rateUnit, feePercent, rubToUah, usdRate, rat
   return { net, rub, uah, usd };
 }
 
-// Обратный расчёт: сколько «Грязными» нужно продать, чтобы получить заданную сумму «Чистыми»
-// (используется в окне «Продано» при частичной продаже). При комиссии 100% и выше возвращает 0.
+// Reverse calculation: how much "Gross" must be sold to get the given "Net" amount
+// (used in the "Sold" window for a partial sale). At a fee of 100% or more it returns 0.
 export function grossFromNet(net, feePercent) {
   const n = Number(net) || 0;
   const fee = Number(feePercent) || 0;
@@ -106,14 +106,14 @@ export function grossFromNet(net, feePercent) {
   return round2(n / factor);
 }
 
-// Суммы руб, грн и долларов по списку аккаунтов: у каждой игры своя комиссия, курс ФП и его единица
+// Rub, UAH and dollar sums over a list of accounts: each game has its own fee, FP rate and its unit
 export function totals(accounts, settings) {
   let rub = 0;
   let uah = 0;
   let usd = 0;
   for (const a of accounts) {
     const fee = feeFor(a.game, settings);
-    const rate = rateFor(a.game, settings, a.server);   // у сервера может быть свой курс
+    const rate = rateFor(a.game, settings, a.server);   // a server may have its own rate
     const rateUnit = unitFor(a.game, settings);
     const rateCurrency = currencyFor(a.game, settings);
     for (const c of a.currencies) {
@@ -134,8 +134,8 @@ export function totals(accounts, settings) {
   return { rub, uah, usd: round2(usd) };
 }
 
-// Общие суммы «Грязными» и «Чистыми» по аккаунтам, отдельно для каждой валюты (названия валют могут отличаться).
-// «Чистыми» суммируются по строкам так же, как считаются в таблице (каждая строка округлена до 2 знаков).
+// Total "Gross" and "Net" over the accounts, separately for each currency (currency names may differ).
+// "Net" is summed row by row exactly as in the table (each row rounded to 2 decimals).
 export function currencySums(accounts, settings) {
   const map = new Map();
   for (const a of accounts) {

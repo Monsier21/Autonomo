@@ -10,15 +10,15 @@ const { calc, grossFromNet } = require('./calc');
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '30mb' })); // большой лимит нужен для импорта копии данных
+app.use(express.json({ limit: '30mb' })); // a large limit is needed for importing a data copy
 
-// Пробрасываем ошибки async-обработчиков в общий обработчик, чтобы сервер не падал
+// Forward errors of async handlers to the common handler so the server does not crash
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 const sign = (userId) =>
   jwt.sign({ sub: userId }, process.env.JWT_SECRET, { expiresIn: '7d' });
 
-// Идемпотентная миграция: добавляет новые поля в уже существующую базу
+// Idempotent migration: adds new fields to an already existing database
 async function migrate() {
   await pool.query(`
     ALTER TABLE IF EXISTS agent_runs ADD COLUMN IF NOT EXISTS metrics JSONB;
@@ -35,12 +35,12 @@ async function migrate() {
       PRIMARY KEY (user_id, game)
     );
     ALTER TABLE game_settings ADD COLUMN IF NOT EXISTS rate NUMERIC(18,4) NOT NULL DEFAULT 0;
-    -- Единица курса ФП: 1 (за 1 шт), 1000 (за 1к) или 1000000 (за 1кк)
+    -- FP rate unit: 1 (per 1 piece), 1000 (per 1k) or 1000000 (per 1kk)
     ALTER TABLE game_settings ADD COLUMN IF NOT EXISTS rate_unit INTEGER NOT NULL DEFAULT 1;
-    -- Валюта курса: RUB, UAH или USD
+    -- Rate currency: RUB, UAH or USD
     ALTER TABLE game_settings ADD COLUMN IF NOT EXISTS rate_currency VARCHAR(3) NOT NULL DEFAULT 'RUB';
     ALTER TABLE sales ADD COLUMN IF NOT EXISTS rate_currency VARCHAR(3) NOT NULL DEFAULT 'RUB';
-    -- Свой курс ФП у сервера игры (необязательно; не задан - общий курс игры). Единица и валюта - как у игры.
+    -- Own FP rate of a game server (optional; if not set - the game's common rate). Unit and currency - as for the game.
     CREATE TABLE IF NOT EXISTS server_rates (
       user_id INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       game    VARCHAR(100) NOT NULL,
@@ -48,10 +48,10 @@ async function migrate() {
       rate    NUMERIC(18,4) NOT NULL,
       PRIMARY KEY (user_id, game, server)
     );
-    -- Порядок вкладок игр и «избранные» (идут первыми)
+    -- Game tab order and "favorites" (they come first)
     ALTER TABLE game_settings ADD COLUMN IF NOT EXISTS sort_order INTEGER;
     ALTER TABLE game_settings ADD COLUMN IF NOT EXISTS favorite BOOLEAN NOT NULL DEFAULT false;
-    -- История замеров алмазов (пишет скрипт на ПК, только когда число изменилось)
+    -- Diamond measurement history (written by the script on the PC, only when the number changed)
     CREATE TABLE IF NOT EXISTS diamonds_history (
       id            SERIAL PRIMARY KEY,
       account_id    INTEGER       NOT NULL REFERENCES game_accounts(id) ON DELETE CASCADE,
@@ -60,7 +60,7 @@ async function migrate() {
       recorded_at   TIMESTAMPTZ   NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS idx_diamonds_history_acc ON diamonds_history(account_id, recorded_at);
-    -- Локальные ИИ-агенты: уровень доверия каждого и журнал их решений (вы проверяете - они учатся на вашей оценке)
+    -- Local AI agents: each one's trust level and the journal of their decisions (you review - they learn from your rating)
     CREATE TABLE IF NOT EXISTS ai_agents (
       agent  VARCHAR(30) PRIMARY KEY,
       level  VARCHAR(10) NOT NULL DEFAULT 'watch'
@@ -80,7 +80,7 @@ async function migrate() {
       decided_at  TIMESTAMPTZ
     );
     CREATE INDEX IF NOT EXISTS idx_ai_decisions_agent ON ai_decisions(agent, id);
-    -- Выученные правила ИИ-оператора («на экране такой текст -> нажать эту кнопку»): видны и удаляются в приложении
+    -- Learned rules of the AI operator ("this text on the screen -> press this button"): visible and deletable in the app
     CREATE TABLE IF NOT EXISTS ai_rules (
       id          SERIAL PRIMARY KEY,
       agent       VARCHAR(30) NOT NULL DEFAULT 'operator',
@@ -94,20 +94,20 @@ async function migrate() {
       UNIQUE (agent, game, trigger, button)
     );
     INSERT INTO ai_agents (agent, level) VALUES ('scout', 'watch'), ('collector', 'watch'), ('operator', 'auto'), ('fixer', 'suggest') ON CONFLICT DO NOTHING;
-    -- Сборщик: свой уровень доверия у каждой игры (стартовое значение - текущий общий)
+    -- Collector: own trust level per game (the starting value is the current common one)
     INSERT INTO ai_agents (agent, level) SELECT g.name, a.level FROM ai_agents a, (VALUES ('collector_rf'), ('collector_vampir'), ('collector_l2m')) AS g(name) WHERE a.agent = 'collector' ON CONFLICT DO NOTHING;
-    -- Реестр аккаунтов на ПК: какой профиль лаунчера (1, 2) у аккаунта и включён ли его фарм
+    -- Account registry on the PC: which launcher profile (1, 2) an account has and whether its farming is on
     ALTER TABLE game_accounts ADD COLUMN IF NOT EXISTS pc_slot SMALLINT;
     ALTER TABLE game_accounts ADD COLUMN IF NOT EXISTS pc_enabled BOOLEAN NOT NULL DEFAULT true;
-    -- Офлайн-кач: окно аккаунта закрыто намеренно (игра фармит офлайн) - агент не открывает его до этого времени
+    -- Offline farming: the account's window is closed on purpose (the game farms offline) - the agent does not open it until this time
     ALTER TABLE game_accounts ADD COLUMN IF NOT EXISTS offline_until TIMESTAMPTZ;
     ALTER TABLE game_accounts ADD COLUMN IF NOT EXISTS offline_reason TEXT;
-    -- Очередь аккаунта на ПК (1, 2, 3...): в этом порядке агент запускает, проверяет и читает алмазы
+    -- Account queue on the PC (1, 2, 3...): in this order the agent launches, checks and reads diamonds
     ALTER TABLE game_accounts ADD COLUMN IF NOT EXISTS pc_order SMALLINT;
-    -- Запас офлайна: сколько игра даст фармить без окна (агент читает с экрана игры)
+    -- Offline reserve: how long the game lets you farm without a window (the agent reads it from the game screen)
     ALTER TABLE game_accounts ADD COLUMN IF NOT EXISTS offline_left_min SMALLINT;
     ALTER TABLE game_accounts ADD COLUMN IF NOT EXISTS offline_left_at TIMESTAMPTZ;
-    -- Навыки Сборщика наград: список присылает агент, галочки ставите вы (enabled NULL - как по умолчанию у агента)
+    -- Reward Collector skills: the agent sends the list, you set the checkboxes (enabled NULL - as the agent's default)
     CREATE TABLE IF NOT EXISTS collector_skills (
       game       VARCHAR(20) NOT NULL,
       skill      VARCHAR(40) NOT NULL,
@@ -118,13 +118,13 @@ async function migrate() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       PRIMARY KEY (game, skill)
     );
-    -- Режим навыка: off - выключен, learn - учится (спрашивает), auto - делает сам (по расписанию идёт только он)
+    -- Skill mode: off - disabled, learn - learning (asks), auto - does it itself (only it runs on schedule)
     ALTER TABLE collector_skills ADD COLUMN IF NOT EXISTS mode VARCHAR(8);
     UPDATE collector_skills cs SET mode = CASE
       WHEN cs.enabled IS FALSE OR cs.status = 'record' THEN 'off'
       WHEN cs.status = 'ready' AND (SELECT level FROM ai_agents WHERE agent = 'collector_' || cs.game) = 'auto' THEN 'auto'
       ELSE 'learn' END WHERE cs.mode IS NULL;
-    -- Конструктор сценариев: на каждый режим (morning - утро и авто-сбор, collect - ручной сбор) выключенные игры и навыки
+    -- Scenario builder: for each mode (morning - morning and auto-collect, collect - manual collect) the disabled games and skills
     CREATE TABLE IF NOT EXISTS scenario_config (
       mode       VARCHAR(20) PRIMARY KEY,
       games_off  TEXT[] NOT NULL DEFAULT '{}',
@@ -132,7 +132,7 @@ async function migrate() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     ALTER TABLE scenario_config ADD COLUMN IF NOT EXISTS game_order TEXT[] NOT NULL DEFAULT '{}';
-    -- Агент v3 на ПК: очередь команд из приложения, прогоны и их события (лента со снимками)
+    -- Agent v3 on the PC: the command queue from the app, runs and their events (a feed with snapshots)
     CREATE TABLE IF NOT EXISTS agent_commands (
       id          SERIAL PRIMARY KEY,
       kind        VARCHAR(20) NOT NULL,
@@ -155,9 +155,9 @@ async function migrate() {
       summary     TEXT
     );
     ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS metrics JSONB;
-    -- параметры команды (offline_send: какие аккаунты отправить в офлайн)
+    -- command parameters (offline_send: which accounts to send offline)
     ALTER TABLE agent_commands ADD COLUMN IF NOT EXISTS args JSONB;
-    -- офлайн по расписанию: время (местное время ПК), дни недели (1 - пн), аккаунты ([] - все открытые окна)
+    -- offline on schedule: time (PC local time), weekdays (1 - Mon), accounts ([] - all open windows)
     CREATE TABLE IF NOT EXISTS offline_schedule (
       id         SERIAL PRIMARY KEY,
       time_hm    VARCHAR(5) NOT NULL,
@@ -177,22 +177,22 @@ async function migrate() {
       image   TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_agent_events_run ON agent_events(run_id, id);
-    -- Когда алмазы аккаунта последний раз прочитаны скриптом и когда последний раз НЕ прочитались (и почему)
+    -- When the account's diamonds were last read by the script and when they were last NOT read (and why)
     CREATE TABLE IF NOT EXISTS diamonds_status (
       account_id  INTEGER PRIMARY KEY REFERENCES game_accounts(id) ON DELETE CASCADE,
       ok_at       TIMESTAMPTZ,
       fail_at     TIMESTAMPTZ,
       fail_reason VARCHAR(200)
     );
-    -- Отчёты скрипта по чтению алмазов (последние ~40 прогонов, для отладки)
+    -- Script reports of diamond reading (the last ~40 runs, for debugging)
     CREATE TABLE IF NOT EXISTS diamonds_reports (
       id         SERIAL PRIMARY KEY,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       html       TEXT        NOT NULL
     );
 
-    -- История продаж: снимок строки и расчёта на момент продажи.
-    -- account_id обнуляется при удалении аккаунта, а сама запись в истории остаётся.
+    -- Sales history: a snapshot of the row and calculation at the time of the sale.
+    -- account_id is nulled when the account is deleted, while the history record itself stays.
     CREATE TABLE IF NOT EXISTS sales (
       id          SERIAL PRIMARY KEY,
       user_id     INTEGER       NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -217,7 +217,7 @@ async function migrate() {
     ALTER TABLE sales ADD COLUMN IF NOT EXISTS rate_unit INTEGER NOT NULL DEFAULT 1;
     CREATE INDEX IF NOT EXISTS idx_sales_user_date ON sales(user_id, sold_at DESC);
 
-    -- Скриншоты и файлы к продаже хранятся прямо в базе (попадают в pg_dump и в Docker-том)
+    -- Screenshots and files of a sale are stored right in the database (they go into pg_dump and the Docker volume)
     CREATE TABLE IF NOT EXISTS sale_files (
       id         SERIAL PRIMARY KEY,
       sale_id    INTEGER      NOT NULL REFERENCES sales(id) ON DELETE CASCADE,
@@ -231,8 +231,8 @@ async function migrate() {
   `);
 }
 
-// Один раз переносит курсы из старых записей валюты в курс игры (только там, где курс игры ещё 0).
-// Отдельно от migrate(), чтобы сбой переноса не мешал запуску сервера.
+// Moves the rates once from the old currency records to the game rate (only where the game rate is still 0).
+// Separate from migrate(), so that a failed move does not prevent the server from starting.
 async function backfillGameRates() {
   try {
     await pool.query(`
@@ -250,7 +250,7 @@ async function backfillGameRates() {
   }
 }
 
-// ---------- Авторизация ----------
+// ---------- Authorization ----------
 app.post('/api/auth/register', wrap(async (req, res) => {
   const { username, password } = req.body || {};
   if (!username || !password || password.length < 8) {
@@ -279,14 +279,14 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   res.json({ token: sign(user.id), user: { id: user.id, username: user.username } });
 }));
 
-// ---------- Настройки расчёта ----------
+// ---------- Calculation settings ----------
 app.get('/api/settings', auth, wrap(async (req, res) => {
   const { rows } = await pool.query(
     'SELECT username, fee_percent, rub_to_uah, usd_rate FROM users WHERE id = $1',
     [req.userId]
   );
   if (!rows[0]) return res.status(401).json({ error: 'Пользователь не найден' });
-  // Комиссии по играм: { "Название игры": процент }
+  // Fees per game: { "Game name": percent }
   const fees = await pool.query(
     'SELECT game, fee_percent, rate, rate_unit, rate_currency, sort_order, favorite FROM game_settings WHERE user_id = $1',
     [req.userId]
@@ -298,36 +298,36 @@ app.get('/api/settings', auth, wrap(async (req, res) => {
   const game_favs = {};
   const game_currencies = {};
   const srv = await pool.query('SELECT game, server, rate FROM server_rates WHERE user_id = $1', [req.userId]);
-  const server_rates = {}; // { игра: { сервер: курс } }
+  const server_rates = {}; // { game: { server: rate } }
   for (const r of srv.rows) (server_rates[r.game] ||= {})[r.server] = Number(r.rate);
   for (const f of fees.rows) {
-    game_currencies[f.game] = f.rate_currency; // валюта курса: RUB, UAH, USD
+    game_currencies[f.game] = f.rate_currency; // rate currency: RUB, UAH, USD
     if (f.sort_order !== null) game_order[f.game] = Number(f.sort_order);
     if (f.favorite) game_favs[f.game] = true;
     game_fees[f.game] = Number(f.fee_percent);
-    game_rates[f.game] = Number(f.rate); // курс ФП игры
-    game_units[f.game] = Number(f.rate_unit); // единица курса: 1, 1000 или 1000000
+    game_rates[f.game] = Number(f.rate); // FP rate of the game
+    game_units[f.game] = Number(f.rate_unit); // rate unit: 1, 1000 or 1000000
   }
 
   res.json({
     username: rows[0].username,
-    fee_percent: Number(rows[0].fee_percent), // комиссия по умолчанию
+    fee_percent: Number(rows[0].fee_percent), // default fee
     rub_to_uah: Number(rows[0].rub_to_uah),
-    usd_rate: Number(rows[0].usd_rate), // сколько гривен в одном долларе, 0 = не задан
+    usd_rate: Number(rows[0].usd_rate), // how many hryvnias in one dollar, 0 = not set
     game_fees,
     game_rates,
     server_rates,
     game_units,
     game_currencies,
-    game_order, // порядок вкладок: { игра: номер }
-    game_favs, // избранные игры: { игра: true }
+    game_order, // tab order: { game: number }
+    game_favs, // favorite games: { game: true }
   });
 }));
 
 app.put('/api/settings', auth, wrap(async (req, res) => {
   const fee = Number(req.body?.fee_percent);
   const rate = Number(req.body?.rub_to_uah);
-  // Курс доллара необязателен: если не передан, остаётся прежним
+  // The dollar rate is optional: if not passed, it stays as it was
   const usd = req.body?.usd_rate == null ? null : Number(req.body.usd_rate);
   if (!(fee >= 0 && fee < 100) || !(rate > 0) || (usd !== null && !(usd >= 0))) {
     return res.status(400).json({
@@ -341,13 +341,13 @@ app.put('/api/settings', auth, wrap(async (req, res) => {
   res.json({ fee_percent: fee, rub_to_uah: rate, usd_rate: usd });
 }));
 
-// ---------- Игры (страницы) и комиссия аукциона по каждой игре ----------
-// Создать игру или изменить её комиссию аукциона и курс ФП
+// ---------- Games (pages) and the auction fee of each game ----------
+// Create a game or change its auction fee and FP rate
 app.put('/api/game-fee', auth, wrap(async (req, res) => {
   const game = String(req.body?.game ?? '').trim();
   const fee = Number(req.body?.fee_percent);
   const rate = Number(req.body?.rate ?? 0);
-  // Единица курса необязательна: если не передана, остаётся прежней (для новой игры это «за 1 шт»)
+  // The rate unit is optional: if not passed, it stays as it was (for a new game it is "per 1 piece")
   const unit = req.body?.rate_unit == null ? null : Number(req.body.rate_unit);
   const currency = req.body?.rate_currency == null ? null : String(req.body.rate_currency).toUpperCase();
   if (currency !== null && !['RUB', 'UAH', 'USD'].includes(currency)) {
@@ -373,8 +373,8 @@ app.put('/api/game-fee', auth, wrap(async (req, res) => {
   res.json({ game, fee_percent: fee, rate, rate_unit: Number(saved.rows[0].rate_unit), rate_currency: saved.rows[0].rate_currency });
 }));
 
-// Трансфер персонажа: сменить только сервер аккаунта (ник, логин, алмазы и история не трогаются;
-// прошлые продажи остаются со старым сервером - так было на момент продажи)
+// Character transfer: change only the account's server (nick, login, diamonds and history are not touched;
+// past sales keep the old server - that is how it was at the time of the sale)
 app.put('/api/accounts/:id/server', auth, wrap(async (req, res) => {
   if (!isId(req.params.id)) return res.status(404).json({ error: 'Аккаунт не найден' });
   const server = String(req.body?.server ?? '').trim().slice(0, 100) || null;
@@ -385,8 +385,8 @@ app.put('/api/accounts/:id/server', auth, wrap(async (req, res) => {
   res.json(rows[0]);
 }));
 
-// Переименовать сервер игры у всех её аккаунтов (например, объединение серверов). Свой курс сервера
-// переезжает вместе с ним; если у нового имени курс уже есть - остаётся он.
+// Rename a game's server for all its accounts (for example, merging servers). The server's own rate
+// moves with it; if the new name already has a rate, that one stays.
 app.put('/api/servers/rename', auth, wrap(async (req, res) => {
   const game = String(req.body?.game ?? '').trim();
   const from = String(req.body?.from ?? '').trim();
@@ -413,7 +413,7 @@ app.put('/api/servers/rename', auth, wrap(async (req, res) => {
   }
 }));
 
-// Курс ФП конкретного сервера игры: rate > 0 - свой курс, 0 или пусто - снова общий курс игры
+// FP rate of a specific game server: rate > 0 - own rate, 0 or empty - the game's common rate again
 app.put('/api/server-rate', auth, wrap(async (req, res) => {
   const game = String(req.body?.game ?? '').trim();
   const server = String(req.body?.server ?? '').trim();
@@ -432,7 +432,7 @@ app.put('/api/server-rate', auth, wrap(async (req, res) => {
   res.json({ game, server, rate });
 }));
 
-// Порядок вкладок игр и избранные: { order: [названия по порядку], favorites: [названия] }
+// Order of the game tabs and favorites: { order: [names in order], favorites: [names] }
 app.put('/api/games/layout', auth, wrap(async (req, res) => {
   const order = Array.isArray(req.body?.order) ? req.body.order.map((x) => String(x).trim()) : null;
   const favorites = Array.isArray(req.body?.favorites) ? req.body.favorites.map((x) => String(x).trim()) : [];
@@ -461,7 +461,7 @@ app.put('/api/games/layout', auth, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// Удалить игру вместе со всеми её аккаунтами и валютами (валюты удаляются каскадом)
+// Delete a game together with all its accounts and currencies (currencies are deleted by cascade)
 app.delete('/api/games', auth, wrap(async (req, res) => {
   const game = String(req.query.game ?? '').trim();
   if (!game) return res.status(400).json({ error: 'Нужно название игры' });
@@ -481,7 +481,7 @@ app.delete('/api/games', auth, wrap(async (req, res) => {
   res.status(204).end();
 }));
 
-// ---------- Игровые аккаунты ----------
+// ---------- Game accounts ----------
 app.get('/api/accounts', auth, wrap(async (req, res) => {
   const { rows } = await pool.query(
     `SELECT a.id, a.game, a.nickname, a.login, a.server, a.notes,
@@ -533,8 +533,8 @@ app.delete('/api/accounts/:id', auth, wrap(async (req, res) => {
   res.status(204).end();
 }));
 
-// ---------- Валюта ----------
-// Проверяем, что аккаунт принадлежит текущему пользователю
+// ---------- Currency ----------
+// Check that the account belongs to the current user
 async function ownsAccount(userId, accountId) {
   const { rowCount } = await pool.query(
     'SELECT 1 FROM game_accounts WHERE id = $1 AND user_id = $2',
@@ -543,8 +543,8 @@ async function ownsAccount(userId, accountId) {
   return rowCount > 0;
 }
 
-// Добавить запись валюты или обновить количество ("грязными"). У аккаунта может быть только одна запись.
-// Курс теперь общий для игры (game_settings.rate), поэтому здесь не хранится.
+// Add a currency record or update the amount ("gross"). An account can have only one record.
+// The rate is now common for the game (game_settings.rate), so it is not stored here.
 app.put('/api/accounts/:id/currencies', auth, wrap(async (req, res) => {
   const { name, amount } = req.body || {};
   const amt = Number(amount);
@@ -583,7 +583,7 @@ app.delete('/api/accounts/:id/currencies/:currencyId', auth, wrap(async (req, re
   res.status(204).end();
 }));
 
-// ---------- Продажи и скриншоты ----------
+// ---------- Sales and screenshots ----------
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { files: 10, fileSize: 10 * 1024 * 1024 },
@@ -592,16 +592,16 @@ const upload = multer({
 const isId = (v) => /^\d{1,9}$/.test(String(v));
 const INLINE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp']);
 
-// multer отдаёт имя файла в кодировке latin1: возвращаем нормальный UTF-8 (кириллица в названиях)
+// multer gives the file name in latin1 encoding: restore normal UTF-8 (Cyrillic in names)
 function fileName(raw) {
   const name = String(raw || 'file');
   const fixed = Buffer.from(name, 'latin1').toString('utf8');
   return (fixed.includes('�') ? name : fixed).replace(/[\\/\0]/g, '_').slice(0, 255) || 'file';
 }
 
-// Записать продажу: сохраняет снимок строки и расчёта, списывает проданную часть «Грязными»
-// (или обнуляет её целиком, если net не передан / равен всей доступной сумме), прикладывает до 10 файлов.
-// Расчёт делается здесь, на сервере, по текущим комиссии и курсам.
+// Record a sale: saves a snapshot of the row and calculation, deducts the sold part from "Gross"
+// (or zeroes it entirely if net is not passed / equals the whole available amount), attaches up to 10 files.
+// The calculation is done here, on the server, at the current fee and rates.
 app.post('/api/sales', auth, upload.array('files', 10), wrap(async (req, res) => {
   if (!isId(req.body.currency_id)) {
     return res.status(400).json({ error: 'Не указана запись для продажи' });
@@ -643,13 +643,13 @@ app.post('/api/sales', auth, upload.array('files', 10), wrap(async (req, res) =>
     const sr = row.server ? await client.query(
       'SELECT rate FROM server_rates WHERE user_id = $1 AND game = $2 AND server = $3', [req.userId, row.game, row.server]) : { rows: [] };
     const fee = Number(s.game_fee ?? s.default_fee);
-    const rate = sr.rows.length ? Number(sr.rows[0].rate) : Number(s.game_rate ?? 0);   // курс сервера, иначе курс игры
+    const rate = sr.rows.length ? Number(sr.rows[0].rate) : Number(s.game_rate ?? 0);   // server rate, otherwise the game rate
     const rateUnit = Number(s.game_unit ?? 1) || 1;
     const rateCurrency = s.game_currency || 'RUB';
     const rubToUah = Number(s.rub_to_uah);
     const usdRate = Number(s.usd_rate);
 
-    // Полная доступная сумма «Чистыми» — чтобы ограничить запрошенную частичную продажу сверху
+    // Full available "Net" amount - to cap the requested partial sale from above
     const fullR = calc({ gross: amount, rate, rateUnit, feePercent: fee, rubToUah, usdRate, rateCurrency });
 
     let soldGross = amount;
@@ -662,14 +662,14 @@ app.post('/api/sales', auth, upload.array('files', 10), wrap(async (req, res) =>
       }
       const clampedNet = Math.min(requestedNet, fullR.net);
       soldGross = Math.min(grossFromNet(clampedNet, fee), amount);
-      // Окно «Продано» показывает «Чистыми» с округлением (до целых при курсе «за 1 шт», иначе до 0,1):
-      // если запрошено значение в пределах этого округления от полной суммы — это полная продажа
+      // The "Sold" window shows "Net" rounded (to whole numbers at a per-1-piece rate, otherwise to 0.1):
+      // if the requested value is within this rounding of the full amount, it is a full sale
       const tol = (rateUnit === 1 ? 0.5 : 0.05) + 0.0001;
       if (requestedNet >= fullR.net - tol) soldGross = amount;
     }
     soldGross = Math.round(soldGross * 10000) / 10000;
     let remaining = Math.round((amount - soldGross) * 10000) / 10000;
-    // Копеечный остаток от округления считаем полной продажей, чтобы не оставлять «пыль»
+    // A leftover cent from rounding counts as a full sale, so as not to leave "dust"
     if (remaining <= 0.0001) {
       remaining = 0;
       soldGross = amount;
@@ -705,7 +705,7 @@ app.post('/api/sales', auth, upload.array('files', 10), wrap(async (req, res) =>
   }
 }));
 
-// История продаж (без содержимого файлов, только их список)
+// Sales history (without file contents, only their list)
 app.get('/api/sales', auth, wrap(async (req, res) => {
   const { rows } = await pool.query(
     `SELECT s.id, s.account_id, s.game, s.server, s.nickname, s.login, s.currency,
@@ -737,8 +737,8 @@ app.get('/api/sales', auth, wrap(async (req, res) => {
   );
 }));
 
-// Файл продажи. Фронтенд запрашивает его с токеном и показывает через blob.
-// Показывать прямо в браузере разрешены только растровые картинки, всё остальное отдаётся на скачивание.
+// Sale file. The frontend requests it with a token and shows it through a blob.
+// Only raster images may be shown directly in the browser, everything else is served as a download.
 app.get('/api/sales/:id/files/:fileId', auth, wrap(async (req, res) => {
   if (!isId(req.params.id) || !isId(req.params.fileId)) {
     return res.status(404).json({ error: 'Файл не найден' });
@@ -763,7 +763,7 @@ app.get('/api/sales/:id/files/:fileId', auth, wrap(async (req, res) => {
   res.send(f.data);
 }));
 
-// Удалить запись о продаже вместе со скриншотами (значение «Грязными» не возвращается)
+// Delete a sale record together with its screenshots (the "Gross" value is not returned)
 app.delete('/api/sales/:id', auth, wrap(async (req, res) => {
   if (!isId(req.params.id)) return res.status(404).json({ error: 'Продажа не найдена' });
   const { rowCount } = await pool.query('DELETE FROM sales WHERE id = $1 AND user_id = $2', [
@@ -774,10 +774,10 @@ app.delete('/api/sales/:id', auth, wrap(async (req, res) => {
   res.status(204).end();
 }));
 
-// ---------- Обновление алмазов скриптом на ПК ----------
-// Отдельный маршрут с собственным токеном (DIAMONDS_TOKEN). Меняет ТОЛЬКО количество
-// в уже существующей записи валюты аккаунта; ничего не создаёт и не удаляет,
-// продажи, настройки и остальные данные не затрагиваются.
+// ---------- Diamond update by the script on the PC ----------
+// A separate route with its own token (DIAMONDS_TOKEN). Changes ONLY the amount
+// in an already existing currency record of the account; creates and deletes nothing,
+// sales, settings and other data are not affected.
 const crypto = require('crypto');
 app.put('/api/diamonds', wrap(async (req, res) => {
   const expected = process.env.DIAMONDS_TOKEN || '';
@@ -807,7 +807,7 @@ app.put('/api/diamonds', wrap(async (req, res) => {
     'UPDATE currencies SET amount = $2, updated_at = now() WHERE id = $1 RETURNING name, amount',
     [cur.rows[0].id, amt]
   );
-  // История: пишем замер, только если число отличается от предыдущего замера этого аккаунта
+  // History: write a measurement only if the number differs from the previous measurement of this account
   await pool.query(
     `INSERT INTO diamonds_history (account_id, currency_name, amount)
      SELECT $1::int, $2::varchar, $3::numeric
@@ -825,8 +825,8 @@ app.put('/api/diamonds', wrap(async (req, res) => {
   res.json({ account_id: acc.rows[0].id, name: rows[0].name, amount: rows[0].amount });
 }));
 
-// Скрипт сообщает, что алмазы аккаунта НЕ прочитались (число в кабинете тогда помечается как непроверенное).
-// Количество не меняется.
+// The script reports that the account's diamonds were NOT read (the number in the cabinet is then marked as unverified).
+// The amount does not change.
 app.put('/api/diamonds/fail', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const { game, nickname, reason } = req.body || {};
@@ -846,8 +846,8 @@ app.put('/api/diamonds/fail', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// Скрипт спрашивает, что сейчас записано по аккаунту: прочитанный 0 обоснован, только если здесь уже 0
-// (полная продажа или ручная правка). Только чтение.
+// The script asks what is currently recorded for the account: a read 0 is justified only if it is already 0 here
+// (full sale or manual edit). Read only.
 app.get('/api/agent/diamonds/current', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const game = String(req.query.game || '').trim();
@@ -867,7 +867,7 @@ app.get('/api/agent/diamonds/current', wrap(async (req, res) => {
   res.json({ amount: Number(rows[0].amount), last_sale: rows[0].last_sale });
 }));
 
-// История замеров алмазов одного аккаунта (по возрастанию времени)
+// Diamond measurement history of one account (in ascending time order)
 app.get('/api/accounts/:id/history', auth, wrap(async (req, res) => {
   if (!isId(req.params.id) || !(await ownsAccount(req.userId, req.params.id))) {
     return res.status(404).json({ error: 'Аккаунт не найден' });
@@ -880,7 +880,7 @@ app.get('/api/accounts/:id/history', auth, wrap(async (req, res) => {
   res.json(rows.map((r) => ({ ...r, amount: Number(r.amount) })));
 }));
 
-// ---------- Отмена продажи: возвращает проданное в «Грязными» и убирает запись из истории ----------
+// ---------- Undo a sale: returns the sold amount to "Gross" and removes the record from the history ----------
 app.post('/api/sales/:id/undo', auth, wrap(async (req, res) => {
   if (!isId(req.params.id)) return res.status(404).json({ error: 'Продажа не найдена' });
   const client = await pool.connect();
@@ -925,7 +925,7 @@ app.post('/api/sales/:id/undo', auth, wrap(async (req, res) => {
   }
 }));
 
-// ---------- Экспорт и импорт всех данных (JSON, без скриншотов) ----------
+// ---------- Export and import of all data (JSON, without screenshots) ----------
 app.get('/api/export', auth, wrap(async (req, res) => {
   const uid = req.userId;
   const srates = await pool.query('SELECT game, server, rate FROM server_rates WHERE user_id = $1 ORDER BY game, server', [uid]);
@@ -978,8 +978,8 @@ app.get('/api/export', auth, wrap(async (req, res) => {
   res.json(out);
 }));
 
-// Импорт «добавить и обновить»: ничего не удаляет. Аккаунты ищутся по игре + серверу + нику,
-// у найденных обновляются количество и курс, недостающее создаётся; продажи и замеры алмазов добавляются, если их ещё нет.
+// Import "add and update": deletes nothing. Accounts are matched by game + server + nick,
+// found ones get their amount and rate updated, missing ones are created; sales and diamond measurements are added if they are not there yet.
 app.post('/api/import', auth, wrap(async (req, res) => {
   const d = req.body;
   if (!d || d.app !== 'game-tracker' || !Array.isArray(d.accounts)) {
@@ -1090,9 +1090,9 @@ app.post('/api/import', auth, wrap(async (req, res) => {
   }
 }));
 
-// ---------- Кнопка «Обновить алмазы» в кабинете ----------
-// Кнопка лишь ставит запрос в очередь (в памяти, в БД ничего не пишется). Скрипт на ПК раз в несколько секунд
-// спрашивает /api/diamonds/pending по своему токену, сам читает игры и присылает цифры через PUT /api/diamonds.
+// ---------- "Update diamonds" button in the cabinet ----------
+// The button only puts a request in the queue (in memory, nothing is written to the DB). The script on the PC asks every few seconds
+// /api/diamonds/pending with its token, reads the games itself and sends the numbers via PUT /api/diamonds.
 const diamondsJob = { status: 'idle', requestedAt: null, startedAt: null, finishedAt: null, result: null };
 const diamondsTokenOk = (req) => {
   const expected = process.env.DIAMONDS_TOKEN || '';
@@ -1104,13 +1104,13 @@ const diamondsTokenOk = (req) => {
 const diamondsView = () => {
   const now = Date.now();
   let status = diamondsJob.status;
-  if (status === 'queued' && now - diamondsJob.requestedAt > 10 * 60 * 1000) status = 'timeout'; // скрипт не отозвался
+  if (status === 'queued' && now - diamondsJob.requestedAt > 10 * 60 * 1000) status = 'timeout'; // the script did not respond
   if (status === 'running' && now - diamondsJob.startedAt > 15 * 60 * 1000) status = 'timeout';
   return { ...diamondsJob, status };
 };
 app.post('/api/diamonds/request', auth, wrap(async (req, res) => {
   const v = diamondsView();
-  // «Выполняется» дольше 3 минут - прогон, скорее всего, оборвался (скрипт закрыли/завис): новый запрос ставим заново
+  // "Running" for more than 3 minutes - the run most likely broke off (the script was closed/hung): a new request is queued again
   const stale = v.status === 'running' && Date.now() - v.startedAt > 3 * 60 * 1000;
   if (!stale && (v.status === 'queued' || v.status === 'running')) return res.json(v);
   Object.assign(diamondsJob, { status: 'queued', requestedAt: Date.now(), startedAt: null, finishedAt: null, result: null });
@@ -1139,8 +1139,8 @@ app.post('/api/diamonds/done', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// ---------- Агент v3 на ПК ----------
-// Агент держит запрос /api/agent/next до 25 с: команда из приложения доходит до ПК сразу (без опроса раз в 5 минут).
+// ---------- Agent v3 on the PC ----------
+// The agent holds the /api/agent/next request for up to 25 s: a command from the app reaches the PC immediately (no polling every 5 minutes).
 const AGENT_KINDS = ['full', 'check', 'rf', 'vampir', 'l2m', 'pause1', 'pause2', 'pause4', 'resume', 'stop', 'offline_closed', 'collect', 'offline_send'];
 const agentState = { lastSeen: 0, state: '', health: null };
 app.get('/api/agent/next', wrap(async (req, res) => {
@@ -1149,21 +1149,21 @@ app.get('/api/agent/next', wrap(async (req, res) => {
   const t0 = Date.now();
   agentState.lastSeen = Date.now();
   agentState.state = String(req.query.state || '').slice(0, 40);
-  // агент свободен, а команда всё ещё «выполняется» - значит, агента закрыли посреди прогона и он не успел
-  // отчитаться. Закрываем её, иначе кнопка в приложении будет отдавать эту «зависшую» команду вместо новой
+  // the agent is free, but the command is still "running" - so the agent was closed mid-run and had no time
+  // to report. Close it, otherwise the app button would hand out this "hung" command instead of a new one
   if (agentState.state === 'idle') {
     await pool.query(`UPDATE agent_commands SET status = 'done', ok = false, finished_at = now(),
                         summary = 'прервано: агент был перезапущен'
                        WHERE status = 'running' AND started_at < now() - interval '60 seconds'`);
-    // и прогон в списке «Прогоны», который из-за этого так и остался «идёт…»
+    // and the run in the "Runs" list that therefore stayed "in progress…"
     await pool.query(`UPDATE agent_runs SET finished_at = now(), ok = false, summary = 'прервано: агент был перезапущен'
                        WHERE finished_at IS NULL AND started_at < now() - interval '60 seconds'`);
   }
   let closed = false;
-  // соединение агента оборвалось (агент закрыли) - больше не считаем его «на связи»
+  // the agent's connection broke off (the agent was closed) - no longer count it as "online"
   res.on('close', () => { closed = true; });
   for (;;) {
-    if (closed) return undefined; // команду не забираем - её получит следующий запрос живого агента
+    if (closed) return undefined; // do not take the command - the next request of a live agent will get it
     const { rows } = await pool.query(
       `UPDATE agent_commands SET status = 'running', started_at = now()
         WHERE id = (SELECT id FROM agent_commands WHERE status = 'queued' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
@@ -1171,7 +1171,7 @@ app.get('/api/agent/next', wrap(async (req, res) => {
     );
     agentState.lastSeen = Date.now();
     if (rows.length) return res.json({ command: rows[0] });
-    // нажата «Обновить алмазы»: сообщаем агенту сразу (запрос заберёт и выполнит первая версия скрипта, которую агент запустит)
+    // "Update diamonds" pressed: tell the agent right away (the request is picked up and run by the first script version the agent starts)
     const dj = diamondsView();
     const dmark = dj.status === 'queued' ? String(dj.requestedAt) : '';
     if (dmark && dmark !== String(req.query.dseen || '')) return res.json({ command: null, diamonds: dmark });
@@ -1217,10 +1217,10 @@ app.post('/api/agent/runs/:id/finish', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// ---------- Табло качества: быстрая, точная, обучаемая, автономная ----------
-// Последний полный цикл против среднего за 7 дней до него; угадывания/обучение/вмешательства - по суткам;
-// слабые места - самые частые угадывания за неделю (что чинить первым).
-// «по тексту» не угадывание (старые записи хранили его среди угадываний - не считаем)
+// ---------- Quality board: fast, accurate, learning, autonomous ----------
+// The last full cycle against the average of the 7 days before it; guesses/learning/interventions - per day;
+// weak spots - the most frequent guesses over the week (what to fix first).
+// "by text" is not a guess (old records kept it among the guesses - not counted)
 const sumObj = (o) => Object.entries(o || {}).reduce((a, [k, v]) => a + (k === 'by_text' ? 0 : Number(v) || 0), 0);
 const textOf = (m) => Number(m?.text ?? m?.guess?.by_text ?? 0);
 async function scoreboard() {
@@ -1258,7 +1258,7 @@ async function scoreboard() {
     weak: Object.entries(weak).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => ({ k, n })),
   };
 }
-// разовая дозаливка: агент считает метрики старых прогонов по своему журналу
+// one-off backfill: the agent computes metrics of old runs from its journal
 app.get('/api/agent/runs/nometrics', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const { rows } = await pool.query(`SELECT id, kind, started_at, finished_at FROM agent_runs
@@ -1277,7 +1277,7 @@ app.get('/api/agent/scoreboard', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   res.json(await scoreboard());
 }));
-// Сторож ПК присылает снимок здоровья раз в 5 минут (храним только последний - для страницы «ПК»)
+// The PC watchdog sends a health snapshot every 5 minutes (only the last one is kept - for the "PC" page)
 app.post('/api/agent/health', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const b = req.body || {};
@@ -1289,15 +1289,15 @@ app.post('/api/agent/health', wrap(async (req, res) => {
                vram_used: num(g.vram_used), vram_total: num(g.vram_total) } : null,
     cpu: num(b.cpu), ram: num(b.ram), disk_free_gb: num(b.disk_free_gb), reboot_pending: !!b.reboot_pending,
     uptime_h: num(b.uptime_h), game_windows: num(b.game_windows), ai: b.ai == null ? null : String(b.ai).slice(0, 120),
-    // состояние команды агентов для живой схемы в приложении
+    // state of the agent team for the live scheme in the app
     team: b.team && typeof b.team === 'object' && JSON.stringify(b.team).length < 8000 ? b.team : null,
-    // у каких аккаунтов открыто окно на ПК: {'игра|ник': true/false} - приложение показывает «окно закрыто» вместо «фармит»
+    // which accounts have a window open on the PC: {'game|nick': true/false} - the app shows "window closed" instead of "farming"
     windows: b.windows && typeof b.windows === 'object' && JSON.stringify(b.windows).length < 6000 ? b.windows : null,
   };
   res.json({ ok: true });
 }));
 
-// Строки (игра, сервер) -> [{game, accounts, gross, net, ..., servers: [{server, accounts, gross, net, ...}]}]
+// Rows (game, server) -> [{game, accounts, gross, net, ..., servers: [{server, accounts, gross, net, ...}]}]
 function byServer(rows, extra = () => ({})) {
   const out = new Map();
   const r2 = (v) => Math.round(Number(v) * 100) / 100;
@@ -1307,14 +1307,14 @@ function byServer(rows, extra = () => ({})) {
     g.accounts += s.accounts;
     g.gross += s.gross;
     g.net = r2(g.net + s.net);
-    for (const [k, v] of Object.entries(extra(r))) g[k] = k === 'delta' ? (g[k] || 0) + v : v;   // сумма - только изменение
+    for (const [k, v] of Object.entries(extra(r))) g[k] = k === 'delta' ? (g[k] || 0) + v : v;   // sum - only the change
     g.servers.push(s);
     out.set(r.game, g);
   }
   return [...out.values()];
 }
 
-// Утренняя сводка Секретаря: алмазы по играм с изменением за сутки и прогоны агента за сутки
+// Morning summary of the Secretary: diamonds per game with the change over a day and the agent's runs over a day
 app.get('/api/agent/digest', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const games = await pool.query(
@@ -1351,9 +1351,9 @@ app.get('/api/agent/digest', wrap(async (req, res) => {
   });
 }));
 
-// ---------- Реестр аккаунтов на ПК ----------
-// Агент берёт отсюда, какие профили лаунчера запускать и проверять. Аккаунт без профиля (pc_slot пусто) агент не трогает.
-const PC_SLOTS = [1, 2]; // пока лаунчеры умеют 2 профиля на игру; третий - после того как агент научится его выбирать
+// ---------- Account registry on the PC ----------
+// The agent takes from here which launcher profiles to start and check. An account without a profile (pc_slot empty) is not touched by the agent.
+const PC_SLOTS = [1, 2]; // so far the launchers support 2 profiles per game; the third - after the agent learns to pick it
 app.get('/api/agent/accounts', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const { rows } = await pool.query(
@@ -1361,13 +1361,13 @@ app.get('/api/agent/accounts', wrap(async (req, res) => {
             CASE WHEN offline_until > now() THEN offline_until END AS offline_until,
             CASE WHEN offline_until > now() THEN offline_reason END AS offline_reason,
             CASE WHEN offline_until <= now() AND offline_until > now() - interval '3 days' THEN offline_until END AS offline_ended,
-            -- только часть почты до @ (без домена): по ней агент узнаёт строку в шестерёнке Purple, где почта скрыта звёздочками
+            -- only the part of the e-mail before @ (no domain): the agent uses it to recognize the row in the Purple gear menu, where the e-mail is hidden by asterisks
             lower(split_part(COALESCE(login, ''), '@', 1)) AS login_local
        FROM game_accounts
       WHERE pc_slot IS NOT NULL ORDER BY game, pc_slot`);
   res.json(rows);
 }));
-// Офлайн-кач: агент ставит (вы закрыли окно) или снимает офлайн аккаунта. hours: число часов или null - снять
+// Offline farming: the agent sets (you closed the window) or removes an account's offline. hours: number of hours or null - remove
 app.put('/api/agent/accounts/offline', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const b = req.body || {};
@@ -1389,7 +1389,7 @@ app.put('/api/agent/accounts/offline_left', wrap(async (req, res) => {
   await pool.query('UPDATE game_accounts SET offline_left_min = $2, offline_left_at = now() WHERE id = $1', [b.id, Math.round(m)]);
   res.json({ ok: true });
 }));
-// ---------- Навыки Сборщика наград ----------
+// ---------- Reward Collector skills ----------
 app.post('/api/agent/collector/catalog', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const items = Array.isArray((req.body || {}).skills) ? req.body.skills.slice(0, 100) : [];
@@ -1422,7 +1422,7 @@ app.post('/api/collector/skills', auth, wrap(async (req, res) => {
     [String(b.game), String(b.skill), b.mode, b.mode !== 'off']);
   res.json({ ok: true });
 }));
-// Конструктор сценариев (этап 1): режимы morning (утро и авто-сбор) и collect (ручной сбор)
+// Scenario builder (stage 1): modes morning (morning and auto-collect) and collect (manual collect)
 const SCEN_MODES = ['morning', 'collect'];
 const scenRows = async () => {
   const { rows } = await pool.query('SELECT mode, games_off, skills_off, game_order FROM scenario_config');
@@ -1446,7 +1446,7 @@ app.post('/api/scenarios', auth, wrap(async (req, res) => {
     [b.mode, clean(b.games_off), clean(b.skills_off), clean(b.game_order).filter((x) => ['rf', 'vampir', 'l2m'].includes(x))]);
   res.json({ ok: true });
 }));
-// Начальная очередь из config.ini агента - только тем, у кого очереди ещё нет
+// Initial queue from the agent's config.ini - only for accounts that have no queue yet
 app.post('/api/agent/accounts/order', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const items = Array.isArray((req.body || {}).items) ? req.body.items.slice(0, 50) : [];
@@ -1459,7 +1459,7 @@ app.post('/api/agent/accounts/order', wrap(async (req, res) => {
   }
   res.json({ set });
 }));
-// Первая разметка: агент присылает свою нынешнюю раскладку (из diamonds.txt) - проставляется только там, где профиля ещё нет
+// First markup: the agent sends its current layout (from diamonds.txt) - set only where there is no profile yet
 app.post('/api/agent/accounts/seed', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const items = Array.isArray((req.body || {}).items) ? req.body.items.slice(0, 50) : [];
@@ -1480,7 +1480,7 @@ app.get('/api/pc/accounts', auth, wrap(async (req, res) => {
     `SELECT id, game, nickname, server, pc_slot AS slot, pc_enabled AS enabled, pc_order AS ord, offline_left_min, offline_left_at,
             CASE WHEN offline_until > now() THEN offline_until END AS offline_until,
             CASE WHEN offline_until > now() THEN offline_reason END AS offline_reason,
-            -- офлайн закончился, окно ещё не заведено: показываем в приложении красным, пока не нажмут «Завёл окно»
+            -- offline ended, the window is not set up yet: show red in the app until "Window set up" is pressed
             CASE WHEN offline_until <= now() AND offline_until > now() - interval '3 days' THEN offline_until END AS offline_ended
        FROM game_accounts
       WHERE user_id = $1 ORDER BY game, pc_slot NULLS LAST, nickname`, [req.userId]);
@@ -1491,12 +1491,12 @@ app.post('/api/pc/accounts/:id', auth, wrap(async (req, res) => {
   const b = req.body || {};
   const hasSlot = Object.prototype.hasOwnProperty.call(b, 'slot');
   const slot = !hasSlot || b.slot === null || b.slot === '' ? null : Number(b.slot);
-  // 0 - «открываю сам»: агент не запускает, но проверяет и чинит; таких аккаунтов у игры может быть сколько угодно
+  // 0 - "I open it myself": the agent does not launch but checks and repairs; a game can have any number of such accounts
   if (slot !== null && slot !== 0 && !PC_SLOTS.includes(slot)) return res.status(400).json({ error: 'профиль: 0, 1 или 2' });
   const acc = await pool.query('SELECT id, game FROM game_accounts WHERE id = $1 AND user_id = $2', [req.params.id, req.userId]);
   if (!acc.rowCount) return res.status(404).json({ error: 'нет аккаунта' });
   if (slot) {
-    // профиль занят другим аккаунтом этой игры - освобождаем его (меняем местами)
+    // the profile is taken by another account of this game - free it (swap)
     await pool.query(`UPDATE game_accounts SET pc_slot = NULL WHERE game = $1 AND pc_slot = $2 AND id <> $3 AND user_id = $4`,
       [acc.rows[0].game, slot, req.params.id, req.userId]);
   }
@@ -1505,7 +1505,7 @@ app.post('/api/pc/accounts/:id', auth, wrap(async (req, res) => {
             pc_enabled = COALESCE($3, pc_enabled) WHERE id = $1`,
     [req.params.id, slot, typeof b.enabled === 'boolean' ? b.enabled : null, hasSlot]);
   if (Object.prototype.hasOwnProperty.call(b, 'order')) {
-    // очередь: место занято другим аккаунтом этой игры - меняемся местами
+    // queue: the place is taken by another account of this game - swap
     const ord = b.order === null ? null : Number(b.order);
     if (ord !== null && !(ord >= 1 && ord <= 50)) return res.status(400).json({ error: 'очередь: 1..50' });
     const cur = await pool.query('SELECT pc_order FROM game_accounts WHERE id = $1', [req.params.id]);
@@ -1516,7 +1516,7 @@ app.post('/api/pc/accounts/:id', auth, wrap(async (req, res) => {
     await pool.query('UPDATE game_accounts SET pc_order = $2 WHERE id = $1', [req.params.id, ord]);
   }
   if (Object.prototype.hasOwnProperty.call(b, 'offline_hours')) {
-    // «💤 офлайн» / «вернуть» в приложении: null - снять офлайн (агент откроет окно на ближайшей проверке)
+    // "💤 offline" / "return" in the app: null - remove offline (the agent opens the window on the nearest check)
     const h = b.offline_hours === null ? null : Number(b.offline_hours);
     if (h !== null && !(h > 0 && h <= 48)) return res.status(400).json({ error: 'офлайн: 1..48 часов' });
     await pool.query(
@@ -1527,10 +1527,10 @@ app.post('/api/pc/accounts/:id', auth, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// ---------- Локальные ИИ-агенты: контроль и обучение ----------
-// Уровни доверия: off - выключен; watch - только наблюдает (решение записывается, ничего не делается);
-// suggest - предлагает и ждёт вашего «верно»; auto - действует сам, вы проверяете задним числом.
-// Обучение: решения, которые вы отметили «верно» или исправили, агент запоминает и в похожей ситуации берёт из памяти.
+// ---------- Local AI agents: control and learning ----------
+// Trust levels: off - disabled; watch - only observes (the decision is recorded, nothing is done);
+// suggest - suggests and waits for your "correct"; auto - acts by itself, you check afterwards.
+// Learning: decisions you marked "correct" or fixed are remembered by the agent and taken from memory in a similar situation.
 const AI_LEVELS = ['off', 'watch', 'suggest', 'auto'];
 const AI_STATUSES = ['right', 'wrong', 'fixed'];
 const aiText = (v, n) => (v == null ? null : String(v).slice(0, n));
@@ -1562,7 +1562,7 @@ app.get('/api/agent/ai/decisions/:id', wrap(async (req, res) => {
   if (!rows.length) return res.status(404).json({ error: 'нет решения' });
   res.json(rows[0]);
 }));
-// Память агента: всё, что вы подтвердили или исправили (последнее по каждому ключу)
+// Agent memory: everything you confirmed or fixed (the latest per key)
 app.get('/api/agent/ai/memory', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const agent = aiText(req.query.agent, 30) || '';
@@ -1572,8 +1572,8 @@ app.get('/api/agent/ai/memory', wrap(async (req, res) => {
       ORDER BY key, decided_at DESC NULLS LAST, id DESC`, [agent]);
   res.json(rows);
 }));
-// Правила оператора: агент читает активные и сообщает об удачных нажатиях; правило становится активным
-// только после 2 удачных применений (одно случайное «помогло» не учит навсегда)
+// Operator rules: the agent reads the active ones and reports successful presses; a rule becomes active
+// only after 2 successful applications (one random "helped" does not teach forever)
 app.get('/api/agent/ai/rules', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const { rows } = await pool.query('SELECT id, game, trigger, button, hits, active FROM ai_rules ORDER BY id');
@@ -1591,7 +1591,7 @@ app.post('/api/agent/ai/rules', wrap(async (req, res) => {
      RETURNING id, hits, active`, [game, trigger, button]);
   res.json(rows[0]);
 }));
-// --- для приложения
+// --- for the app
 app.get('/api/ai/rules', auth, wrap(async (req, res) => {
   const { rows } = await pool.query('SELECT * FROM ai_rules ORDER BY active DESC, updated_at DESC LIMIT 200');
   res.json(rows);
@@ -1601,7 +1601,7 @@ app.delete('/api/ai/rules/:id', auth, wrap(async (req, res) => {
   await pool.query('DELETE FROM ai_rules WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
 }));
-// «Забыть» ваш ответ (память агента берёт только подтверждённые решения - удалённое больше не применяется)
+// "Forget" your answer (the agent memory takes only confirmed decisions - the deleted one is no longer applied)
 app.delete('/api/ai/decisions/:id', auth, wrap(async (req, res) => {
   if (!isId(req.params.id)) return res.status(404).json({ error: 'нет решения' });
   await pool.query('DELETE FROM ai_decisions WHERE id = $1', [req.params.id]);
@@ -1628,7 +1628,7 @@ app.post('/api/ai/agents/:agent/level', auth, wrap(async (req, res) => {
 app.get('/api/ai/decisions', auth, wrap(async (req, res) => {
   const only = req.query.status === 'new';
   const { rows } = await pool.query(
-    // картинка - только у вопросов, которые ждут ответа (иначе каждые 6 с уходили мегабайты снимков)
+    // picture - only for questions awaiting an answer (otherwise megabytes of screenshots went out every 6 s)
     `SELECT id, agent, key, created_at, mode, status, question, answer, correction, note, decided_at,
             CASE WHEN status = 'new' THEN image END AS image
        FROM ai_decisions ${only ? "WHERE status = 'new'" : ''} ORDER BY id DESC LIMIT 50`);
@@ -1644,8 +1644,8 @@ app.post('/api/ai/decisions/:id', auth, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// Итоги алмазов по играм (грязными и чистыми - минус комиссия игры, как в кабинете) - для сообщения в Telegram.
-// Берутся игры, аккаунты которых обновляет скрипт; в сумму входят все аккаунты этих игр.
+// Diamond totals per game (gross and net - minus the game's fee, as in the cabinet) - for the Telegram message.
+// Games whose accounts the script updates are taken; all accounts of these games are included in the sum.
 app.get('/api/agent/diamond-totals', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const { rows } = await pool.query(
@@ -1661,8 +1661,8 @@ app.get('/api/agent/diamond-totals', wrap(async (req, res) => {
   );
   res.json(byServer(rows, (r) => ({ fee: Number(r.fee) })));
 }));
-// --- для кабинета
-// офлайн: [{game, nick}] - только известные игры, без мусора
+// --- for the cabinet
+// offline: [{game, nick}] - only known games, no junk
 function offAccounts(list) {
   if (!Array.isArray(list)) return [];
   return list.filter((a) => a && ['rf', 'vampir', 'l2m'].includes(a.game) && String(a.nick || '').trim())
@@ -1675,7 +1675,7 @@ app.post('/api/agent/commands', auth, wrap(async (req, res) => {
   const force = kind === 'collect' && !!(req.body.args || {}).force;
   const cargs = force ? { accounts, force: true } : { accounts };
   if (accounts.length) {
-    // конкретные окна: каждая кнопка - своя команда (но одна и та же, нажатая дважды, - один раз)
+    // specific windows: each button is its own command (but the same one pressed twice is one)
     const same = await pool.query(`SELECT * FROM agent_commands WHERE status IN ('queued','running') AND kind = $1
                                     AND args = $2::jsonb ORDER BY id DESC LIMIT 1`, [kind, JSON.stringify(cargs)]);
     if (same.rows.length) return res.json(same.rows[0]);
@@ -1688,7 +1688,7 @@ app.post('/api/agent/commands', auth, wrap(async (req, res) => {
   const { rows } = await pool.query('INSERT INTO agent_commands (kind) VALUES ($1) RETURNING *', [kind]);
   res.json(rows[0]);
 }));
-// ---------- Офлайн по расписанию ----------
+// ---------- Offline on schedule ----------
 function offRule(b) {
   const t = String(b?.time || '');
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return { error: 'Время: ЧЧ:ММ' };
@@ -1730,11 +1730,11 @@ app.get('/api/agent/offline-schedule', wrap(async (req, res) => {
   res.json(rows.map(offRow));
 }));
 app.get('/api/agent/status', auth, wrap(async (req, res) => {
-  // команда «зависла» (ПК выключили посреди прогона) - через 2 часа считаем её неудачной
+  // the command "hung" (the PC was turned off mid-run) - after 2 hours count it as failed
   await pool.query(`UPDATE agent_commands SET status = 'done', ok = false, summary = 'нет ответа от ПК'
                      WHERE status IN ('queued','running') AND created_at < now() - interval '2 hours'`);
   const cmds = await pool.query('SELECT * FROM agent_commands ORDER BY id DESC LIMIT 5');
-  // агент переспрашивает сервер каждые ≤25 с: тишина дольше 40 с - значит, он выключен
+  // the agent re-asks the server every ≤25 s: silence longer than 40 s means it is switched off
   res.json({ online: Date.now() - agentState.lastSeen < 40000, lastSeen: agentState.lastSeen || null,
     state: agentState.state, health: agentState.health, commands: cmds.rows });
 }));
@@ -1753,9 +1753,9 @@ app.get('/api/agent/runs/:id', auth, wrap(async (req, res) => {
   res.json({ ...run.rows[0], events: ev.rows });
 }));
 
-// ---------- Кнопка «Перезапустить цикл» (запуск игр на ПК) ----------
-// Как и с алмазами: кнопка ставит запрос в очередь (в памяти). На ПК раз в 5 минут срабатывает задача
-// планировщика (full_v2.ahk /tick), спрашивает /api/cycle/pending и запускает полный цикл, потом сообщает итог.
+// ---------- "Restart cycle" button (launching games on the PC) ----------
+// As with diamonds: the button puts a request in the queue (in memory). On the PC a scheduler task (full_v2.ahk /tick) fires every 5 minutes,
+// asks /api/cycle/pending and starts a full cycle, then reports the result.
 const cycleJob = { status: 'idle', requestedAt: null, startedAt: null, finishedAt: null, result: null };
 const cycleView = () => {
   const now = Date.now();
@@ -1793,8 +1793,8 @@ app.post('/api/cycle/done', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// Отчёты по алмазам: скрипт на ПК присылает готовый HTML (base64), приложение показывает его в окне (работает и с телефона).
-// Хранятся последние 40 прогонов - чтобы можно было разобрать, что пошло не так в прошлые разы.
+// Diamond reports: the script on the PC sends ready HTML (base64), the app shows it in a window (works from a phone too).
+// The last 40 runs are kept - so that what went wrong in earlier runs can be analyzed.
 app.post('/api/diamonds/report', wrap(async (req, res) => {
   if (!diamondsTokenOk(req)) return res.status(401).json({ error: 'Недействительный токен' });
   const b64 = String((req.body || {}).b64 || '');
@@ -1816,7 +1816,7 @@ app.get('/api/diamonds/report', auth, wrap(async (req, res) => {
   res.json(r.rows[0]);
 }));
 
-// Общий обработчик ошибок
+// Common error handler
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     const messages = {
@@ -1831,7 +1831,7 @@ app.use((err, req, res, next) => {
 });
 
 const port = process.env.PORT || 4000;
-// База может ещё запускаться (после перезагрузки ПК/Docker она восстанавливается): ждём её, а не падаем
+// The DB may still be starting (after a PC/Docker reboot it recovers): wait for it instead of crashing
 async function startWithRetry() {
   for (let attempt = 1; ; attempt++) {
     try {

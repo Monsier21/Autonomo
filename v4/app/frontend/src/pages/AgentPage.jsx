@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import './agent.css';
 import TeamScheme from './TeamScheme.jsx';
 
-// Страница «ПК»: агент v3 на компьютере - статус, команды и лента прогонов со снимками.
+// "PC" page: the v3 agent on the computer - status, commands and the feed of runs with screenshots.
 const KINDS = [
   { kind: 'check', label: 'Проверить игры', hint: 'работающие окна не трогаются, чинятся только упавшие' },
   { kind: 'full', label: 'Полный цикл', hint: 'RF, Vampir, Lineage2M с нуля' },
@@ -17,7 +17,7 @@ const TITLES = { offline_send: 'Окна в офлайн', collect: 'Сбор н
   pause1: 'Я играю 1 ч', pause2: 'Я играю 2 ч', pause4: 'Я играю 4 ч', resume: 'Снять паузу', stop: 'Стоп' };
 const fmt = (d) => (d ? new Date(d).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
 const pad = (n) => String(n).padStart(2, '0');
-// Коротко для списка: «18:15» сегодня, «вчера 18:15», иначе «25.11 18:15»
+// Short for the list: "18:15" today, "yesterday 18:15", otherwise "25.11 18:15"
 const when = (d) => {
   if (!d) return '';
   const t = new Date(d);
@@ -32,7 +32,7 @@ const when = (d) => {
 const SOURCES = { 'ежедневно после сброса': '🎁 ежедневно', 'по кнопке из приложения': '📱 из приложения', 'утренний автозапуск': '🌅 автозапуск', 'сторож': '🛡 сторож', 'вручную': '🖥 с ПК' };
 const src = (s) => SOURCES[s] || s || '';
 const memo = { st: null, runs: null };
-// Сторож ПК: одна строка о здоровье компьютера (видеокарта, память, диск, Windows Update)
+// PC watchdog: one line about the computer's health (graphics card, memory, disk, Windows Update)
 const healthText = (h) => {
   const parts = [];
   if (h.gpu) parts.push(`видеокарта ${h.gpu.pstate} · ${Math.round(h.gpu.temp || 0)} °C · ${Math.round(h.gpu.power || 0)} Вт`);
@@ -48,9 +48,9 @@ const healthWarn = (h) => {
   if (h.disk_free_gb != null && h.disk_free_gb < 10) w.push('мало места на диске');
   if (h.gpu && h.gpu.pstate === 'P0' && h.game_windows === 0 && (h.gpu.util || 0) < 5) w.push('видеокарта не сбрасывает частоты');
   return w;
-}; // последнее состояние - при повторном открытии вкладки без «…» и прыжков
+}; // last state - when the tab is reopened without "…" and jumps
 
-// ---------- Локальные ИИ-агенты: уровень доверия и проверка их решений (на ваших оценках они учатся) ----------
+// ---------- Local AI agents: trust level and review of their decisions (they learn from your ratings) ----------
 const AI_NAMES = { offline: 'Офлайн-кач: закрытые окна', operator: 'Оператор: незнакомые экраны', fixer: 'Ремонтник якорей (после обновлений игр)', scout: 'Разведчик: техработы игр', collector: 'Сборщик наград',  };
 const AI_LEVELS = [
   ['off', 'Выкл'],
@@ -147,7 +147,7 @@ function AiDecision({ d, onDone }) {
 }
 
 
-// Решение агента одной строкой; тап - полная карточка с картинкой и кнопками
+// An agent decision in one line; a tap - the full card with the picture and buttons
 function DecisionRow({ d, onDone }) {
   const [open, setOpen] = useState(false);
   const a = d.answer || {};
@@ -171,7 +171,7 @@ function DecisionRow({ d, onDone }) {
   );
 }
 
-// ---------- Сборщик наград: навыки по играм (режим на каждый навык: Выкл / Учится / Сам) ----------
+// ---------- Reward Collector: skills per game (a mode for each skill: Off / Learning / Auto) ----------
 const SKILL_STATUS = { ready: ['chip-ok', 'готов'], learn: ['chip-sleep', 'собран'], record: ['chip-mute', 'нужна запись'] };
 const SKILL_GAMES = [['rf', 'RF Online'], ['vampir', 'Vampir'], ['l2m', 'Lineage2M']];
 const SKILL_MODES = [['off', 'Выкл'], ['learn', 'Учится'], ['auto', 'Сам']];
@@ -249,7 +249,7 @@ function CollectorSkills() {
   );
 }
 
-// ---------- Конструктор сценариев: что делает утро / авто-сбор и ручной сбор (выключить игру или отдельный навык) ----------
+// ---------- Scenario builder: what the morning / auto-collect and manual collect do (turn off a game or a single skill) ----------
 const SCEN_MODES = [
   ['morning', 'Утро и авто-сбор', 'Утренний запуск после включения ПК и сбор по расписанию (без вас)'],
   ['collect', 'Ручной сбор', 'Кнопка «Собрать награды» и «Прогнать» выбранных окон'],
@@ -330,7 +330,7 @@ function Scenarios() {
   );
 }
 
-// ---------- Команда ИИ: схема, уровни доверия, чему научились, история решений ----------
+// ---------- AI team: scheme, trust levels, what was learned, decision history ----------
 function AiPanel({ health, decs, reload }) {
   const [agents, setAgents] = useState(aiMemo.agents || []);
   const [more, setMore] = useState(20);
@@ -341,7 +341,7 @@ function AiPanel({ health, decs, reload }) {
       aiMemo.agents = a;
       setAgents(a);
     } catch {
-      /* позже */
+      /* later */
     }
   }, []);
   useEffect(() => {
@@ -410,7 +410,7 @@ function AiPanel({ health, decs, reload }) {
 const aiMemo = { agents: null };
 const isAsk = (d) => d.status === 'new' && d.answer && Array.isArray(d.answer.options) && d.answer.options.length > 0;
 
-// ---------- Чему научились ИИ-агенты: правила и ваши ответы, которые агент применяет сам (можно удалить) ----------
+// ---------- What the AI agents learned: rules and your answers that the agent applies by itself (can be deleted) ----------
 function AiLearned({ decs, onChange }) {
   const [rules, setRules] = useState([]);
   const [open, setOpen] = useState(false);
@@ -418,7 +418,7 @@ function AiLearned({ decs, onChange }) {
     try {
       setRules(await api.aiRules());
     } catch {
-      /* позже */
+      /* later */
     }
   }, []);
   useEffect(() => {
@@ -455,7 +455,7 @@ function AiLearned({ decs, onChange }) {
 }
 
 
-// ---------- Реестр аккаунтов на ПК: какой профиль лаунчера, фарм и офлайн-кач ----------
+// ---------- Account registry on the PC: launcher profile, farming and offline farming ----------
 const PC_GAMES = [
   ['rf', 'RF Online'],
   ['vampir', 'Vampir'],
@@ -466,7 +466,7 @@ const pcGame = (name) => {
   const n = String(name || '').toLowerCase().replace(/\s/g, '');
   return PC_GAMES.map(([id]) => id).find((id) => n.startsWith(id)) || null;
 };
-// офлайн-кач по умолчанию: столько игра фармит без окна
+// default offline farming: this much the game farms without a window
 const OFFLINE_H = { l2m: 12, rf: 8, vampir: 8 };
 const hm = (t) => {
   const d = new Date(t);
@@ -474,17 +474,17 @@ const hm = (t) => {
   return today ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 const slotLabel = (s, gid) => (s === null ? 'не на ПК' : s === 0 ? (gid === 'l2m' ? 'Purple 2' : 'открываю сам') : `профиль ${s}`);
-// состояние аккаунта для чипа: on - фармит, sleep - офлайн-кач, off - выключен, none - не на ПК
-// open: окно аккаунта открыто на ПК (по данным агента); false - окна нет, офлайна нет: это не «фармит»
+// account state for the chip: on - farming, sleep - offline farming, off - disabled, none - not on the PC
+// open: the account's window is open on the PC (per the agent); false - no window, no offline: this is not "farming"
 const accState = (r, open) => (r.slot === null ? 'none' : !r.enabled ? 'off' : r.offline_until ? 'sleep' : r.offline_ended ? 'ended' : open === false ? 'closed' : 'on');
 const STATE_CHIP = { closed: ['chip-closed', 'окно закрыто'], on: ['chip-ok', 'фармит'], off: ['chip-mute', 'выключен'], none: ['chip-mute', 'не на ПК'] };
 
-// точный запас офлайна с экрана игры (если прочитан за последние 36 ч), иначе - по умолчанию для игры
+// exact offline reserve from the game screen (if read within the last 36 h), otherwise - the game's default
 const leftFresh = (r) => r.offline_left_min && r.offline_left_at && Date.now() - new Date(r.offline_left_at) < 36 * 3600 * 1000;
 const offHours = (r, gid) => (leftFresh(r) ? r.offline_left_min / 60 : OFFLINE_H[gid] || 8);
-// Обновление офлайн-запаса игры: серверное время UTC+2 без перехода на летнее, сброс в 05:00 сервера = 03:00 UTC
-// (по Киеву 05:00 зимой и 06:00 летом; источник - официальная страница на официальную страницу обновлений).
-// Проверка по прежним чтениям: запас одного аккаунта в 07:11 и в 08:06 по Киеву одинаков (8 ч 49) - оба после сброса в 05:00, сходится.
+// Offline reserve refresh of the game: server time UTC+2 without daylight saving, reset at 05:00 server = 03:00 UTC
+// (Kyiv 05:00 in winter and 06:00 in summer; source - the official page of the official updates page).
+// Checked against earlier readings: one account's reserve at 07:11 and at 08:06 Kyiv time is the same (8 h 49) - both after the 05:00 reset, it fits.
 const OFFLINE_REFRESH_UTC = { h: 3, m: 0 };
 const nextRefresh = (now = Date.now()) => {
   if (!OFFLINE_REFRESH_UTC) return Infinity;
@@ -492,13 +492,13 @@ const nextRefresh = (now = Date.now()) => {
   const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), OFFLINE_REFRESH_UTC.h, OFFLINE_REFRESH_UTC.m);
   return t > now ? t : t + 86400000;
 };
-// хватит ли офлайна дотянуть до обновления запаса (оценка: персонажа могут убить, тогда запаса больше)
+// whether the offline is enough to last until the reserve refresh (an estimate: the character may be killed, then there is more reserve)
 const lastsToRefresh = (until) => new Date(until).getTime() >= nextRefresh();
 const hmLeft = (min) => `${Math.floor(min / 60)} ч${min % 60 ? ` ${min % 60} мин` : ''}`;
 
-// Подсказка по офлайн-качу в строке аккаунта (время обновления запаса одно для всех игр - 03:00 UTC):
-// фармит - сколько запаса доступно и когда лучше уйти в офлайн, чтобы стоять ровно до обновления (минуты, без секунд);
-// уже в офлайне - зелёная рамка, если стоит до обновления или дольше, красная - если вылетит раньше
+// Offline farming hint in the account row (the reserve refresh time is the same for all games - 03:00 UTC):
+// farming - how much reserve is available and when it is best to go offline to stand exactly until the refresh (minutes, no seconds);
+// already offline - a green frame if it stands until the refresh or longer, red if it will drop out earlier
 const offlineHint = (r, gid, state, now = Date.now()) => {
   const R = nextRefresh(now);
   if (!isFinite(R)) return null;
@@ -509,7 +509,7 @@ const offlineHint = (r, gid, state, now = Date.now()) => {
   if (state !== 'on') return null;
   const lastR = R - 86400000;
   const fresh = r.offline_left_min && r.offline_left_at && new Date(r.offline_left_at).getTime() >= lastR;
-  const mins = fresh ? r.offline_left_min : 8 * 60;   // без чтения - лимит игры 8 ч в сутки (ваше сообщение 01.12)
+  const mins = fresh ? r.offline_left_min : 8 * 60;   // without a reading - the game's limit is 8 h per day (your message of 01.12)
   const start = R - mins * 60000;
   const when = start <= now ? 'можно уходить сейчас' : `уход в офлайн в ${hm(Math.ceil(start / 60000) * 60000)}`;
   return { frame: null, text: `запас ${fresh ? '' : '≈'}${hmLeft(Math.round(mins))} · ${when}` };
@@ -599,7 +599,7 @@ const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const daysLabel = (d) => (d.length === 7 ? 'каждый день' : d.join(',') === '1,2,3,4,5' ? 'будни'
   : d.join(',') === '6,7' ? 'выходные' : d.map((x) => DAYS[x - 1]).join(' '));
 
-// правило офлайна: время, дни, все окна или выбранные аккаунты
+// offline rule: time, days, all windows or selected accounts
 function OffRuleEdit({ init, accs, onSave, onCancel }) {
   const [time, setTime] = useState(init?.time || '23:00');
   const [days, setDays] = useState(init?.days || [1, 2, 3, 4, 5, 6, 7]);
@@ -687,10 +687,10 @@ function OfflineSchedule({ accs, setErr }) {
 }
 
 function PcAccounts({ rows, reload, err, setErr, health }) {
-  // окна на ПК по данным агента (свежие не старше 5 минут)
+  // windows on the PC per the agent (fresh, not older than 5 minutes)
   const wins = health?.windows && Date.now() - health.at < 5 * 60 * 1000 ? health.windows : null;
   const winOf = (gid, r) => (wins ? wins[`${gid}|${r.nickname}`] : undefined);
-  const [sent, setSent] = useState({}); // ник -> время нажатия 💤
+  const [sent, setSent] = useState({}); // nick -> time of the 💤 press
   const sendOff = async (accounts, label) => {
     if (!window.confirm(accounts ? `Отправить ${label} в офлайн-кач? Окно закроется, игра продолжит фармить без него.`
       : 'Отправить все открытые окна игр в офлайн-кач? Окна закроются, игры продолжат фармить без них.')) return;
@@ -704,7 +704,7 @@ function PcAccounts({ rows, reload, err, setErr, health }) {
     }
   };
   const isSent = (gid, nick) => Date.now() - (sent[`${gid}|${nick}`] || 0) < 120000;
-  const [picked, setPicked] = useState({}); // 'game|ник' -> true: выбранные окна для прогона наград
+  const [picked, setPicked] = useState({}); // 'game|nick' -> true: windows selected for the reward run
   const togglePick = (g, n) => setPicked((p) => ({ ...p, [`${g}|${n}`]: !p[`${g}|${n}`] }));
   const pickedList = () => PC_GAMES.flatMap(([gid]) => rows.filter((r) => pcGame(r.game) === gid && r.slot !== null
     && picked[`${gid}|${r.nickname}`]).sort((a, b) => (a.ord || 99) - (b.ord || 99)).map((r) => ({ game: gid, nick: r.nickname })));
@@ -793,7 +793,7 @@ function PcAccounts({ rows, reload, err, setErr, health }) {
   );
 }
 
-// ---------- Журнал: прогоны по дням, фильтр «только сбои», подробности со снимками ----------
+// ---------- Journal: runs by day, the "failures only" filter, details with screenshots ----------
 const dayKey = (d) => {
   const t = new Date(d);
   const diff = Math.round((new Date(new Date().toDateString()) - new Date(t.toDateString())) / 86400000);
@@ -812,7 +812,7 @@ function Journal({ runs, open, setOpen, setBig }) {
     if (!groups.length || groups[groups.length - 1][0] !== k) groups.push([k, []]);
     groups[groups.length - 1][1].push(r);
   });
-  // подробности прогона - прямо под его строкой; повторный тап по строке или «свернуть» - закрыть
+  // run details - right under its row; a second tap on the row or "collapse" - close
   const toggle = async (r) => {
     if (open?.id === r.id) { setOpen(null); return; }
     setOpen(await api.agentRun(r.id));
@@ -869,8 +869,8 @@ function Journal({ runs, open, setOpen, setBig }) {
   );
 }
 
-// ---------- Пульт: статус, вопросы к вам, главные кнопки, последний прогон ----------
-// ---------- Табло качества: быстрая, точная, обучаемая, автономная ----------
+// ---------- Control panel: status, questions to you, main buttons, the last run ----------
+// ---------- Quality board: fast, accurate, learning, autonomous ----------
 const GUESS_L = { blind: 'вслепую', retry: 'повторы', unknown: 'не узнан', ai: 'звал ИИ', fail: 'провалы' };
 const HUMAN_L = { asked: 'вопросы тебе', stop: 'ручные стопы', manual: 'просьбы сделать вручную' };
 const mmss = (s) => (s == null ? '—' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`);
@@ -900,7 +900,7 @@ function Scoreboard() {
         const r = await api.scoreboard();
         memo.sb = r;
         if (alive) setSb(r);
-      } catch { /* позже */ }
+      } catch { /* later */ }
     };
     get();
     const t = setInterval(get, 60000);
@@ -1018,7 +1018,7 @@ export default function AgentPage({ diamonds }) {
   });
   const setTab = (t) => {
     setTabState(t);
-    try { localStorage.setItem(TAB_KEY, t); } catch { /* приватный режим */ }
+    try { localStorage.setItem(TAB_KEY, t); } catch { /* private mode */ }
   };
 
   const load = useCallback(async () => {
@@ -1039,7 +1039,7 @@ export default function AgentPage({ diamonds }) {
       memo.decs = d;
       setDecs(d);
     } catch {
-      /* позже */
+      /* later */
     }
   }, []);
   const loadRows = useCallback(async () => {
@@ -1062,7 +1062,7 @@ export default function AgentPage({ diamonds }) {
     return () => [t1, t2, t3].forEach(clearInterval);
   }, [load, loadDecs, loadRows]);
 
-  // есть вопрос к вам - сразу на Пульт (один раз при открытии страницы)
+  // there is a question for you - go straight to the Control panel (once when the page opens)
   const asks = decs.filter(isAsk);
   const jumped = React.useRef(false);
   useEffect(() => {
@@ -1096,7 +1096,7 @@ export default function AgentPage({ diamonds }) {
   const warns = st?.health ? healthWarn(st.health) : [];
   const lastRun = runs.find((r) => ['check', 'full', 'rf', 'vampir', 'l2m'].includes(r.kind) && r.finished_at);
   const recentBad = runs.slice(0, 10).filter((r) => r.finished_at && !r.ok).length;
-  // окна на ПК по данным агента (как во вкладке «Аккаунты»): вылетевшее окно не считаем «фармит»
+  // windows on the PC per the agent (as in the "Accounts" tab): a window that dropped out is not counted as "farming"
   const wins = st?.health?.windows && Date.now() - st.health.at < 5 * 60 * 1000 ? st.health.windows : null;
   const gameSum = PC_GAMES.map(([gid]) => {
     const act = rows.filter((r) => pcGame(r.game) === gid && r.slot !== null && r.enabled)

@@ -7,7 +7,7 @@ async function copyText(text) {
     await navigator.clipboard.writeText(text);
     return;
   }
-  // Запасной вариант для браузеров без Clipboard API
+  // Fallback for browsers without the Clipboard API
   const ta = document.createElement('textarea');
   ta.value = text;
   ta.style.position = 'fixed';
@@ -19,10 +19,10 @@ async function copyText(text) {
   if (!ok) throw new Error('copy failed');
 }
 
-// Копирует столбец «Грязными» (field="gross") или «Чистыми» (field="net") по всем
-// валютам всех аккаунтов игры, по одному значению на строку, в порядке таблицы.
-// В буфер попадают только значения больше нуля — нулевые и отрицательные пропускаются.
-// Десятичная запятая, чтобы вставка в Excel с русской/украинской локалью сразу давала числа.
+// Copies the "Gross" (field="gross") or "Net" (field="net") column over all
+// currencies of all accounts of the game, one value per row, in table order.
+// Only values above zero go to the clipboard - zero and negative ones are skipped.
+// Decimal comma, so that pasting into Excel with a Russian/Ukrainian locale gives numbers right away.
 export default function CopyColumnButton({ accounts, settings, field = 'gross', label }) {
   const [state, setState] = useState(null); // null | { ok, count }
   const timer = useRef(null);

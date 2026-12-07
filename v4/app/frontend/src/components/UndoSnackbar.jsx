@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 
-// Всплывающая плашка после продажи: 20 секунд можно нажать «Отменить» (вернуть сумму в «Грязными»).
-// Продажа сообщает о себе событием 'sale-done' ({ id, text }).
+// Popup after a sale: for 20 seconds you can press "Undo" (return the amount to "Gross").
+// A sale announces itself with the 'sale-done' event ({ id, text }).
 export default function UndoSnackbar({ onUndone }) {
   const [item, setItem] = useState(null);
   const [busy, setBusy] = useState(false);

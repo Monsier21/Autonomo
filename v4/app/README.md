@@ -1,30 +1,30 @@
 # Game Tracker
 
-Личный кабинет для учёта игровых аккаунтов и внутриигровой валюты.
-Стек: Node.js + Express, React (Vite), PostgreSQL в Docker.
+A personal cabinet for tracking game accounts and in-game currency.
+Stack: Node.js + Express, React (Vite), PostgreSQL in Docker.
 
-## Запуск
+## Running
 
-### 1. База данных (Docker)
+### 1. Database (Docker)
 
 ```bash
-cp .env.example .env        # при желании поменяйте пароль
+cp .env.example .env        # change the password if you like
 docker compose up -d db
 ```
 
-Таблицы создаются автоматически из `db/init.sql` при первом старте.
-Данные хранятся в Docker-томе `pgdata` и переживают перезапуск контейнера.
+The tables are created automatically from `db/init.sql` on the first start.
+Data is kept in the Docker volume `pgdata` and survives a container restart.
 
 ### 2. Backend
 
 ```bash
 cd backend
-cp .env.example .env        # пароль в DATABASE_URL должен совпадать с корневым .env
+cp .env.example .env        # the password in DATABASE_URL must match the root .env
 npm install
 npm run dev                 # http://localhost:4000
 ```
 
-Обязательно замените `JWT_SECRET` на длинную случайную строку.
+Be sure to replace `JWT_SECRET` with a long random string.
 
 ### 3. Frontend
 
@@ -34,40 +34,40 @@ npm install
 npm run dev                 # http://localhost:5173
 ```
 
-Откройте http://localhost:5173, зарегистрируйтесь и добавляйте аккаунты.
+Open http://localhost:5173, register and add accounts.
 
 ## API
 
-| Метод | Путь | Описание |
+| Method | Path | Description |
 |---|---|---|
-| POST | `/api/auth/register` | Регистрация |
-| POST | `/api/auth/login` | Вход, возвращает JWT |
-| GET | `/api/accounts` | Аккаунты с валютами |
-| POST | `/api/accounts` | Новый аккаунт |
-| PUT | `/api/accounts/:id` | Изменить аккаунт |
-| DELETE | `/api/accounts/:id` | Удалить аккаунт |
-| PUT | `/api/accounts/:id/currencies` | Добавить валюту или обновить количество |
-| DELETE | `/api/accounts/:id/currencies/:currencyId` | Удалить валюту |
-| GET | `/api/settings` | Курсы руб→грн и $→грн, комиссия по умолчанию, комиссии и курсы ФП по играм |
-| PUT | `/api/settings` | Изменить курсы руб→грн, $→грн и комиссию по умолчанию |
-| PUT | `/api/game-fee` | Создать игру или изменить её комиссию аукциона |
-| DELETE | `/api/games?game=...` | Удалить игру со всеми аккаунтами и валютой |
-| POST | `/api/sales` | Продажа (multipart: `currency_id`, `note`, до 10 файлов `files`). Обнуляет «Грязными», сохраняет снимок расчёта |
-| GET | `/api/sales` | История продаж со списком файлов |
-| GET | `/api/sales/:id/files/:fileId` | Файл продажи (только владельцу, с токеном) |
-| DELETE | `/api/sales/:id` | Удалить запись о продаже вместе с файлами |
+| POST | `/api/auth/register` | Registration |
+| POST | `/api/auth/login` | Login, returns a JWT |
+| GET | `/api/accounts` | Accounts with currencies |
+| POST | `/api/accounts` | New account |
+| PUT | `/api/accounts/:id` | Update an account |
+| DELETE | `/api/accounts/:id` | Delete an account |
+| PUT | `/api/accounts/:id/currencies` | Add a currency or update the amount |
+| DELETE | `/api/accounts/:id/currencies/:currencyId` | Delete a currency |
+| GET | `/api/settings` | Rub→UAH and $→UAH rates, default fee, fees and FP rates per game |
+| PUT | `/api/settings` | Change the rub→UAH and $→UAH rates and the default fee |
+| PUT | `/api/game-fee` | Create a game or change its auction fee |
+| DELETE | `/api/games?game=...` | Delete a game with all accounts and currencies |
+| POST | `/api/sales` | Sale (multipart: `currency_id`, `note`, up to 10 `files`). Zeroes "Gross", saves a calculation snapshot |
+| GET | `/api/sales` | Sales history with the file list |
+| GET | `/api/sales/:id/files/:fileId` | Sale file (owner only, with a token) |
+| DELETE | `/api/sales/:id` | Delete a sale record together with its files |
 
-## Продажи и скриншоты
+## Sales and screenshots
 
-- Кнопка «Продано» в строке аккаунта обнуляет «Грязными» и записывает продажу в «Историю продаж».
-- К продаже можно приложить от 0 до 10 файлов (до 10 МБ каждый): вставкой из буфера (Ctrl+V), перетаскиванием или выбором.
-- Файлы хранятся в самой базе (таблица `sale_files`), поэтому попадают в `pg_dump` и в Docker-том.
-- Расчёт продажи делается на сервере по комиссии и курсам на момент продажи и не меняется при их последующей правке.
+- The "Sold" button in an account row zeroes "Gross" and records the sale in the "Sales history".
+- You can attach 0 to 10 files to a sale (up to 10 MB each): paste from the clipboard (Ctrl+V), drag in or pick.
+- Files are stored in the database itself (table `sale_files`), so they go into `pg_dump` and the Docker volume.
+- The sale is calculated on the server at the fee and rates of the moment of the sale and does not change when they are edited later.
 
-## Анонсы
+## Announcements
 
-Страница показывает ссылки на официальные доски объявлений и ленту из файла `frontend/src/data/announcements.json`.
-Добавляйте в него только то, что подтверждено на официальном сайте издателя:
+The page shows links to the official announcement boards and a feed from `frontend/src/data/announcements.json`.
+Add to it only what is confirmed on the publisher's official site:
 
 ```json
 {
@@ -76,37 +76,37 @@ npm run dev                 # http://localhost:5173
     {
       "game": "AION 2",
       "type": "server",
-      "title": "Название объявления",
+      "title": "Announcement title",
       "date": "2026-11-05",
-      "summary": "Коротко, что открывается",
-      "source_name": "Официальный сайт NC",
+      "summary": "Briefly, what opens",
+      "source_name": "NC official site",
       "source_url": "https://aion2.plaync.com/..."
     }
   ]
 }
 ```
 
-`type`: `server` (новый сервер), `release` (релиз) или `other`. Записи без `source_url` не показываются, прошедшие даты скрываются.
+`type`: `server` (new server), `release` (release) or `other`. Entries without `source_url` are not shown, past dates are hidden.
 
-Все маршруты, кроме `/auth/*`, требуют заголовок `Authorization: Bearer <token>`.
+All routes except `/auth/*` require the header `Authorization: Bearer <token>`.
 
-## Курс ФП и цены за 1 шт / 1к / 1кк
+## FP rate and prices per 1 piece / 1k / 1kk
 
-В шапке игры курс ФП задаётся в рублях за выбранную единицу: за 1 шт, за 1к (1 000) или за 1кк (1 000 000).
-Единица хранится в `game_settings.rate_unit` (1, 1000 или 1000000; по умолчанию 1, поэтому старые расчёты не меняются)
-и запоминается в каждой продаже (`sales.rate_unit`). «Грязными» и «Чистыми» вводятся в тех же единицах, что и курс
-(например, 12,47 при курсе «за 1кк» значит 12,47 млн), поэтому `руб = чистыми × курс` — без деления.
+In the game header the FP rate is set in rubles per the chosen unit: per 1 piece, per 1k (1,000) or per 1kk (1,000,000).
+The unit is stored in `game_settings.rate_unit` (1, 1000 or 1000000; default 1, so old calculations do not change)
+and remembered in every sale (`sales.rate_unit`). "Gross" and "Net" are entered in the same units as the rate
+(for example, 12.47 at a per-1kk rate means 12.47 million), so `rub = net × rate` - without division.
 
-Рядом с полем курса автоматически считается таблица «Цена за единицу валюты»: один и тот же курс, пересчитанный
-на 1 шт / 1к / 1кк (просто другое количество валюты, курс при этом не меняется) — в рублях, гривнах и долларах.
+Next to the rate field a "Price per currency unit" table is computed automatically: the same rate converted
+to 1 piece / 1k / 1kk (just a different amount of currency, the rate itself does not change) - in rubles, hryvnias and dollars.
 
-Вверху страницы игры показаны суммы «Грязными» и «Чистыми» по всем аккаунтам (по каждой валюте), а также грн и $.
-В таблице аккаунтов у столбцов «Грязными» и «Чистыми» есть кнопка копирования: в буфер попадают только значения
-больше нуля (нулевые и пустые строки пропускаются), по одному числу на строку, с десятичной запятой — удобно
-вставлять в Excel.
+At the top of the game page the "Gross" and "Net" sums over all accounts are shown (per currency), as well as UAH and $.
+In the accounts table the "Gross" and "Net" columns have a copy button: only values
+above zero go to the clipboard (zero and empty rows are skipped), one number per row, with a decimal comma - convenient
+to paste into Excel.
 
-## Полезно
+## Useful
 
-- Не храните в приложении пароли от игровых аккаунтов, только ник, сервер и заметки.
-- Сбросить базу полностью: `docker compose down -v`.
-- Посмотреть данные: `docker exec -it game-tracker-db psql -U gametracker`.
+- Do not store game account passwords in the app, only the nick, server and notes.
+- Reset the database completely: `docker compose down -v`.
+- Inspect the data: `docker exec -it game-tracker-db psql -U gametracker`.

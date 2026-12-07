@@ -1,4 +1,4 @@
-# Собранная версия фронтенда: Vite собирает готовые файлы, nginx их отдаёт и проксирует /api на backend.
+# Built frontend: Vite builds ready files, nginx serves them and proxies /api to the backend.
 FROM node:20-alpine AS build
 WORKDIR /app
 COPY package*.json ./

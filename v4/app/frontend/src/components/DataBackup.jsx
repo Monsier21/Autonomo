@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { api } from '../api.js';
 
-// Копия всех данных одним файлом (JSON) и загрузка обратно. Загрузка ничего не удаляет.
+// A copy of all data in one file (JSON) and loading it back. Loading deletes nothing.
 export default function DataBackup({ onImported }) {
   const fileRef = useRef(null);
   const [msg, setMsg] = useState('');

@@ -3,6 +3,9 @@ import os
 import shutil
 import sys
 
+if "--force" not in sys.argv:
+    sys.exit("v4/app is now translated and diverges from Desktop/game-tracker; syncing would overwrite it. Use --force only if you mean it.")
+sys.argv = [a for a in sys.argv if a != "--force"]
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.expanduser("~"), "Desktop", "game-tracker")
 DST = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app")
 TOP = ["backend/src", "backend/package.json", "backend/package-lock.json", "backend/Dockerfile.dev",
@@ -10,8 +13,8 @@ TOP = ["backend/src", "backend/package.json", "backend/package-lock.json", "back
        "frontend/package.json", "frontend/package-lock.json", "frontend/Dockerfile.dev", "frontend/Dockerfile.prod",
        "db/init.sql", ".env.example", "backups/backup.sh", "README.md"]
 SKIP = ("node_modules", "dist", "__pycache__")
-KEEP_LOCAL = {"docker-compose.yml", "SYNC.md"}          # правятся здесь (имя проекта compose), не перезаписываются
-# личное в исходниках приложения заменяется при копировании (в рабочей папке остаётся как есть)
+KEEP_LOCAL = {"docker-compose.yml", "SYNC.md"}          # edited here (compose project name), never overwritten
+# personal data in app sources is replaced while copying (the working folder keeps it as is)
 REPLACE = {"запас Мұха в 07:11": "запас одного аккаунта в 07:11",
            "источник - ваше сообщение 01.12 со ссылкой": "источник - официальная страница"}
 

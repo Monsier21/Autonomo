@@ -25,7 +25,7 @@ button.pc-btn.active { border-color: var(--accent, #e0a040); }
   .ev img { grid-column: 1; max-width: 100%; }
 }
 
-/* --- плавная мобильная версия --- */
+/* --- smooth mobile version --- */
 .agent-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; row-gap: 8px; width: 100%; max-width: 760px; }
 .agent-buttons button, .agent-buttons .diamonds-refresh button { width: 100%; }
 .agent-buttons .diamonds-info { position: static; margin-top: 4px; min-height: 0; white-space: normal; }
@@ -55,7 +55,7 @@ button.pc-btn.active { border-color: var(--accent, #e0a040); }
 .agent-health { font-size: 13px; margin-top: 2px; }
 .agent-warn { color: #e0a040; }
 
-/* --- ИИ-агенты --- */
+/* --- AI agents --- */
 .ai-panel h3 { margin-bottom: 4px; }
 .ai-status { font-size: 13px; margin-bottom: 10px; }
 .ai-agent { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
@@ -72,7 +72,7 @@ button.pc-btn.active { border-color: var(--accent, #e0a040); }
 .ai-fix input { width: 100%; margin-top: 6px; }
 @media (max-width: 700px) { .ai-levels { width: 100%; } .ai-levels button { flex: 1; } }
 
-/* --- реестр аккаунтов --- */
+/* --- account registry --- */
 .pc-hint { font-size: 12.5px; margin-bottom: 8px; }
 .pc-game { margin-top: 10px; }
 .pc-game-title { font-weight: 600; margin-bottom: 4px; }
@@ -92,7 +92,7 @@ button.pc-btn.active { border-color: var(--accent, #e0a040); }
 .ai-learned { margin: 10px 0; }
 .ai-learned summary { cursor: pointer; font-weight: 600; }
 .ai-rule { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 13px; }
-/* живая схема команды агентов */
+/* live scheme of the agent team */
 .team-scheme .ts-svg { width: 100%; height: auto; display: block; }
 .team-scheme .ts-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px; font-size: 12px; }
 .ts-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
@@ -111,7 +111,7 @@ button.pc-btn.active { border-color: var(--accent, #e0a040); }
 @keyframes ts-flow { to { stroke-dashoffset: -11; } }
 .team-scheme svg text { fill: #e6edf3; }
 
-/* ===== страница ПК: вкладки вместо полотна ===== */
+/* ===== PC page: tabs instead of a canvas ===== */
 .pc-tabs { display: flex; gap: 4px; position: sticky; top: 0; z-index: 5; padding: 6px; margin-bottom: 10px;
   background: rgba(20, 20, 24, .92); backdrop-filter: blur(6px); border-radius: 12px; }
 .pc-tabs button { flex: 1; padding: 8px 4px; font-size: 13px; background: none; border: 0; box-shadow: none; color: inherit; opacity: .65; border-radius: 9px; position: relative; }
@@ -144,7 +144,7 @@ button.small, .small { padding: 5px 10px; font-size: 12.5px; }
 .drop[open] summary { background: rgba(255, 255, 255, .06); }
 .drop-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .run-sum { margin-top: 6px; }
-/* аккаунты */
+/* accounts */
 .pc-game { margin-top: 8px; border-top: 1px solid rgba(255, 255, 255, .06); padding-top: 6px; }
 .pc-game summary { cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 4px 0; list-style: none; }
 .pc-game summary::-webkit-details-marker { display: none; }
@@ -166,7 +166,7 @@ button.small, .small { padding: 5px 10px; font-size: 12.5px; }
 .seg button.on { background: #e8613c; color: #fff; }
 .acc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .acc-actions button { font-size: 12.5px; padding: 6px; }
-/* команда ИИ */
+/* AI team */
 .ai-agent select, .sec-head select { background: rgba(255, 255, 255, .06); color: inherit; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; padding: 5px 8px; font-size: 13px; }
 .ai-agent-name { min-width: 0; flex: 1; }
 .dec-list { display: flex; flex-direction: column; }
@@ -179,7 +179,7 @@ button.small, .small { padding: 5px 10px; font-size: 12.5px; }
 .dec-open { margin: 4px 0; }
 .dec-close { margin-top: 4px; font-size: 12px; padding: 4px 10px; }
 .more { width: 100%; margin-top: 8px; }
-/* журнал */
+/* journal */
 .run-day-title { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; margin: 12px 0 2px; }
 .toggle { display: flex; gap: 6px; align-items: center; font-size: 13px; }
 @media (max-width: 700px) { .pc-tabs button { font-size: 12.5px; } }
@@ -191,18 +191,18 @@ button.small, .small { padding: 5px 10px; font-size: 12.5px; }
 .skill-row.dim { opacity: .55; cursor: default; }
 .skill-row input { width: 18px; height: 18px; }
 
-/* журнал: подробности под строкой, сворачиваются */
+/* journal: details under the row, collapsible */
 .run-chev { display: inline-block; font-size: 11px; opacity: .5; transition: transform .15s; }
 .run-chev.open { transform: rotate(180deg); }
 .run-detail { padding: 8px 4px 12px; border-bottom: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.02); }
 .run-detail .agent-events { max-height: 55vh; }
 .run-close { width: 100%; margin-top: 8px; }
-/* чекбоксы - обычного размера (общие стили полей делали их огромными на телефоне) */
+/* checkboxes - normal size (the common field styles made them huge on a phone) */
 .agent-page input[type="checkbox"] { width: 18px !important; height: 18px !important; min-width: 18px; min-height: 0 !important;
   max-width: 18px; padding: 0 !important; margin: 0; flex: none; accent-color: #e8613c; }
 .toggle { white-space: nowrap; }
 
-/* журнал: дни сворачиваются (сегодня открыт), в дне - 8 последних и «показать ещё» */
+/* journal: days collapse (today is open), a day shows the last 8 and "show more" */
 details.run-day > summary.run-day-title { display: flex; justify-content: space-between; align-items: center; cursor: pointer;
   list-style: none; padding: 10px 2px; border-bottom: 1px solid rgba(255,255,255,.06); }
 details.run-day > summary::-webkit-details-marker { display: none; }
@@ -210,7 +210,7 @@ details.run-day > summary.run-day-title::after { content: '▾'; margin-left: 8p
 details.run-day[open] > summary.run-day-title::after { transform: rotate(180deg); }
 .run-day-sum { margin-left: auto; text-transform: none; letter-spacing: 0; }
 
-/* Табло качества */
+/* Quality board */
 .sb h3 { margin: 0; }
 .sb-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 @media (max-width: 760px) { .sb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -229,10 +229,10 @@ details.run-day[open] > summary.run-day-title::after { transform: rotate(180deg)
 
 .acc-srv { font-size: 12px; font-weight: 400; }
 
-/* офлайн: кнопка 💤 в строке аккаунта и расписание */
+/* offline: the 💤 button in the account row and the schedule */
 .pc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .pc-actions button { flex: 1 1 calc(50% - 8px); min-width: 0; white-space: nowrap; }
-/* строка = ник + чип + колонка 💤 одной ширины у всех строк; разделитель - на всю строку */
+/* row = nick + chip + a 💤 column of equal width in all rows; the divider spans the whole row */
 .acc-line { display: grid; grid-template-columns: 22px 1fr 34px; align-items: center; gap: 4px;
   border-bottom: 1px solid rgba(255, 255, 255, .05); }
 .acc-line .acc-row { min-width: 0; border-bottom: 0; }
@@ -241,7 +241,7 @@ button.acc-off, button.acc-off.ghost { width: 34px; height: 30px; min-width: 34p
 .acc-off.sent { opacity: .6; }
 .acc-off-gap { width: 34px; }
 @media (max-width: 560px) {
-  /* узкий экран: «профиль / Purple 2» - под ником, ник не обрезается */
+  /* narrow screen: "profile / Purple 2" goes under the nick, the nick is not cut off */
   .acc-row { grid-template-columns: 1fr auto; row-gap: 0; }
   .acc-row .acc-nick { grid-column: 1; grid-row: 1; }
   .acc-row .acc-slot { grid-column: 1; grid-row: 2; font-size: 11px; }
@@ -257,7 +257,7 @@ button.acc-off, button.acc-off.ghost { width: 34px; height: 30px; min-width: 34p
 .off-pick .chip { border: 0; cursor: pointer; }
 .off-note { font-size: 12px; margin-top: 8px; }
 .off-sched > .ghost.small { margin-top: 8px; }
-/* названия игр - заголовком секции, не путаются с никами */
+/* game names as a section heading, so they are not confused with nicks */
 .pc-game > summary b { color: var(--accent2); text-transform: uppercase; font-size: 12.5px; letter-spacing: .08em; font-weight: 700; }
 .pc-game { margin-top: 14px; padding-top: 10px; }
 
@@ -266,14 +266,14 @@ button.acc-off, button.acc-off.ghost { width: 34px; height: 30px; min-width: 34p
 .acc-pick{margin:0;justify-self:center}
 .acc-pick-gap{width:22px}
 
-/* режим навыка: Выкл / Учится / Сам */
+/* skill mode: Off / Learning / Auto */
 .skill-row { grid-template-columns: 1fr auto; cursor: default; }
 .skill-modes { display: inline-flex; gap: 4px; }
 .skill-modes .btn, .skill-bulk .btn { padding: 4px 10px; font-size: 12.5px; }
 .skill-bulk { display: flex; align-items: center; gap: 6px; padding: 6px 2px; font-size: 12.5px; color: var(--muted, #9aa); flex-wrap: wrap; }
 @media (max-width: 640px) { .skill-row { grid-template-columns: 1fr; } .skill-modes { justify-content: flex-start; } }
 
-/* переключатель режима навыка: неактивные - тусклые, активный - залит цветом режима */
+/* skill mode switch: inactive ones are dim, the active one is filled with the mode color */
 .mode-btn { background: rgba(255,255,255,.04); color: #9aa3ad; border: 1px solid rgba(255,255,255,.14); border-radius: 8px;
   padding: 4px 12px; font-size: 12.5px; cursor: pointer; box-shadow: none; transform: none; min-width: 58px; }
 .mode-btn:hover { background: rgba(255,255,255,.09); color: #dfe5ea; }
@@ -284,7 +284,7 @@ button.acc-off, button.acc-off.ghost { width: 34px; height: 30px; min-width: 34p
 .skill-bulk .mode-btn { min-width: 0; padding: 3px 10px; }
 
 
-/* офлайн-подсказка в строке аккаунта */
+/* offline hint in the account row */
 .acc-offinfo { grid-column: 1 / -1; font-size: 11px; color: rgba(255, 255, 255, .55); line-height: 1.3; padding-bottom: 2px; }
 .acc-offinfo.t-ok { color: #5cc98a; }
 .acc-offinfo.t-bad { color: #ff5a5a; }

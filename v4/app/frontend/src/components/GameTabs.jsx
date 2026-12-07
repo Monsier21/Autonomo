@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { api } from '../api.js';
 
-// Вкладки игр: обычный режим (избранные идут первыми, со звёздочкой) и режим «Порядок»:
-// перетаскивание за ⋮⋮ (мышь и касание) и звёздочка «избранное». Сохраняется кнопкой «Готово».
+// Game tabs: normal mode (favorites first, with a star) and "Order" mode:
+// dragging by ⋮⋮ (mouse and touch) and the "favorite" star. Saved with the "Done" button.
 export default function GameTabs({ games, favs, hrefFor, activeGame, onSaved }) {
   const [edit, setEdit] = useState(false);
   const [order, setOrder] = useState([]);
@@ -34,7 +34,7 @@ export default function GameTabs({ games, favs, hrefFor, activeGame, onSaved }) 
     const next = new Set(favSet);
     if (next.has(g)) next.delete(g);
     else next.add(g);
-    // игра встаёт на границу «избранные / остальные»
+    // the game lands on the border "favorites / others"
     const rest = order.filter((x) => x !== g);
     setOrder([...rest.filter((x) => next.has(x)), g, ...rest.filter((x) => !next.has(x))]);
     setFavSet(next);
@@ -45,7 +45,7 @@ export default function GameTabs({ games, favs, hrefFor, activeGame, onSaved }) 
     const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-game]');
     if (!el) return;
     const target = el.getAttribute('data-game');
-    // переставлять можно только внутри своей группы (избранные / остальные)
+    // reordering is possible only inside one's own group (favorites / others)
     if (target === g || favSet.has(target) !== favSet.has(g)) return;
     setOrder((o) => {
       const a = o.slice();

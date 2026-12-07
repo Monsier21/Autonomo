@@ -29,13 +29,13 @@ async function request(path, options = {}) {
   return parse(res);
 }
 
-// Отправка формы с файлами (multipart): Content-Type выставляет сам браузер
+// Form submission with files (multipart): the browser sets Content-Type itself
 async function requestForm(path, formData) {
   const res = await fetch(`/api${path}`, { method: 'POST', headers: authHeader(), body: formData });
   return parse(res);
 }
 
-// Файлы отдаются только с токеном, поэтому качаем как blob
+// Files are served only with a token, so download them as a blob
 async function requestBlob(path) {
   const res = await fetch(`/api${path}`, { headers: authHeader() });
   if (!res.ok) throw new Error('Не удалось загрузить файл');

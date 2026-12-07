@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 
-// Живая схема команды агентов: обновляется каждые 5 с (статус ПК) и 15 с (ИИ-агенты).
-// Цвета: зелёный - работает, синий - занят сейчас, жёлтый - нужно внимание, красный - проблема, серый - выключен/нет данных.
+// Live scheme of the agent team: updates every 5 s (PC status) and 15 s (AI agents).
+// Colors: green - working, blue - busy now, yellow - needs attention, red - problem, gray - disabled/no data.
 const GAME_TITLES = { rf: 'RF Online', vampir: 'Vampir', l2m: 'Lineage2M' };
 const LEVEL = { off: 'выкл', watch: 'наблюдает', suggest: 'спрашивает вас', learn: 'учится', auto: 'сам' };
 const mmss = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.round((s || 0) % 60)).padStart(2, '0')}`;
@@ -41,7 +41,7 @@ export default function TeamScheme({ st }) {
     try {
       setAgents(await api.aiAgents());
     } catch {
-      /* позже */
+      /* later */
     }
   }, []);
   useEffect(() => {
@@ -59,7 +59,7 @@ export default function TeamScheme({ st }) {
   const lv = Object.fromEntries(agents.map((a) => [a.agent, a]));
   const ai = (name) => lv[name] || {};
 
-  // --- узлы
+  // --- nodes
   const disp = !online
     ? { color: 'red', line: 'агент выключен' }
     : state.startsWith('pause:')
@@ -137,7 +137,7 @@ export default function TeamScheme({ st }) {
       line: lf ? `цикл ${mmss(lf.secs)} · угадываний ${lf.guesses}` : 'ждёт полного цикла' },
   ];
 
-  // --- раскладка (viewBox 1000 x 520)
+  // --- layout (viewBox 1000 x 520)
   const W = 1000;
   const top = { x: 400, y: 20 };
   const gx = [130, 400, 670];
@@ -155,11 +155,11 @@ export default function TeamScheme({ st }) {
         <span className="ts-dot ts-grey" /> выкл/нет данных · {h.at ? `ПК: ${ago(h.at)}` : 'ПК ещё не присылал данные'}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="ts-svg" role="img" aria-label="Схема команды агентов">
-        {/* диспетчер -> игры */}
+        {/* dispatcher -> games */}
         {gx.map((x, i) => (
           <Edge key={i} x1={top.x + 100} y1={top.y + 62} x2={x + 100} y2={130} live={games[i].color === 'blue'} />
         ))}
-        {/* диспетчер -> ИИ и службы */}
+        {/* dispatcher -> AI and services */}
         <Edge x1={top.x + 100} y1={top.y + 62} x2={500} y2={250} live={false} />
         <Node x={top.x} y={top.y} title="Диспетчер (агент v3)" line={disp.line} color={disp.color} />
         {games.map((g, i) => (

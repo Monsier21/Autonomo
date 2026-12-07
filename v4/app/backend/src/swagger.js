@@ -16,7 +16,7 @@ const options = {
     },
     security: [{ bearerAuth: [] }],
   },
-  apis: ['./src/index.js'], // где искать JSDoc-комментарии
+  apis: ['./src/index.js'], // where to look for JSDoc comments
 };
 
 module.exports = swaggerJsdoc(options);

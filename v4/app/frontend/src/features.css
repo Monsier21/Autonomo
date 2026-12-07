@@ -1,4 +1,4 @@
-/* ===== Навигация: группы вкладок, «История продаж», «Анонсы» и выделенная «+ Игра» ===== */
+/* ===== Navigation: tab groups, "Sales history", "Announcements" and the highlighted "+ Game" ===== */
 .tabs { justify-content: space-between; align-items: center; row-gap: 8px; }
 .tab-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .tabs a {
@@ -41,7 +41,7 @@
 .tabs a.tab-add:hover .tab-plus,
 .tabs a.tab-add.active .tab-plus { background: rgba(255, 255, 255, 0.25); }
 
-/* ===== Кнопка «Продано» ===== */
+/* ===== "Sold" button ===== */
 .btn-sold {
   display: inline-flex;
   align-items: center;
@@ -59,7 +59,7 @@
 .btn-sold:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
 .btn-sold.big { font-size: 15px; padding: 10px 18px; }
 
-/* ===== Копирование столбца «Грязными» / «Чистыми» ===== */
+/* ===== Copying the "Gross" / "Net" column ===== */
 .th-copy { position: relative; display: flex; align-items: center; justify-content: center; gap: 3px; flex-wrap: nowrap; white-space: nowrap; }
 .copy-btn {
   background: transparent;
@@ -91,7 +91,7 @@
 }
 .copy-toast.err { color: var(--danger); }
 
-/* ===== Модальные окна ===== */
+/* ===== Modal windows ===== */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -184,7 +184,7 @@
   line-height: 1;
 }
 
-/* ===== История продаж ===== */
+/* ===== Sales history ===== */
 .filters { display: flex; flex-direction: column; gap: 12px; }
 .filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
@@ -223,7 +223,7 @@ input[type='date'] { color-scheme: dark; }
   font-size: 13px;
 }
 
-/* Просмотр скриншотов */
+/* Screenshot viewer */
 .modal.viewer { width: min(860px, 100%); }
 .viewer-note { margin-top: 6px; padding: 6px 10px; background: rgba(255, 255, 255, 0.04); border-radius: 8px; font-size: 14px; }
 .viewer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
@@ -281,7 +281,7 @@ input[type='date'] { color-scheme: dark; }
   max-width: calc(100vw - 32px);
 }
 
-/* Кнопка «Обновить алмазы» */
+/* "Update diamonds" button */
 .diamonds-refresh { display: flex; align-items: center; gap: 10px; }
 .diamonds-status { font-size: 0.85em; }
 .dstamp { display: block; font-size: 10.5px; font-weight: 400; opacity: 0.55; white-space: nowrap; margin-top: 1px; cursor: help; }
@@ -291,13 +291,13 @@ input[type='date'] { color-scheme: dark; }
 .updated-ago { font-size: 0.75em; margin-top: 2px; }
 .updated-ago.stale { color: #e8a33d; }
 
-/* ===== Плавность на телефоне ===== */
+/* ===== Smoothness on the phone ===== */
 html, body { background: #0a0a0b; }
 * { -webkit-tap-highlight-color: transparent; }
-/* вкладка подсвечивается сразу, без затухания цвета (на записи это выглядело как мерцание) */
+/* the tab is highlighted at once, without a color fade (on a recording it looked like flicker) */
 .tabs a { transition: transform 0.12s, box-shadow 0.12s; }
 @media (hover: none) {
-  /* на сенсорном экране :hover «залипает» на последней нажатой кнопке - отключаем */
+  /* on a touch screen :hover "sticks" to the last pressed button - turn it off */
   .tabs a:hover:not(.active) { color: var(--muted); }
   .tabs a.tab-feature:hover:not(.active) { color: #ffcbb8; border-color: rgba(255, 91, 53, 0.28); }
   .tabs a.tab-add:hover:not(.active) {
@@ -306,7 +306,7 @@ html, body { background: #0a0a0b; }
     box-shadow: 0 4px 16px rgba(140, 108, 255, 0.28);
   }
 }
-/* Курсы и комиссия на «Обзоре» - свёрнутой строкой под итогами */
+/* Rates and fee on the "Overview" - a collapsed row under the totals */
 .settings-fold { padding-top: 12px; padding-bottom: 12px; }
 .settings-fold > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .settings-fold > summary::-webkit-details-marker { display: none; }
@@ -317,12 +317,12 @@ html, body { background: #0a0a0b; }
 .settings-fold .settings { margin-top: 12px; }
 .settings-fold .settings .formula { grid-column: 1 / -1; font-size: 12.5px; }
 
-/* график замеров - маленькая кнопка-значок рядом с ником */
+/* measurement chart - a small icon button next to the nick */
 .hist-icon { display: inline-block; margin-left: 4px; padding: 0 3px; font-size: 12px; line-height: 1; vertical-align: 1px;
   background: none; border: 0; box-shadow: none; opacity: .55; cursor: pointer; }
 .hist-icon:hover { opacity: 1; transform: none; }
 
-/* Серверы: свой курс, итоги, трансфер персонажа */
+/* Servers: own rate, totals, character transfer */
 .srv-cell { display: inline-flex; align-items: center; gap: 4px; }
 .srv-cell .srv-edit, .servers-table .srv-edit { opacity: .45; font-size: 13px; padding: 2px 5px; min-height: 0; }
 .srv-cell:hover .srv-edit, .servers-table tr:hover .srv-edit { opacity: 1; }

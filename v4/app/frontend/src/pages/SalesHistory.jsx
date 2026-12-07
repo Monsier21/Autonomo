@@ -56,7 +56,7 @@ async function downloadFile(saleId, f) {
   }
 }
 
-// Просмотр скриншотов продажи: сетка превью, по клику крупный просмотр со стрелками
+// Viewing the sale screenshots: a preview grid, a click opens a large view with arrows
 function FilesViewer({ sale, onClose }) {
   const images = useMemo(() => sale.files.filter(isViewable), [sale]);
   const others = useMemo(() => sale.files.filter((f) => !isViewable(f)), [sale]);
@@ -261,7 +261,7 @@ export default function SalesHistory() {
     setSort('date_desc');
   };
 
-  // Отмена продажи доступна сутки, пока аккаунт существует: сумма возвращается в «Грязными»
+  // Undoing a sale is available for a day while the account exists: the amount returns to "Gross"
   const canUndo = (s) => s.account_id && Date.now() - new Date(s.sold_at).getTime() < 24 * 3600 * 1000;
   const undo = async (s) => {
     const msg = `Отменить продажу и вернуть ${fmtAmount(s.amount, s.rate_unit)} ${s.currency} в «Грязными» аккаунта ${s.nickname}?`;

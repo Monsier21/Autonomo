@@ -6,7 +6,7 @@ const fmtDT = (iso) =>
   new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const num = (v) => Number(v).toLocaleString('ru-RU', { maximumFractionDigits: 0 });
 
-// История замеров алмазов аккаунта: график и последние изменения
+// Diamond measurement history of an account: chart and latest changes
 export default function DiamondsHistory({ account, onClose }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');

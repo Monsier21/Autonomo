@@ -1,4 +1,4 @@
-# Имя проекта задано явно: тома базы (game-tracker_pgdata) находятся по нему, а не по имени папки.
+# The project name is set explicitly: the database volumes (game-tracker_pgdata) are found by it, not by the folder name.
 name: game-tracker
 
 services:
@@ -50,8 +50,8 @@ services:
   frontend:
     build:
       context: ./frontend
-      # собранная версия (быстро на телефоне). После правок фронтенда: docker compose up -d --build frontend
-      # режим разработки (как раньше): Dockerfile.dev и тома из backups/pre_watchdog_20261126/docker-compose.dev-frontend.yml
+      # built version (fast on a phone). After frontend changes: docker compose up -d --build frontend
+      # development mode (as before): Dockerfile.dev and volumes from backups/pre_watchdog_20261126/docker-compose.dev-frontend.yml
       dockerfile: Dockerfile.prod
     container_name: game-tracker-frontend
     restart: unless-stopped

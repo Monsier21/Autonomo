@@ -4,7 +4,7 @@ const DAY = 24 * 3600 * 1000;
 
 export const EMPTY_FILTERS = { q: '', server: '', mode: 'all' };
 
-// Фильтры списка аккаунтов (на стороне браузера, данные не меняются)
+// Account list filters (in the browser, the data does not change)
 export function applyFilters(accounts, f) {
   const t = f.q.trim().toLowerCase();
   return accounts.filter((a) => {

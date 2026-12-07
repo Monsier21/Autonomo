@@ -17,7 +17,7 @@ const compact = (v) => {
 const money = (v, cur) => v.toLocaleString('ru-RU', { maximumFractionDigits: cur === 'usd' ? 2 : 0 });
 const SYM = { uah: '₴', rub: '₽', usd: '$' };
 
-// Заработок по неделям или месяцам (последние 12) и доля игр. Считается по истории продаж.
+// Earnings by weeks or months (last 12) and the share of games. Computed from the sales history.
 export default function EarningsChart({ sales }) {
   const [period, setPeriod] = useState('week');
   const [cur, setCur] = useState('uah');
@@ -53,7 +53,7 @@ export default function EarningsChart({ sales }) {
     return { buckets, gameList, total: buckets.reduce((s, b) => s + b.value, 0) };
   }, [sales, period, cur]);
 
-  // Ширина по контейнеру: SVG рисуется 1:1, шрифт не растягивается на широких экранах
+  // Width follows the container: SVG is drawn 1:1, the font does not stretch on wide screens
   const wrapRef = useRef(null);
   const [W, setW] = useState(600);
   useEffect(() => {

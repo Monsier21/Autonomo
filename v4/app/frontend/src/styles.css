@@ -28,7 +28,7 @@ h1, h3 { margin: 0 0 6px; font-weight: 700; letter-spacing: -0.02em; }
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; position: relative; z-index: 1; }
 .header-right { display: flex; align-items: center; gap: 12px; }
 
-/* Декоративный акцент в духе "зубцов" — чтобы шапка не выглядела пустой на тёмном фоне */
+/* Decorative accent in the spirit of "spikes" - so that the header does not look empty on a dark background */
 .hero-glow {
   position: absolute;
   top: -6px;
@@ -70,7 +70,7 @@ input, textarea, select {
   font: inherit;
 }
 input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-/* Убираем стрелки-степпер у number-полей — на узких колонках они перекрывают значение */
+/* Remove the stepper arrows from number fields - on narrow columns they cover the value */
 input[type='number'] { -moz-appearance: textfield; }
 input[type='number']::-webkit-outer-spin-button,
 input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -93,26 +93,26 @@ button.ghost.danger:hover { color: var(--danger); border-color: var(--danger); }
 button.link { background: none; color: var(--accent); padding: 4px; }
 .small-btn { padding: 3px 8px; font-size: 12px; margin-top: 8px; }
 
-/* Вход */
+/* Login */
 .auth-wrap { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
 .auth { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 12px; }
 
-/* Настройки расчёта */
+/* Calculation settings */
 .settings { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
 .settings label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); width: 140px; }
 .formula { flex: 1 1 280px; }
 
-/* Итоги */
+/* Totals */
 .totals { display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; margin-bottom: 16px; }
 .totals select { align-self: center; margin-left: auto; }
 .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 16px; min-width: 160px; }
 .stat-value { font-size: 24px; font-weight: 600; margin-top: 2px; }
 
-/* Новый аккаунт */
+/* New account */
 .add-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; align-items: center; }
 
-/* Таблицы по играм: две колонки одинаковой высоты — слева заголовок/настройки/удаление,
-   справа итоги и график, друг под другом — без пустот снизу. */
+/* Per-game tables: two columns of equal height - on the left title/settings/deletion,
+   on the right totals and chart, one under the other - without gaps at the bottom. */
 .game-grid { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.1fr); gap: 10px 24px; align-items: start; }
 .game-left { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .game-left h2 { margin: 0; }
@@ -149,10 +149,10 @@ td.uah { background: rgba(255, 255, 255, 0.06); }
 .cell-ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal !important; }
 .unit-suffix { font-size: 11px; margin-left: 2px; }
 
-/* Таблица аккаунтов: колонки заданы в процентах (colgroup) — если данных мало, они растягиваются
-   и заполняют всю ширину карточки; если не помещаются на узком экране, появляется горизонтальная
-   прокрутка (.table-wrap), а не обрезка. Текстовые колонки (Аккаунт/Логин) переносятся по словам —
-   полное значение всегда видно, просто может занять две строки. */
+/* Accounts table: columns are set in percent (colgroup) - if there is little data they stretch
+   and fill the whole card width; if they do not fit on a narrow screen, horizontal
+   scrolling (.table-wrap) appears instead of cropping. Text columns (Account/Login) wrap by words -
+   the full value is always visible, it may just take two lines. */
 .accounts-table { table-layout: fixed; width: 100%; min-width: 760px; font-size: 13px; }
 .accounts-table th, .accounts-table td { padding: 6px 8px; white-space: nowrap; }
 .accounts-table th { line-height: 1.25; }
@@ -160,7 +160,7 @@ td.uah { background: rgba(255, 255, 255, 0.06); }
 .accounts-table td input { height: 32px; width: 100%; min-width: 0; padding: 6px 6px; }
 .add-row td { border-bottom: 0; }
 
-/* Вкладки по играм */
+/* Game tabs */
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
 .tabs a {
   color: var(--muted);
@@ -173,7 +173,7 @@ td.uah { background: rgba(255, 255, 255, 0.06); }
 .tabs a:hover { color: var(--text); }
 .tabs a.active { color: #fff; background: var(--accent); border-color: var(--accent); }
 
-/* Свечной график динамики курса ФП — ровно по ширине блока итогов над ним, не шире */
+/* Candlestick chart of the FP rate dynamics - exactly the width of the totals block above it, not wider */
 .candles-wrap { width: 100%; }
 .candles-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 13px; }
 .candles-last { font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -193,19 +193,19 @@ td.uah { background: rgba(255, 255, 255, 0.06); }
 .candle.up .candle-wick, .candle.up .candle-body { stroke: #2dd47a; fill: #2dd47a; }
 .candle.down .candle-wick, .candle.down .candle-body { stroke: var(--danger); fill: var(--danger); }
 
-/* Страница игры */
+/* Game page */
 h2 { margin: 0 0 6px; }
 .game-top { display: flex; flex-direction: column; gap: 12px; }
 .fee-form { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .fee-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); width: 170px; }
 .fee-form .muted { align-self: center; }
 
-/* Обзор */
+/* Overview */
 .overview-link { color: var(--accent); text-decoration: none; font-weight: 600; }
 .overview-link:hover { text-decoration: underline; }
 .empty { color: var(--muted); padding: 8px 0; }
 
-/* Кнопка и выпадающее меню «Новый аккаунт» */
+/* Button and dropdown menu "New account" */
 .dropdown { position: relative; display: inline-block; margin-bottom: 16px; }
 .btn-primary {
   display: inline-flex;
@@ -238,15 +238,15 @@ h2 { margin: 0 0 6px; }
 .dropdown-panel h3 { margin: 0 0 12px; }
 .panel-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
 
-/* Ошибка загрузки */
+/* Loading error */
 .error-card { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border-color: var(--danger); }
 .error-card strong { color: var(--danger); }
 
-/* Новая игра */
+/* New game */
 .new-game { display: flex; flex-direction: column; gap: 12px; max-width: 420px; }
 .new-game label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 
-/* Курс ФП с единицей */
+/* FP rate with a unit */
 .params-wrap {
   display: block;
   background: var(--bg);
@@ -262,5 +262,5 @@ h2 { margin: 0 0 6px; }
 .rate-row input { width: 100px; }
 .rate-row select { min-width: 88px; }
 
-/* кнопка обновления интерфейса - только в мобильной шапке (см. responsive.css) */
+/* refresh-interface button - only in the mobile header (see responsive.css) */
 .refresh-btn { display: none; }

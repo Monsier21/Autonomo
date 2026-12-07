@@ -18,11 +18,11 @@ import SalesHistory from './pages/SalesHistory.jsx';
 import Announcements from './pages/Announcements.jsx';
 import AgentPage from './pages/AgentPage.jsx';
 
-// ---------- Простая навигация через #hash ----------
+// ---------- Simple navigation via #hash ----------
 const gamePath = (g) => `#/game/${encodeURIComponent(g)}`;
-// Переход между вкладками без перезагрузки страницы: на iPhone (приложение с экрана «Домой») ссылки #...
-// иногда перезагружали всё приложение - отсюда чёрная вспышка и «скачок» пустого интерфейса.
-// Поэтому меняем адрес через history.pushState и сообщаем об этом сами.
+// Switching between tabs without reloading the page: on iPhone (an app from the "Home" screen) links #...
+// sometimes reloaded the whole app - hence the black flash and the "jump" of an empty interface.
+// So we change the address via history.pushState and report it ourselves.
 const NAV_EVENT = 'gt-nav';
 const go = (hash) => {
   if (window.location.hash === hash || (hash === '#/' && !window.location.hash)) return;
@@ -34,7 +34,7 @@ function useHash() {
   const [hash, setHash] = useState(window.location.hash);
   useEffect(() => {
     const onChange = () => setHash(window.location.hash);
-    // все ссылки вида href="#/..." перехватываем и переключаем вкладку без навигации браузера
+    // intercept all links like href="#/..." and switch the tab without browser navigation
     const onClick = (e) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = e.target.closest && e.target.closest('a[href^="#/"]');
@@ -56,8 +56,8 @@ function useHash() {
   return hash;
 }
 
-// Последние загруженные данные кабинета: при открытии приложения сразу рисуем их, а свежие подтягиваем фоном.
-// Так нет пустого экрана и «прыжка» вкладок игр, пока идёт загрузка.
+// Last loaded cabinet data: when the app opens, draw it right away and pull the fresh data in the background.
+// This way there is no empty screen and no "jump" of the game tabs while loading.
 const CACHE_KEY = 'gt_cache_v1';
 const readCache = () => {
   try {
@@ -70,7 +70,7 @@ const writeCache = (data) => {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(data));
   } catch {
-    /* память переполнена - просто без кэша */
+    /* storage is full - just no cache */
   }
 };
 
@@ -85,7 +85,7 @@ function parseHash(hash) {
   return { page: 'overview' };
 }
 
-// ---------- Вход ----------
+// ---------- Login ----------
 function AuthForm({ onAuth }) {
   const [mode, setMode] = useState('login');
   const [username, setUsername] = useState('');
@@ -128,7 +128,7 @@ function AuthForm({ onAuth }) {
   );
 }
 
-// ---------- Общие настройки: курсы валют и комиссия по умолчанию ----------
+// ---------- Common settings: currency rates and the default fee ----------
 function GlobalSettings({ settings, onSaved }) {
   const [fee, setFee] = useState(String(settings.fee_percent));
   const [rate, setRate] = useState(String(settings.rub_to_uah));
@@ -178,7 +178,7 @@ function GlobalSettings({ settings, onSaved }) {
   );
 }
 
-// Курс ФП с пометкой единицы: «/1к» или «/1кк» (для «за 1 шт» пометки нет)
+// FP rate with the unit label: "/1k" or "/1kk" (no label for "per 1 piece")
 function RateText({ rate, unit, currency }) {
   if (!rate) return '—';
   const suffix = unitSuffix(unit);
@@ -190,8 +190,8 @@ function RateText({ rate, unit, currency }) {
   );
 }
 
-// ---------- Строки таблицы ----------
-// settings здесь уже содержит комиссию (fee_percent) и курс ФП (rate) именно этой игры
+// ---------- Table rows ----------
+// settings here already contains the fee (fee_percent) and the FP rate (rate) of exactly this game
 function CurrencyRow({ account, currency, settings, lead, onRemove, removeTitle, onChange, toggle }) {
   const [gross, setGross] = useState(String(currency.amount));
   const [soldOpen, setSoldOpen] = useState(false);
@@ -328,8 +328,8 @@ function AddCurrencyRow({ account, settings, lead, onRemove, onChange }) {
   );
 }
 
-// У аккаунта одна строка с данными. Крестик в конце строки удаляет весь аккаунт.
-// «Обновлено 5 мин назад»: видно, когда число у аккаунта обновлялось в последний раз; старше суток - выделяется
+// An account has one data row. The cross at the end of the row deletes the whole account.
+// "Updated 5 min ago": shows when the account's number was last updated; older than a day - highlighted
 function updatedAgo(iso) {
   if (!iso) return null;
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -341,8 +341,8 @@ function updatedAgo(iso) {
   return { text, old: mins >= 60 * 24 };
 }
 
-// Сервер аккаунта: ✎ - перенести персонажа на другой сервер (трансфер). Ник, алмазы и история остаются,
-// прошлые продажи - со старым сервером, дальше считается по курсу нового сервера
+// Account server: ✎ - move the character to another server (transfer). Nick, diamonds and history stay,
+// past sales keep the old server, from now on the new server's rate is used
 function ServerCell({ account, servers, onChange }) {
   const [edit, setEdit] = useState(false);
   const [val, setVal] = useState(account.server || '');
@@ -380,16 +380,16 @@ function ServerCell({ account, servers, onChange }) {
 }
 
 function AccountBody({ account, settings: gameSettings, servers = [], onChange }) {
-  // у сервера может быть свой курс - строка аккаунта, «Продано» и итоги считаются по нему
+  // a server may have its own rate - the account row, "Sold" and the totals are computed by it
   const settings = { ...gameSettings, rate: rateFor(account.game, gameSettings, account.server) };
   const cur = account.currencies;
   const span = Math.max(cur.length, 1);
   const [confirmDel, setConfirmDel] = useState(false);
   const [histOpen, setHistOpen] = useState(false);
-  // На узких экранах карточка по умолчанию свёрнута в строку (сервер, ник, грязными, чистыми, «Продано»); на широких это ни на что не влияет
+  // On narrow screens the card is collapsed into a row by default (server, nick, gross, net, "Sold"); on wide ones this changes nothing
   const [expanded, setExpanded] = useState(false);
 
-  // Крестик только открывает строку подтверждения; удаление - отдельной кнопкой «Удалить»
+  // The cross only opens the confirmation row; deletion is a separate "Delete" button
   const removeAccount = async () => {
     try {
       await api.deleteAccount(account.id);
@@ -399,8 +399,8 @@ function AccountBody({ account, settings: gameSettings, servers = [], onChange }
     }
   };
 
-  // Лишние записи (остались от старых версий, где у аккаунта могло быть несколько валют)
-  // удаляются по одной
+  // Extra records (left over from old versions where an account could have several currencies)
+  // are deleted one by one
   const removeRecord = async (c) => {
     try {
       await api.deleteCurrency(account.id, c.id);
@@ -528,7 +528,7 @@ function AccountsTable({ accounts, settings, servers = [], onChange }) {
   );
 }
 
-// ---------- Кнопка с выпадающим меню «Новый аккаунт» (игра задана страницей) ----------
+// ---------- Button with the "New account" dropdown menu (the game is set by the page) ----------
 function AddAccountMenu({ game, onAdded }) {
   const empty = { server: '', nickname: '', login: '', notes: '' };
   const [open, setOpen] = useState(false);
@@ -536,7 +536,7 @@ function AddAccountMenu({ game, onAdded }) {
   const ref = useRef(null);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  // Закрываем меню по клику снаружи и по Esc
+  // Close the menu on a click outside and on Esc
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e) => {
@@ -590,8 +590,8 @@ function AddAccountMenu({ game, onAdded }) {
   );
 }
 
-// ---------- Страница игры ----------
-// Комиссия аукциона и курс ФП (с единицей: за 1 шт / 1к / 1кк) — одной кнопкой «Сохранить»
+// ---------- Game page ----------
+// Auction fee and FP rate (with the unit: per 1 piece / 1k / 1kk) - saved with one "Save" button
 function GameParams({ game, fee, rate, unit, currency, onSaved }) {
   const [feeValue, setFeeValue] = useState(String(fee));
   const [rateValue, setRateValue] = useState(rate ? String(rate) : '');
@@ -645,7 +645,7 @@ function GameParams({ game, fee, rate, unit, currency, onSaved }) {
   );
 }
 
-// Курс сервера: пусто - общий курс игры; своё число - этот сервер считается по нему
+// Server rate: empty - the game's common rate; own number - this server is computed by it
 function ServerRateInput({ game, server, settings, gameRate, onSaved }) {
   const own = hasServerRate(game, server, settings) ? String(((settings.server_rates || {})[game] || {})[server]) : '';
   const [v, setV] = useState(own);
@@ -668,7 +668,7 @@ function ServerRateInput({ game, server, settings, gameRate, onSaved }) {
   );
 }
 
-// Итоги по серверам игры: аккаунты, грязными/чистыми, грн, $ и свой курс сервера; клик по серверу - фильтр
+// Totals per game server: accounts, gross/net, UAH, $ and the server's own rate; a click on a server - filter
 function ServersBlock({ game, accounts, settings, gameSettings, active, onPick, onChange }) {
   const groups = serverGroups(accounts);
   if (!groups.some((g) => g.server)) return null;
@@ -733,20 +733,20 @@ function GamePage({ game, accounts, allAccounts = [], settings, onChange }) {
   const unit = unitFor(game, settings);
   const currency = currencyFor(game, settings);
   const gameSettings = { ...settings, fee_percent: fee, rate, rate_unit: unit, rate_currency: currency };
-  // Поиск из другой игры: запрос приходит через sessionStorage при переходе по ссылке из результатов
+  // Search from another game: the query arrives via sessionStorage when following a link from the results
   const [filters, setFilters] = useState(() => {
     let q = '';
     try { q = sessionStorage.getItem('gt_search_q') || ''; sessionStorage.removeItem('gt_search_q'); } catch { /* ignore */ }
     return q ? { ...EMPTY_FILTERS, q } : EMPTY_FILTERS;
   });
   const shown = applyFilters(accounts, filters);
-  // выбран сервер - итоги вверху и свечи курса по этому серверу
+  // a server is selected - the totals on top and the rate candles are for this server
   const scope = filters.server ? accounts.filter((a) => (a.server || '') === filters.server) : accounts;
   const total = totals(scope, settings);
   const sums = currencySums(scope, settings);
   const scopeRate = filters.server ? rateFor(game, settings, filters.server) : rate;
   const servers = serverGroups(accounts).map((g) => g.server).filter(Boolean);
-  // Совпадения по запросу в остальных играх
+  // Matches of the query in the other games
   const others = filters.q.trim()
     ? applyFilters(allAccounts.filter((a) => a.game !== game), { ...EMPTY_FILTERS, q: filters.q })
     : [];
@@ -841,7 +841,7 @@ function GamePage({ game, accounts, allAccounts = [], settings, onChange }) {
   );
 }
 
-// Удаление игры спрятано внизу страницы и требует ввести название игры
+// Game deletion is hidden at the bottom of the page and requires typing the game name
 function DangerZone({ game, accountsCount, onDelete }) {
   const [typed, setTyped] = useState('');
   const ok = typed.trim() === game;
@@ -860,7 +860,7 @@ function DangerZone({ game, accountsCount, onDelete }) {
   );
 }
 
-// ---------- Новая игра ----------
+// ---------- New game ----------
 function NewGame({ games, settings, onCreated }) {
   const [name, setName] = useState('');
   const [fee, setFee] = useState(String(settings.fee_percent));
@@ -917,8 +917,8 @@ function NewGame({ games, settings, onCreated }) {
   );
 }
 
-// ---------- Обзор: сводка по всем играм ----------
-let salesMemo = null; // продажи с прошлого открытия «Обзора» - график появляется сразу, без скачка вниз
+// ---------- Overview: summary over all games ----------
+let salesMemo = null; // sales since the last opening of the "Overview" - the chart appears at once, without a drop
 function Overview({ games, accounts, settings, onSaved }) {
   const total = totals(accounts, settings);
   const [sales, setSales] = useState(salesMemo);
@@ -1021,13 +1021,13 @@ function Overview({ games, accounts, settings, onSaved }) {
   );
 }
 
-// Когда алмазы аккаунта последний раз прочитал скрипт (или что не смог прочитать) - чтобы старое число не выглядело свежим
+// When the account's diamonds were last read by the script (or that it could not read) - so that an old number does not look fresh
 function DiamondsStamp({ account }) {
   const ok = account.diamonds_ok_at ? new Date(account.diamonds_ok_at) : null;
   const fail = account.diamonds_fail_at ? new Date(account.diamonds_fail_at) : null;
   if (!ok && !fail) return null;
   const full = (d) => d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-  // коротко: сегодня - только время, иначе «27.11 13:33»; подробности - во всплывающей подсказке
+  // short: today - only the time, otherwise "27.11 13:33"; details - in a tooltip
   const short = (d) => (new Date().toDateString() === d.toDateString()
     ? d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
     : `${full(d).replace(',', '')}`);
@@ -1043,8 +1043,8 @@ function DiamondsStamp({ account }) {
   return <span className={`dstamp${old ? ' old' : ''}`} title={`обновлено ${full(ok)}`}>{short(ok)}</span>;
 }
 
-// ---------- Кнопка «Обновить алмазы» ----------
-// Ставит запрос скрипту на ПК, который читает алмазы из уже открытых игр. Меняется только количество.
+// ---------- "Update diamonds" button ----------
+// Puts a request to the script on the PC, which reads diamonds from already open games. Only the amount changes.
 function DiamondsButton({ onUpdated }) {
   const [job, setJob] = useState(null);
   const [err, setErr] = useState('');
@@ -1057,11 +1057,11 @@ function DiamondsButton({ onUpdated }) {
       try {
         setJob(await api.diamondsStatus());
       } catch {
-        /* следующая попытка позже */
+        /* the next attempt later */
       }
     };
     const t = setInterval(poll, 3000);
-    // Пока вкладка в фоне, браузер сильно замедляет таймеры - при возврате на вкладку обновляем статус сразу
+    // While the tab is in the background the browser slows timers down a lot - on return to the tab refresh the status at once
     const onBack = () => {
       if (document.visibilityState === 'visible') poll();
     };
@@ -1101,7 +1101,7 @@ function DiamondsButton({ onUpdated }) {
   const click = async () => {
     setErr('');
     try {
-      // запрос сразу забирает агент v3 на ПК (без открытия gamelauncher:// и подтверждений браузера)
+      // the request is picked up at once by the v3 agent on the PC (without opening gamelauncher:// and browser confirmations)
       setJob(await api.diamondsRequest());
     } catch (e) {
       setErr(e.message);
@@ -1146,7 +1146,7 @@ function DiamondsButton({ onUpdated }) {
   );
 }
 
-// ---------- Кабинет ----------
+// ---------- Cabinet ----------
 function Dashboard({ user, onLogout }) {
   const cached = useRef(readCache()).current;
   const [accounts, setAccounts] = useState(cached?.accounts || []);
@@ -1184,8 +1184,8 @@ function Dashboard({ user, onLogout }) {
     load();
   }, [load]);
 
-  // Игры: те, что созданы со своими настройками, плюс те, у которых уже есть аккаунты
-  // Порядок: избранные первыми, затем по ручному порядку, затем по алфавиту
+  // Games: those created with their own settings, plus those that already have accounts
+  // Order: favorites first, then by manual order, then alphabetically
   const favMap = settings.game_favs || {};
   const orderMap = settings.game_order || {};
   const games = [...new Set([...Object.keys(settings.game_fees || {}), ...accounts.map((a) => a.game)])].sort(
@@ -1281,7 +1281,7 @@ export default function App() {
     try {
       localStorage.removeItem(CACHE_KEY);
     } catch {
-      /* ничего */
+      /* nothing */
     }
     setUser(null);
     setAuthed(false);

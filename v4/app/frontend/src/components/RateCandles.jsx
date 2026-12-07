@@ -11,10 +11,10 @@ const dmShort = (key) => {
   return `${d}.${m}`;
 };
 
-// Группируем продажи этой игры по дням и считаем open/high/low/close по полю «Курс ФП» на момент продажи.
-// Текущий настроенный курс всегда подмешивается как последняя («сегодняшняя») свеча —
-// если за сегодня продаж ещё не было, курс просто добавляется отдельной свечой с открытием на уровне вчерашнего закрытия.
-// Если истории продаж вообще нет — получаем ровно одну свечу с текущим курсом.
+// Group this game's sales by day and compute open/high/low/close of the "FP rate" field at the time of the sale.
+// The currently configured rate is always mixed in as the last ("today's") candle -
+// if there were no sales today, the rate is simply added as a separate candle opening at yesterday's close.
+// If there is no sales history at all, exactly one candle with the current rate results.
 function buildCandles(sales, game, currentRate, server) {
   const rows = (sales || [])
     .filter((s) => s.game === game && Number(s.rate) > 0 && (!server || (s.server || '') === server))
@@ -61,7 +61,7 @@ function buildCandles(sales, game, currentRate, server) {
   return candles;
 }
 
-const N = 12; // как в «Заработке» на обзоре: последние 12 периодов
+const N = 12; // as in "Earnings" on the overview: the last 12 periods
 const MON_MS = 86400000;
 const startOfWeek = (key) => {
   const [y, m, d] = key.split('-').map(Number);
@@ -70,7 +70,7 @@ const startOfWeek = (key) => {
   return ymd(x);
 };
 
-// Подписи значений: ровно столько знаков, сколько у курса (до 4)
+// Value labels: exactly as many digits as the rate has (up to 4)
 export default function RateCandles({ game, rate, unit, currency, server }) {
   const [sales, setSales] = useState(null);
   const [period, setPeriod] = useState('day');
@@ -98,7 +98,7 @@ export default function RateCandles({ game, rate, unit, currency, server }) {
   const candles = buildCandles(sales, game, rate, server);
   if (candles.length === 0) return null;
 
-  // Периоды: дни с изменениями курса или недели (берём закрытие последнего дня периода), последние 12
+  // Periods: days with rate changes or weeks (take the close of the period's last day), the last 12
   let rows;
   if (period === 'week') {
     const map = new Map();
@@ -121,7 +121,7 @@ export default function RateCandles({ game, rate, unit, currency, server }) {
   const closes = rows.map((r) => r.close);
   const hi = Math.max(...closes);
   const lo = Math.min(...closes);
-  // Столбики начинаются не от нуля, иначе разница курса была бы незаметна: низ шкалы чуть ниже минимума
+  // Bars do not start from zero, otherwise the rate difference would be invisible: the bottom of the scale is slightly below the minimum
   const floor = hi === lo ? Math.max(0, lo * 0.5) : Math.max(0, lo - (hi - lo) * 0.6);
   const span = Math.max(hi - floor, 1e-9);
   const hOf = (v) => Math.max(3, ((H - padB - padT) * (v - floor)) / span);
@@ -129,7 +129,7 @@ export default function RateCandles({ game, rate, unit, currency, server }) {
   const last = rows[rows.length - 1];
   const prev = rows.length > 1 ? rows[rows.length - 2] : null;
   const trend = prev ? (last.close >= prev.close ? 'up' : 'down') : '';
-  // Пустые слоты слева, чтобы последний столбик стоял справа, как в «Заработке»
+  // Empty slots on the left, so that the last bar stands on the right, as in "Earnings"
   const offset = N - rows.length;
 
   return (

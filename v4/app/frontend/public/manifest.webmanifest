@@ -1,7 +1,7 @@
 {
   "name": "Game Tracker",
   "short_name": "GameTracker",
-  "description": "Личный кабинет игровых аккаунтов и продаж",
+  "description": "Personal cabinet of game accounts and sales",
   "lang": "ru",
   "start_url": "/",
   "scope": "/",

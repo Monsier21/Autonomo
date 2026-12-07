@@ -8,8 +8,8 @@ const MAX_FILES = 10;
 const MAX_SIZE = 10 * 1024 * 1024;
 const PREVIEWABLE = /^image\/(png|jpeg|gif|webp|bmp)$/;
 
-// Окно «Продано»: показывает, что будет записано, и принимает 0–10 необязательных файлов.
-// Файлы можно вставить из буфера (Ctrl+V), перетащить или выбрать. Продажа записывается по кнопке подтверждения.
+// "Sold" window: shows what will be recorded and accepts 0–10 optional files.
+// Files can be pasted from the clipboard (Ctrl+V), dragged in or picked. The sale is recorded by the confirmation button.
 export default function SoldModal({ account, currency, settings, onClose, onDone }) {
   const [items, setItems] = useState([]); // { id, file, url }
   const [note, setNote] = useState('');
@@ -35,15 +35,15 @@ export default function SoldModal({ account, currency, settings, onClose, onDone
     usdRate: settings.usd_rate,
   });
 
-  // Сколько продаём «Чистыми» — по умолчанию вся доступная сумма (как будто продаём всё),
-  // округлённая так же, как она показана в таблице и сводке (иначе поле и сводка расходятся
-  // на копейки: например, сводка 18,3, а поле — 18,27). Максимум для ввода — то же округлённое число.
+  // How much "Net" we sell - by default the whole available amount (as if selling everything),
+  // rounded the same way as shown in the table and the summary (otherwise the field and the summary differ
+  // by cents: for example, summary 18.3 and field 18.27). The input maximum is the same rounded number.
   const netCap = roundAmount(fullR.net, settings.rate_unit);
   const [netValue, setNetValue] = useState(String(netCap));
   const netNum = Number(String(netValue).replace(',', '.'));
   const netValid = Number.isFinite(netNum) && netNum > 0 && netNum <= netCap + 0.005;
 
-  // Если введено полное (округлённое) значение «Чистыми» — продаём всё «Грязными» без остатка от округления
+  // If the full (rounded) "Net" value is entered - sell all "Gross" without the rounding remainder
   const isFull = netValid && netNum >= netCap - 1e-9;
   const soldGross = netValid ? (isFull ? fullGross : Math.min(grossFromNet(netNum, settings.fee_percent), fullGross)) : 0;
   const r = calc({
@@ -85,7 +85,7 @@ export default function SoldModal({ account, currency, settings, onClose, onDone
         continue;
       }
       seq.current += 1;
-      // Скриншоты из буфера приходят с именем image.png, даём им понятное имя
+      // Screenshots from the clipboard arrive named image.png, give them a clear name
       const file =
         !f.name || f.name === 'image.png'
           ? new File([f], `screenshot-${seq.current}.png`, { type: f.type || 'image/png' })
