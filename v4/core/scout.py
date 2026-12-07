@@ -18,16 +18,13 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 from .ai import AiAgent
+from .layout import NEWS, TITLE
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
       "Accept": "application/json"}
 NM = "https://forum.netmarble.com/api/game/{game}/official/forum/{forum}"
-SOURCES = {
-    "rf": {"kind": "netmarble", "game": "rfnext", "forum": "rfonlinenext_gl", "menus": [13, 19], "lang": "en_US"},
-    "vampir": {"kind": "netmarble", "game": "thered", "forum": "vampir_gb", "menus": [6], "lang": "en_US"},
-    "l2m": {"kind": "plaync", "board": "l2mru/board/notice"},
-}
-TITLES = {"rf": "RF", "vampir": "Vampir", "l2m": "L2M"}
+SOURCES = NEWS
+TITLES = TITLE
 CANDIDATE = re.compile(r"maintenance|техработ|технические работы|профилактик|обслуживани|patch|патч|server|сервер", re.I)
 TZ = {"UTC": 0, "GMT": 0, "МСК": 3, "MSK": 3, "KST": 9, "PST": -8, "PDT": -7, "CET": 1, "CEST": 2, "EET": 2,
       "EEST": 3, "KYIV": None, "КИЕВ": None, "LOCAL": None}

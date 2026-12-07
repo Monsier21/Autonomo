@@ -16,6 +16,7 @@ import numpy as np
 from PIL import Image
 
 from . import safedel
+from .layout import GAMES
 from .vision import Screen
 
 KEEP = 2
@@ -334,7 +335,7 @@ class Tester:
         from .collector import SKILLS
         from .rehearsal import rehearse, KNOWN_DIVERGENT
         ready = {(s["game"], s["id"]) for s in SKILLS if s["status"] != "record" and s.get("rehearse", True)} | \
-            {(g, "offline") for g in ("rf", "vampir", "l2m")}
+            {(g, "offline") for g in GAMES}
         recs = [d for d in sorted(glob.glob(os.path.join(self.base, "training", "recordings", "*_*_*")))
                 if os.path.exists(os.path.join(d, "steps.json")) and tuple(os.path.basename(d).split("_")[:2]) in ready]
         bad = []

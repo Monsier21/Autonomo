@@ -12,6 +12,8 @@ import time
 
 import psutil
 
+from .layout import SHORT_BY_LOG
+
 NO_WINDOW = 0x08000000
 
 
@@ -235,7 +237,7 @@ WEAK_SHORT = [(r"клик вслепую|тап вслепую", "клик вс�
 def weak_label(k):
     """Слабое место коротко: «L2M l2m_tap2: клик вслепую»."""
     import re as _re
-    game = next((s for w, s in (("Lineage2M", "L2M"), ("RF Online", "RF"), ("Vampir", "Vampir")) if w in k), "")
+    game = next((s for w, s in SHORT_BY_LOG.items() if w in k), "")
     scr = _re.search(r"'([a-z0-9_]+)'", k)
     what = next((s for rx, s in WEAK_SHORT if _re.search(rx, k)), k[:60])
     return " ".join(x for x in (game, scr.group(1) if scr else "") if x) + (": " if game or scr else "") + what

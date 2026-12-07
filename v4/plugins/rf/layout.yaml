@@ -37,3 +37,6 @@ skills:
   - {"id": "auction_relist", "title": "Аукцион: «Все заново» (перевыставить, комиссия)", "status": "learn", "label": "аукцион"}
   - {"id": "chests", "title": "Инвентарь: открыть сундуки", "status": "record", "label": null}
   - {"id": "dismantle", "title": "Инвентарь: разбор предметов", "status": "learn", "label": null}
+
+red_dot: [210, 76, 76]         # цвет точки-уведомления (ровная заливка)
+news: {kind: netmarble, game: rfnext, forum: rfonlinenext_gl, menus: [13, 19], lang: en_US}

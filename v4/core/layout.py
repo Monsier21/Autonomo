@@ -6,6 +6,7 @@
 """
 import glob
 import os
+import re
 
 import yaml
 
@@ -53,6 +54,26 @@ ICON_DY = _per_game("icon_dy")
 DOT_BOX = _per_game("dot_box")
 EXIT_BTN = _per_game("exit_btn")
 WORLD = _per_game("world", list)          # списки, как раньше
+RED_DOT = _per_game("red_dot")            # цвет точки-уведомления
+NEWS = _per_game("news", dict)            # где игра публикует объявления (Разведчик)
+
+
+def _log_titles():
+    """Полное имя игры, как в строках журнала («RF Online», «Lineage2M»): title из plugins/<игра>/game.yaml."""
+    out = {}
+    for g in _D:
+        try:
+            with open(os.path.join(ROOT, g, "game.yaml"), encoding="utf-8") as f:
+                out[g] = (yaml.safe_load(f) or {}).get("title") or TITLE[g]
+        except OSError:
+            out[g] = TITLE[g]
+    return out
+
+
+LOG_TITLE = _log_titles()
+SHORT_BY_LOG = {LOG_TITLE[g]: TITLE[g] for g in _D}      # «Lineage2M» -> «L2M» и т. п.
+_alt = "|".join(re.escape(x) for x in sorted({*LOG_TITLE.values(), *TITLE.values()}, key=len, reverse=True))
+NAME_RX = "(?:" + _alt + ")"                            # любое имя игры в тексте журнала
 
 # навыки Сборщика: сначала системные (уход в офлайн) всех игр, потом остальные по играм - порядок как в приложении
 _sk = [(g, dict(s, game=g)) for g, d in _D.items() for s in (d.get("skills") or [])]

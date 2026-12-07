@@ -13,6 +13,8 @@ import re
 import shutil
 import time
 
+from .layout import GAMES, NAME_RX
+
 DAY = 86400
 
 from plugins.l2m.crew import Storekeeper, TimeKeeper  # noqa: E402,F401  (помощники L2M - в плагине L2M)
@@ -54,7 +56,7 @@ class LogReader:
     @staticmethod
     def key(msg):
         """Предупреждение без чисел и имён окон - чтобы одно и то же в разных окнах считалось одним."""
-        m = re.sub(r"\b(L2M|Vampir|RF|l2m|rf)\s+[^\s:«»(),-]+", r"\1 *", msg)
+        m = re.sub(r"\b(" + NAME_RX + r"|" + "|".join(GAMES) + r")\s+[^\s:«»(),-]+", r"\1 *", msg)
         m = re.sub(r"\d+", "#", m)
         return m.strip()[:100]
 

@@ -6,6 +6,8 @@
 """
 import numpy as np
 
+from .layout import RED_DOT
+
 
 def red_mask(a, rmin=150, gmax=75, bmax=80, dom=110):
     r, g, b = a[..., 0].astype(np.int16), a[..., 1].astype(np.int16), a[..., 2].astype(np.int16)
@@ -13,7 +15,7 @@ def red_mask(a, rmin=150, gmax=75, bmax=80, dom=110):
 
 
 # Цвет точки-уведомления в каждой игре (точки залиты ровным цветом) - снят с ваших снимков.
-COLORS = {"rf": (210, 76, 76), "vampir": (201, 16, 31), "l2m": (182, 4, 5)}
+COLORS = RED_DOT
 
 
 def color_mask(a, color, tol=22):

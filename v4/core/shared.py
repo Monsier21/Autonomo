@@ -6,6 +6,8 @@
   * is_sleep_text / sleep_screen - спящий экран игры;
   * TUNING - темп (паузы, наведение, ожидание списка): правится в config.ini [speed], без правок кода."""
 import time
+
+from .layout import GAMES
 from .errors import Stopped
 
 # Ники в заголовках окон часто «стилизованы»: казахские и латинские буквы-двойники, цифры вместо букв (Мұха, Өтто, 06aHa).
@@ -91,8 +93,8 @@ def sleep_screen(ctx, game, win, h, kind, grab_pil=None):
     """Спящий экран, который не «почти чёрный» (Vampir: шар и яркая линия по центру): по картинке-якорю игры или по
     тексту. Одно определение для Сборщика и чтения алмазов."""
     try:
-        names = [n for n in (("v_sleep", "economy") if kind == "vampir" else ("rf_sleep", "rf_done") if kind == "rf" else ())
-                 if n in game.anchors]
+        from autonomo import plugins
+        names = [n for n in (plugins.get(kind).sleep_anchors if kind in GAMES else ()) if n in game.anchors]
         n, _ = game.detect(ctx.grab(), win, h, names) if names else (None, 0)
         if n:
             return True

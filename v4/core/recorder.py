@@ -21,6 +21,7 @@ import threading
 import time
 
 from . import reddots
+from .layout import OCR_SCALE, TITLE
 
 user32 = ctypes.windll.user32 if hasattr(ctypes, "windll") else None   # тесты - не на Windows
 VK_LBUTTON, VK_RBUTTON, VK_ESCAPE = 0x01, 0x02, 0x1B
@@ -40,7 +41,6 @@ def key_name(vk):
         return f"F{vk - 0x6F}"
     return f"vk{vk:02X}"
 GA_ROOT = 2
-TITLE = {"rf": "RF", "vampir": "Vampir", "l2m": "L2M"}
 
 
 def _down(vk):
@@ -267,7 +267,7 @@ class Recorder:
         ocr = self.ctx.ocr
         if ocr and ocr.available:
             words = []
-            for ln in ocr.read(win_img, 2 if self.game == "l2m" else 1):
+            for ln in ocr.read(win_img, OCR_SCALE.get(self.game, 1)):
                 for wd in ln.get("words") or []:
                     words.append([wd["text"], int(wd["x"]), int(wd["y"]), int(wd["w"]), int(wd["h"])])
             step["ocr"] = words

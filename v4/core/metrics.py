@@ -7,6 +7,8 @@ import json
 import os
 import re
 
+from .layout import GAMES, LOG_TITLE, SHORT_BY_LOG, TITLE, game
+
 GUESS = {                       # точность: каждое такое событие - агент не узнал, а угадал или повторил
     "blind": r"вслепую",
     "retry": r"попытка [2-9] из|с \d-й попытки|повторю|вторая попытка|ещё раз",
@@ -27,15 +29,13 @@ HUMAN = {                       # автономность: человек по�
     "manual": r"вручную|сами\b|зайдите",        # только в предупреждениях/ошибках
 }
 STAGES = [                      # этап длится от своей отметки до следующей отметки (или конца прогона)
-    ("RF", r"^--- RF Online: попытка 1 из"),
-    ("Vampir", r"^--- Vampir: попытка 1 из"),
-    ("L2M основной", r"^--- Lineage2M: попытка 1 из"),
-    ("L2M шестерёнка", r"иду по строкам шестерёнки"),
+    *[(game(g).get("stage_name", TITLE[g]), rf"^--- {re.escape(LOG_TITLE[g])}: попытка 1 из") for g in GAMES],
+    *[tuple(m) for g in GAMES for m in (game(g).get("stage_marks") or [])],
     ("алмазы", r"^алмазы: (читаю|\d+ прочитаны во время цикла)"),
 ]
 ENDS = [r"ПОЛНЫЙ ЦИКЛ v3 закончен", r"^алмазы: отправлено \d+ из"]
-CLIENT_OK = re.compile(r"^(RF Online|Vampir|Lineage2M) клиент \d+: ГОТОВО за (\d+) с")
-SHORT = {"RF Online": "RF", "Vampir": "Vampir", "Lineage2M": "L2M"}
+CLIENT_OK = re.compile(r"^(" + "|".join(re.escape(x) for x in LOG_TITLE.values()) + r") клиент \d+: ГОТОВО за (\d+) с")
+SHORT = SHORT_BY_LOG
 
 
 def _ts(s):

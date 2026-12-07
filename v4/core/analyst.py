@@ -15,6 +15,8 @@ import json
 import os
 import re
 
+from .layout import NAME_RX
+
 KNOWN = [  # (шаблон, причина, что поправить)
     (r"экран не узнан", "незнакомый экран (новое окно/событие игры)",
      "Оператор спросит вас в приложении (уровень «Предлагает»); после ответа запомнит"),
@@ -113,7 +115,7 @@ class Analyst:
                 return
             lines = [f"🔎 Почему сбой · {title}", ""]
             for it in items[:3]:
-                prob = re.sub(r"^(Lineage2M|RF Online|Vampir|запуск L2M):?\s*", "", it["problem"])[:90]
+                prob = re.sub(r"^(" + NAME_RX + r"|запуск " + NAME_RX + r"):?\s*", "", it["problem"])[:90]
                 lines.append(f"• {prob}" + (f" ×{it['count']}" if it["count"] > 1 else ""))
                 if it["cause"]:
                     lines.append(f"  → {it['cause'][:110]}")
@@ -145,7 +147,7 @@ class Predictor:
         dead_days = collections.Counter((g, c) for g, c, _ in deaths)
         maint = collections.Counter()
         for e in ev:
-            m = re.search(r"(?:техработы|Разведчик).*?(RF|Vampir|L2M|Lineage2M)", e.get("msg", ""))
+            m = re.search(r"(?:техработы|Разведчик).*?(" + NAME_RX + ")", e.get("msg", ""))
             if m and "техработ" in e.get("msg", ""):
                 maint[(m.group(1), e["_t"].strftime("%a"), e["_t"].hour)] += 1
         warns = []

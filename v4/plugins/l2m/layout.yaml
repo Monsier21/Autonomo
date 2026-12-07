@@ -33,3 +33,9 @@ skills:
   - {"id": "souls", "title": "Открытие душ", "status": "learn", "label": null}
   - {"id": "alchemy", "title": "Алхимия", "status": "learn", "label": null, "rehearse": false}
   - {"id": "auction", "title": "Аукцион «Продано»: получить алмазы", "status": "learn", "label": "аукцион"}
+
+red_dot: [182, 4, 5]
+news: {kind: plaync, board: l2mru/board/notice}
+stage_marks:                      # доп. этапы прогона для метрик: [название, строка журнала (regex)]
+  - ["L2M шестерёнка", "иду по строкам шестерёнки"]
+stage_name: L2M основной          # имя основного этапа прогона в метриках (по умолчанию - title)

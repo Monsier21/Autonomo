@@ -41,3 +41,6 @@ skills:
 
 # другие подписи раздела меню для того же навыка
 extra_labels: {"особое": "events"}
+
+red_dot: [201, 16, 31]
+news: {kind: netmarble, game: thered, forum: vampir_gb, menus: [6], lang: en_US}

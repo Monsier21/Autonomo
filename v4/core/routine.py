@@ -78,7 +78,7 @@ def run_window(col, hooks, g, h, nick):
                 # 29.11 (ваше правило): сумка полна - не ходим по остальным разделам впустую, сразу освобождаем место
                 rest = [lb for lb in todo if lb not in st.done and lb not in st.starved]
                 st.starved.extend(rest)
-                col.log(f"сборщик: L2M {nick} - сумка полна: остальные разделы ({', '.join(rest)}) отложены, "
+                col.log(f"сборщик: {TITLE[g]} {nick} - сумка полна: остальные разделы ({', '.join(rest)}) отложены, "
                         "сначала освобождаю место")
                 break
             st.done.add(label)
