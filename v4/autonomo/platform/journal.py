@@ -33,6 +33,7 @@ class StepLog:
         self.last_any = time.time()
         self.stopped = False
         self.notable = []          # для итога прогона: нет реакции / «НЕ подтверждено» / предупреждения
+        self.ok_after = {}         # (ник, что) -> номер шага последнего «подтверждено»: позже исправилось само
         self.t = None
         self._lock = threading.Lock()
 
@@ -81,6 +82,8 @@ class StepLog:
             rec = dict(rec, n=n, t=time.strftime("%H:%M:%S"))
             if (rec.get("react") is False) or (rec.get("src") == "verify" and not rec.get("ok")):
                 self.notable.append(dict(rec, frames=[f"{n:04d}_a.jpg" if before else None, f"{n:04d}_b.jpg" if after else None]))
+            elif rec.get("src") == "verify" and rec.get("ok"):
+                self.ok_after[(rec.get("nick"), rec.get("what"))] = n
             try:
                 self.q.put_nowait((rec, before, after))
             except queue.Full:
@@ -147,6 +150,7 @@ class StepLog:
         with self._lock:
             self.stopped = False
             self.notable = []
+            self.ok_after = {}
             self.dir = None
             self.n = 0
             self.lost = 0
@@ -228,8 +232,14 @@ def summarize(sl, max_tg=6):
     """(строки для Telegram, путь summary.md) по notable журнала шагов. Ничего не решает - только собирает."""
     if not (sl and sl.enabled and sl.dir):
         return [], None
-    items, seen = [], {}
+    items, seen, fixed = [], {}, []
+    ok_after = getattr(sl, "ok_after", {}) or {}
     for r in sl.notable:
+        if r.get("src") == "verify" and ok_after.get((r.get("nick"), r.get("what")), 0) > (r.get("n") or 0):
+            # 07.12: «почта» НЕ подтверждена, агент зашёл ещё раз и потом подтвердил - это не «требует внимания»
+            fixed.append(f"{r.get('t')} {r.get('nick')}: {r.get('what')} - сначала НЕ подтверждено "
+                         f"({r.get('detail')}), потом исправлено повторным заходом")
+            continue
         if r.get("src") == "verify":
             key = ("v", r.get("nick"), r.get("what"))
             text = f"{r.get('nick')}: {r.get('what')} - НЕ подтверждено ({r.get('detail')})"
@@ -257,6 +267,8 @@ def summarize(sl, max_tg=6):
             for i in items:
                 fr = ", ".join(i["frames"]) or (f"кадры у шага {i['n']:04d}" if i["n"] else "")
                 f.write(f"- {i['t']} {i['text']}" + (f" (x{i['count']})" if i["count"] > 1 else "") + (f" - {fr}" if fr else "") + "\n")
+            if fixed:
+                f.write(f"\n## Исправлено само: {len(fixed)}\n\n" + "".join(f"- {x}\n" for x in fixed))
     except Exception:
         path = None
     tg = [i["text"][:140] + (f" (x{i['count']})" if i["count"] > 1 else "") for i in items[:max_tg]]

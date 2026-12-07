@@ -108,3 +108,16 @@ def test_summarize_empty_without_run(tmp_path):
     assert S.summarize(None) == ([], None)
     os.makedirs(tmp_path / "shots")
     assert S.summarize(StepLog(str(tmp_path))) == ([], None)
+
+
+def test_summarize_fixed_later_not_attention(tmp_path):
+    import core.steplog as S
+    os.makedirs(tmp_path / "shots")
+    sl = StepLog(str(tmp_path))
+    sl.step({"src": "verify", "nick": "Lakemoredi", "what": "«почта»", "ok": False, "detail": "точка появилась"}, None, b"f")
+    sl.step({"src": "verify", "nick": "1715", "what": "«почта»", "ok": False, "detail": "точка осталась"}, None, b"f")
+    sl.step({"src": "verify", "nick": "Lakemoredi", "what": "«почта»", "ok": True, "detail": "точка погасла"})
+    tg, path = S.summarize(sl)
+    assert len(tg) == 1 and tg[0].startswith("1715: «почта»")
+    txt = open(path, encoding="utf-8").read()
+    assert "Требует внимания: 1" in txt and "Исправлено само: 1" in txt and "Lakemoredi" in txt
