@@ -1180,7 +1180,12 @@ class Agent:
             for g in ("rf", "vampir"):
                 if games is not None and g not in games:
                     continue
-                lst = [(n, h) for n, h in acc.get(g, []) if force or self.registry.offline_left(g, n, max_age=20 * 3600) is None]
+                # 07.12: значения, прочитанные до исправлений (Vampir брал таймер подземелья, RF не дочитывал время), - не верим
+                fix_ts = {"vampir": 1796626440, "rf": 1796631600}.get(g, 0)        # 07.12 08:54 и 10:20 (Киев)
+                def _stale(n):
+                    v = self.registry._left().get(f"{g}|{n}")
+                    return not v or v[1] < fix_ts or self.registry.offline_left(g, n, max_age=20 * 3600) is None
+                lst = [(n, h) for n, h in acc.get(g, []) if force or _stale(n)]
                 if lst:
                     want[g] = lst
             if want:
