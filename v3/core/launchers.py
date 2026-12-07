@@ -1381,9 +1381,26 @@ class Launchers:
                 st = "running"
             if not st:
                 unk += 1
+                if unk % 8 == 0:
+                    # 07.12 07:03-07:11: Purple только что запустился, обновился и перерисовал окно - тот же экран «Мои игры»
+                    # 8 мин не узнавался по старому окну, а вторая попытка (окно найдено заново) узнала его сразу.
+                    # Не узнаём - ищем окно Purple заново и ставим на место
+                    ph2 = self.find_launcher(PURPLE_EXE, 600, 400, 90, PURPLE_PATH)
+                    if ph2:
+                        if ph2 != ph:
+                            self.log(f"запуск L2M: окно Purple сменилось ({ph} -> {ph2}) - работаю с новым")
+                        ph = ph2
+                        if self.win.is_min(ph) or self.win.is_max(ph):
+                            self.win.restore(ph)
+                        self.win.move(ph, 726, 349, 1266, 820)
+                        self.log.sleep(0.8)
                 if unk == 30:
                     shot = self.log.shot(self.grab(), "unknown_purple")
-                    self.log("запуск L2M: экран Purple не распознан 30 циклов", level="warn", shot=shot)
+                    try:
+                        diag = f" (окно {ph}, место {self.win.rect(ph)}, на переднем плане {self.win.foreground() == ph})"
+                    except Exception:
+                        diag = ""
+                    self.log("запуск L2M: экран Purple не распознан 30 циклов" + diag, level="warn", shot=shot)
                     on_unknown(None, 0, shot, "")
                 self.log.sleep(1.5)
                 continue

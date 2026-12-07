@@ -2034,6 +2034,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             for label in still:
                 if label not in todo:
                     self._verify(g, h, nick, f"«{label}»", False, "точка появилась после сбора (в начале не видели)")
+                    if g == "l2m" and label == "почта" and not getattr(self, "_mail_second", False):
+                        self._mail_retry = True               # 07.12 Thyone: письмо пришло во время сбора - заберём в конце окна
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
@@ -2435,6 +2437,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
                      f"{self.full_text(dlg or [])[:160]}", level="warn")
             return None
         left = self._left_from(dlg)
+        if not left:
+            self.log(f"запас офлайна: RF {nick} - время в окне не прочитано; вижу: {self.full_text(dlg)[:200]}", level="warn")
         # 06.12 (ваш кадр): в окне «Выйти из игры?» кнопки «Нет» / «Да» / «Режим вне игры» - «Отмена» там нет, а прежний
         # запасной путь (back) мог промахнуться рядом с «Да» (выход из игры). Жмём только «Нет» или «Отмена»; нет их -
         # крестик самого окна-вопроса справа вверху. «Да» и «Режим вне игры» не трогаем никогда.

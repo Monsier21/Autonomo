@@ -530,7 +530,11 @@ class L2MMixin:
                             t = re.sub(r"\s+", " ", (ln.get("text") or "").strip())
                             t = re.sub(r"^[^\w+]+|[^\w)]+$", "", t)
                             m = re.match(r"^\+(\d+)\s+(.+)$", t)
-                            if m and len(m.group(2)) >= 4 and guide.lookup(m.group(2).strip()):
+                            if not m and re.fullmatch(r"[А-Яа-яЁё][А-Яа-яЁё ]{4,40}", t):
+                                # 07.12 Hanniba: «Кольцо Гермункуса» - без «+N» и не из справочника; синие буквы в полосе
+                                # названия - это и есть выигранный предмет
+                                m = re.match(r"^()(.+)$", t)
+                            if m and len(m.group(2)) >= 4 and (not m.group(1) or guide.lookup(m.group(2).strip())):
                                 nm = m.group(2).strip()
                                 gd = guide.lookup(nm)
                                 rk = gd[1] if gd else None
@@ -539,7 +543,7 @@ class L2MMixin:
                                         rk = self._itemcat().rank(norm_name(nm))
                                     except Exception:
                                         rk = None
-                                found.append((int(m.group(1)), nm, rk or "blue"))     # синий текст = синий грейд
+                                found.append((int(m.group(1) or 0), nm, rk or "blue"))     # синий текст = синий грейд
                                 break
                     except Exception as e_:
                         if isinstance(e_, Stopped):

@@ -348,6 +348,12 @@ class Agent:
 
     def _finish(self, rid, t_run, ok, summary, ready=None, total=None):
         """Итог прогона в приложение + метрики табло качества (считаются по журналу этого прогона)."""
+        try:                                           # журнал шагов: прогон кончился - кадры ожидания больше не пишем
+            from core import steplog
+            if steplog.INSTANCE is not None:
+                steplog.INSTANCE.stop()
+        except Exception:
+            pass
         try:                                           # списки окон в меню трея кэшируются - после прогона обновляем
             if self.icon:
                 self.icon.update_menu()
@@ -451,6 +457,12 @@ class Agent:
             ok, summary = False, ""
             rid = self.api.run_start(kind, source)
             self.log.run_id = rid
+            try:                                       # журнал шагов: своя папка на каждый прогон (и на полный цикл)
+                from core import steplog
+                if steplog.INSTANCE is not None:
+                    steplog.INSTANCE.reset()
+            except Exception:
+                pass
             import datetime as _dt
             t_run = _dt.datetime.now().replace(microsecond=0)
             try:

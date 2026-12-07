@@ -107,3 +107,14 @@ def test_mail_again_waits_rest_of_minute_and_claims(tmp_path):
     assert c._mail_again("l2m", 1, "1715") == 1
     assert calls == ["почта"] and 35 < slept[0] <= 42
     assert c.stats["verify"][-1]["ok"] is True
+
+
+def test_mail_dot_appeared_during_run_also_retries(tmp_path):
+    c = _c(tmp_path)
+    c.back = lambda *a, **k: None
+    c.close_menu = lambda *a, **k: None
+    c.menu_open = lambda g, h: [("m", [])]
+    c.dotted = lambda g, h, lines: ["почта"]
+    c._mail_second = False
+    c._verify_menu("l2m", 1, "Thyone", ["бонусы"], {"бонусы"}, [])
+    assert c._mail_retry is True
