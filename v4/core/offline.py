@@ -15,7 +15,8 @@ import ctypes
 import re
 import time
 
-GAME_TITLES = {"l2m": "L2M", "rf": "RF", "vampir": "Vampir"}
+from .layout import GAMES
+
 
 
 def user_idle_sec():
@@ -36,7 +37,7 @@ class OfflineWatch:
     def __init__(self, runner, registry, api, log, notify, submit, busy, hours, idle=user_idle_sec):
         self.r, self.reg, self.api, self.log = runner, registry, api, log
         self.notify, self.submit, self.busy = notify, submit, busy
-        self.hours = hours                  # {"l2m": 12, "rf": 8, "vampir": 8}
+        self.hours = hours                  # {игра: часы}
         self.idle = idle
         self.seen = {}                      # (g, ник) -> окно было в прошлый раз
         self.off_before = None              # {(g, ник)} в офлайне в прошлый раз
@@ -47,20 +48,20 @@ class OfflineWatch:
 
     # ---------- есть ли окно аккаунта ----------
     def present(self, g, nick, slot):
-        """True/False - окно есть/нет; None - не знаем (RF без записи в карте запуска)."""
+        """True/False - окно есть/нет; None - не знаем (игра без ника в заголовке и без записи в карте запуска)."""
         ws = self.r.raw_clients(g)
-        if g == "rf":
+        if not self.r.plugin(g).title_has_nick:
             if slot not in (1, 2):
-                return None                  # «открываю сам» у RF без ника в заголовке - не различить
-            h = self.r.map_window("rf", nick, ws)
+                return None                  # «открываю сам» без ника в заголовке - не различить
+            h = self.r.map_window(g, nick, ws)
             if h:
                 return True
-            return False if self._rf_known(nick) else None
+            return False if self._map_known(g, nick) else None
         from .cycle import nick_key
         k = nick_key(nick)
         return any(nick_key(self.r.win_nick(g, h)) == k for h in ws)
 
-    def _rf_known(self, nick):
+    def _map_known(self, g, nick):
         try:
             import configparser
             with open(self.r.map_file, "rb") as fb:
@@ -68,12 +69,12 @@ class OfflineWatch:
             enc = "utf-16" if head[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
             cp = configparser.ConfigParser()
             cp.read(self.r.map_file, encoding=enc)
-            return bool(cp.get(self.r.games["rf"].exe.lower(), nick.lower(), fallback=""))
+            return bool(cp.get(self.r.games[g].exe.lower(), nick.lower(), fallback=""))
         except Exception:
             return False
 
     def accounts(self):
-        for g in ("l2m", "rf", "vampir"):
+        for g in GAMES:
             for nick, slot in self.reg.all_accounts(g):
                 yield g, nick, slot
 
@@ -88,7 +89,7 @@ class OfflineWatch:
             h = left / 60                       # точное время с экрана игры, а не примерное
             why += f", запас по игре {left // 60} ч {left % 60} мин"
         u = self.reg.set_offline(g, nick, h, why)
-        self.log(f"офлайн-кач: {GAME_TITLES[g]} {nick} - {why}, не открываю до {self.until_text(u)}")
+        self.log(f"офлайн-кач: {self.r.short(g)} {nick} - {why}, не открываю до {self.until_text(u)}")
         return u
 
     def mark_closed(self, source="кнопка"):
@@ -117,7 +118,7 @@ class OfflineWatch:
                 {"id": "relaunch", "label": "🔁 Это вылет - открыть снова", "action": "relaunch", "args": {}}]
         r = self.api._req("POST", "/api/agent/ai/decisions", {
             "agent": "offline", "key": f"{g}:{nick}", "mode": "suggest",
-            "question": (f"{GAME_TITLES[g]} {nick}: окно закрылось, пока вы были за ПК - похоже, вы отправили его в офлайн-кач. "
+            "question": (f"{self.r.short(g)} {nick}: окно закрылось, пока вы были за ПК - похоже, вы отправили его в офлайн-кач. "
                          f"Не открываю до {self.until_text(u)}. Верно?"),
             "answer": {"action": "offline", "args": {}, "why": "окно закрылось при вашей активности за ПК",
                        "options": opts, "suggested": "offline", "ask": True}}, timeout=20)
@@ -135,7 +136,7 @@ class OfflineWatch:
             act = "offline" if d["status"] == "right" else ((d.get("correction") or {}).get("action") or "relaunch")
             if act == "relaunch":
                 self.reg.set_offline(p["g"], p["nick"], None)
-                self.log(f"офлайн-кач: {GAME_TITLES[p['g']]} {p['nick']} - вы ответили «это вылет», открываю")
+                self.log(f"офлайн-кач: {self.r.short(p['g'])} {p['nick']} - вы ответили «это вылет», открываю")
                 self.submit("check", "вы ответили: это вылет")
         self.pending = left
 
@@ -169,12 +170,12 @@ class OfflineWatch:
         return None
 
     def nick_of(self, g, h):
-        """Аккаунт окна: L2M/Vampir - ник в заголовке; RF - по карте запуска (у RF ника в заголовке нет)."""
-        if g != "rf":
+        """Аккаунт окна: L2M/Vampir - ник в заголовке; без ника в заголовке - по карте запуска."""
+        if self.r.plugin(g).title_has_nick:
             return self.r.win_nick(g, h)
         ws = self.r.raw_clients(g)
         for nick, slot in self.reg.all_accounts(g):
-            if self.r.map_window("rf", nick, ws) == h:
+            if self.r.map_window(g, nick, ws) == h:
                 return nick
         return None
 
@@ -185,7 +186,7 @@ class OfflineWatch:
             h = ctypes.windll.user32.GetForegroundWindow()
         except Exception:
             return
-        g = next((g for g in ("rf", "vampir", "l2m") if h in set(self.r.raw_clients(g))), None)
+        g = next((g for g in GAMES if h in set(self.r.raw_clients(g))), None)
         ocr = self.r.ctx.ocr
         if not g or not (ocr and ocr.available):
             return
@@ -202,7 +203,7 @@ class OfflineWatch:
             if key != getattr(self, "_last_left", None):
                 self._last_left = key
                 name = self.reg.set_offline_left(g, nick, mins)
-                self.log(f"офлайн-кач: {GAME_TITLES[g]} {name} - в окне игры запас офлайна {mins // 60} ч {mins % 60} мин")
+                self.log(f"офлайн-кач: {self.r.short(g)} {name} - в окне игры запас офлайна {mins // 60} ч {mins % 60} мин")
 
     def tick(self):
         now = time.time()
@@ -236,10 +237,10 @@ class OfflineWatch:
                 if user_here:
                     u = self.put(g, nick, "окно закрыто вами")
                     off_now.add((g, nick))
-                    self.notify(f"💤 {GAME_TITLES[g]} {nick} · офлайн до {self.until_text(u)}\n"
+                    self.notify(f"💤 {self.r.short(g)} {nick} · офлайн до {self.until_text(u)}\n"
                                 "вы закрыли окно; если это вылет - «Открыть снова» в приложении")
                 else:
-                    self.log(f"офлайн-кач: {GAME_TITLES[g]} {nick} - окно пропало, пока вас не было за ПК (вылет?)",
+                    self.log(f"офлайн-кач: {self.r.short(g)} {nick} - окно пропало, пока вас не было за ПК (вылет?)",
                              level="warn")
         # офлайн закончился (или вы нажали «вернуть») - проверка откроет окна
         if self.off_before is not None:
@@ -248,7 +249,7 @@ class OfflineWatch:
             slots = {(g, n): sl for g, n, sl in self.accounts()}
             back = [(g, n) for g, n in back if self.present(g, n, slots.get((g, n))) is not True]
             if back:
-                names = ", ".join(f"{GAME_TITLES[g]} {n}" for g, n in back)
+                names = ", ".join(f"{self.r.short(g)} {n}" for g, n in back)
                 # 30.11: сами окна больше не открываем - запуск только по вашей команде (раньше проверка откладывалась
                 # «вы за ПК», а в Telegram писало «открываю»)
                 self.log(f"офлайн-кач: закончился у {names} - окна сами не открываю, запуск по вашей команде")
@@ -270,7 +271,7 @@ class OfflineWatch:
                 continue
             self.cleared[(g, nick)] = now
             self.reg.set_offline(g, nick, None)
-            self.log(f"офлайн-кач: {GAME_TITLES[g]} {nick} - окно заведено, отметку «офлайн кончился» снял")
+            self.log(f"офлайн-кач: {self.r.short(g)} {nick} - окно заведено, отметку «офлайн кончился» снял")
 
     def dialog_loop(self):
         """Раз в 2 с, только пока вы за ПК, агент ничего не делает и на переднем плане окно игры:
@@ -300,10 +301,10 @@ class OfflineWatch:
 
     def lines(self):
         """Строки для итогов в Telegram: «💤 L2M до 01:16: 06aHa, 1715, Hanniba» (по игре и времени)."""
-        return self.group([(g, n, u) for g in ("rf", "vampir", "l2m") for n, u in self.reg.offline(g).items()])
+        return self.group([(g, n, u) for g in GAMES for n, u in self.reg.offline(g).items()])
 
     def group(self, items):
         groups = {}
         for g, n, u in sorted(items, key=lambda x: x[2]):
             groups.setdefault((g, self.until_text(u)), []).append(n)
-        return [f"💤 {GAME_TITLES[g]} до {t}: {', '.join(ns)}" for (g, t), ns in groups.items()]
+        return [f"💤 {self.r.short(g)} до {t}: {', '.join(ns)}" for (g, t), ns in groups.items()]

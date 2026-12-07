@@ -6,12 +6,12 @@
 import os
 import time
 
-GAME_IDS = {"rf": "rf", "vampir": "vampir", "l2m": "l2m"}
+from .layout import GAMES
 
 
 def game_id(name):
     n = (name or "").lower().replace(" ", "")
-    for key in ("rf", "vampir", "l2m"):
+    for key in GAMES:
         if n.startswith(key):
             return key
     return None

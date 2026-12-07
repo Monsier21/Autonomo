@@ -37,6 +37,13 @@ class Runner:
     def win_nick(self, g, h):
         return self.titles[h][1]
 
+    def plugin(self, g):
+        import autonomo.plugins as P
+        return P.get(g)
+
+    def short(self, g):
+        return self.plugin(g).short or g
+
 
 class Log:
     def __call__(self, *a, **k):
