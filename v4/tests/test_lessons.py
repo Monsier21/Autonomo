@@ -34,9 +34,9 @@ def test_r1_no_skip_on_unread_number_or_threshold():
 
 def test_r2_vampir_diamond_uses_row_parser():
     """R2: алмазы Vampir - только строка «Обычный алмаз», общий поиск первой строки с цифрами не используем."""
-    cyc = _src("core/cycle.py")
+    cyc = _src("core/cycle.py") + _src("plugins/vampir/diamonds.py")   # 07.12: чтение алмазов Vampir - в плагине
     assert "DO.parse_digits(" not in cyc
-    assert "DO.parse_digits_row(" in cyc
+    assert "DO.parse_digits_row(" in _src("plugins/vampir/diamonds.py")
 
 
 def test_r3_rf_reader_prefers_longest_prefix():

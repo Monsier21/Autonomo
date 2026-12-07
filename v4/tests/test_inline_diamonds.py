@@ -15,7 +15,8 @@ def mk():
     tg = [(1, "RF Online", "Brinisbar", "x", "#1", "rf"), (2, "L2M", "Муха", "y", "Муха", "l2m")]
     r.diamond_targets = lambda: tg
     r.target_window = lambda kind, match, nick=None: {"rf": 11, "l2m": 22}[kind]
-    r.read_rv_diamond = lambda idx, g, n, k, h: f"алмазы {g} / {n}: отправлено: 5 | 200 ok"
+    r.read_rf_diamond = lambda idx, g, n, h, k="rf": f"алмазы {g} / {n}: отправлено: 5 | 200 ok"
+    r.read_vampir_diamond = lambda idx, g, n, h, k="vampir": f"алмазы {g} / {n}: отправлено: 5 | 200 ok"
     r.read_l2m_diamond = lambda idx, g, n, h: (_ for _ in ()).throw(AssertionError("L2M уже прочитан"))
     r.settled = []
     r.settle_window = lambda k, h, **kw: r.settled.append(h)

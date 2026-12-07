@@ -27,6 +27,30 @@ class L2MPlugin(GamePlugin, GameHooks):
     def skills(self):
         return []
 
+    # ---------- алмазы (фасад для Runner) ----------
+    diamonds_defer_unseen_inline = True      # во время цикла панели не видно (телепорт) - дочитает конец цикла
+    diamonds_settle_after_inline = False     # L2M сам засыпает после расписания
+
+    def read_diamonds(self, runner, idx, game, nick, h, inline=False):
+        if not inline:
+            return runner.read_l2m_diamond(idx, game, nick, h)
+        # L2M сразу после запуска расписания часто ещё телепортируется (панели не видно) - первая неудача
+        # тихая: ждём, пока экран успокоится, и читаем ещё раз; снова нет - дочитает конец цикла
+        runner._quiet_dia = True
+        try:
+            line = runner.read_l2m_diamond(idx, game, nick, h)
+            if not ("отправлено:" in line or "проба:" in line or "отложено:" in line):
+                pace = getattr(runner.ctx, "pace", None)
+                x, y, w, hh = runner.win.rect(h)
+                if pace:
+                    pace.stable((x, y, w, hh), h, timeout=8.0)
+                else:
+                    runner.log.sleep(4.0)
+                line = runner.read_l2m_diamond(idx, game, nick, h)
+        finally:
+            runner._quiet_dia = False
+        return line
+
     # ---------- крючки прогона окна ----------
     def prepare(self, col, g, h):
         # 29.11: окно осталось на результате алхимии - сначала довести его (тёмная анимация похожа на сон)

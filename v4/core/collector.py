@@ -1536,9 +1536,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             return cache[g]
         hooks = None
         try:
-            from autonomo.plugins import discover
-            base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            hooks = discover([os.path.join(base, "plugins")], log=self.log).get(g)
+            from autonomo.plugins import get
+            hooks = get(g, log=self.log)
         except Exception as e:
             if isinstance(e, Stopped):
                 raise

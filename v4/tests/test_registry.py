@@ -127,7 +127,8 @@ def test_diamonds_one_window_at_a_time(tmp_path, monkeypatch):
     r.games = {"l2m": object(), "rf": object()}
     titles[7] = "RF ONLINE NEXT"
     r.win = type("W", (), {"title": staticmethod(lambda h: titles[h])})()
-    r.read_rv_diamond = lambda idx, g, n, k, h: (order.append(("rv", idx, h)) or f"алмазы {g} / {n}: отправлено: 5 | 200")
+    r.read_rf_diamond = lambda idx, g, n, h, k="rf": (order.append(("rv", idx, h)) or f"алмазы {g} / {n}: отправлено: 5 | 200")
+    r.read_vampir_diamond = lambda idx, g, n, h, k="vampir": (order.append(("rv", idx, h)) or f"алмазы {g} / {n}: отправлено: 5 | 200")
     r._diamond_http = lambda *a: (200, "")
     r.read_l2m_diamond = lambda idx, g, n, h: (order.append(("l2m", idx, h)) or f"алмазы {g} / {n}: отправлено: {idx} | 200")
     r.raw_clients = lambda g: [7] if g == "rf" else [1, 2]

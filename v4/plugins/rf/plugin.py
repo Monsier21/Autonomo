@@ -26,6 +26,10 @@ class RFPlugin(GamePlugin, GameHooks):
     def skills(self):
         return []
 
+    # ---------- алмазы (фасад для Runner) ----------
+    def read_diamonds(self, runner, idx, game, nick, h, inline=False):
+        return runner.read_rf_diamond(idx, game, nick, h)
+
     # ---------- крючки прогона окна ----------
     def before_menu(self, col, g, h, nick, st):
         only = getattr(col, "only", None)

@@ -40,3 +40,14 @@ def discover(paths: List[str], log: Optional[Callable[..., None]] = None) -> Dic
                 if log:
                     log(f"plugin '{name}' skipped: {e!r}", level="warn")
     return found
+
+
+_CACHE: Dict[str, Dict[str, GamePlugin]] = {}
+DEFAULT_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugins")
+
+
+def get(game: str, root: str = DEFAULT_ROOT, log: Optional[Callable[..., None]] = None) -> Optional[GamePlugin]:
+    """Plugin of one game (discovered once per process and cached). None - no such plugin."""
+    if root not in _CACHE:
+        _CACHE[root] = discover([root], log=log)
+    return _CACHE[root].get(game)

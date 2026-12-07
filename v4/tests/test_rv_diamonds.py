@@ -55,14 +55,14 @@ def _runner(tmp_path, kind, crop, at, ocr_text=None):
 
 def test_rf_reads_top_row_and_sends(tmp_path):
     r, calls = _runner(tmp_path, "rf", os.path.join(D, "rf_1030.png"), (923, 88))
-    line = r.read_rv_diamond(1, "RF online", "Brinisbar", "rf", 1)
+    line = r.read_rf_diamond(1, "RF online", "Brinisbar", 1)
     assert line.startswith("алмазы RF online / Brinisbar: отправлено: 1030"), line
     assert ("PUT", "/api/diamonds", {"game": "RF online", "nickname": "Brinisbar", "amount": 1030}) in calls
 
 
 def test_vampir_opens_list_and_reads(tmp_path):
     r, calls = _runner(tmp_path, "vampir", os.path.join(D, "vampir_360.png"), (1060, 288), "Обычный алмаз\n360")
-    line = r.read_rv_diamond(3, "Vampir", "Brinisbar", "vampir", 1)
+    line = r.read_vampir_diamond(3, "Vampir", "Brinisbar", 1)
     assert line.startswith("алмазы Vampir / Brinisbar: отправлено: 360"), line
     assert ("click", 1486, 80) in calls
 
@@ -77,7 +77,7 @@ def test_vampir_label_only_then_value_from_right_crop(tmp_path):
         # широкая вырезка (вся строка) - только подпись; узкая правая (число) - «1 871»
         return [{"text": "Обычный алмаз"}] if pil.size[0] > 1000 else [{"text": "1 871"}]
     r.ctx.ocr.read = staticmethod(read)
-    line = r.read_rv_diamond(3, "Vampir", "Hanniba", "vampir", 1)
+    line = r.read_vampir_diamond(3, "Vampir", "Hanniba", 1)
     assert line.startswith("алмазы Vampir / Hanniba: отправлено: 1871"), line
     assert ("PUT", "/api/diamonds", {"game": "Vampir", "nickname": "Hanniba", "amount": 1871}) in calls
 
@@ -85,7 +85,7 @@ def test_vampir_label_only_then_value_from_right_crop(tmp_path):
 def test_vampir_label_only_and_no_value_still_fails_not_guesses(tmp_path):
     r, calls = _runner(tmp_path, "vampir", os.path.join(D, "vampir_360.png"), (1060, 288), "Обычный алмаз")
     r.ctx.ocr.read = staticmethod(lambda pil: [{"text": "Обычный алмаз"}] if pil.size[0] > 1000 else [])
-    line = r.read_rv_diamond(3, "Vampir", "Hanniba", "vampir", 1)
+    line = r.read_vampir_diamond(3, "Vampir", "Hanniba", 1)
     assert "НЕ РАСПОЗНАНО" in line
 
 

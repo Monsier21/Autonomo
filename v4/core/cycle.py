@@ -19,6 +19,8 @@ from .shared import nick_key, _LOOK   # noqa: F401  (одно определен
 from .errors import GameTimeout, Stopped
 from plugins.l2m.runner import L2MRunnerMixin
 from plugins.vampir.runner import VampirRunnerMixin
+from plugins.rf.diamonds import RFDiamondsMixin
+from plugins.vampir.diamonds import VampirDiamondsMixin
 from plugins.launchers.purple.launcher import profiles_from_cfg
 
 
@@ -46,7 +48,7 @@ class Context:
                     + (f"\nТекст на экране: {txt[:300]}" if txt else "") + "\nСкрипт пробует дальше.", shot)
 
 
-class Runner(L2MRunnerMixin, VampirRunnerMixin):
+class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsMixin):
     # офлайн-кач (переопределяет агент): значения по умолчанию на уровне класса
     watch_all = None
     is_off = staticmethod(lambda g, n: False)
@@ -96,6 +98,14 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin):
         self.map_file = cfg.get("paths", "clients_map", fallback=os.path.join(base, "clients_map.ini"))
 
     # ---------- окна клиентов ----------
+    def plugin(self, g):
+        """Плагин игры (plugins/<игра>/plugin.py) - через него Runner делает то, что у каждой игры своё."""
+        from autonomo.plugins import get
+        p = get(g, log=getattr(self, "log", None))
+        if p is None:
+            raise RuntimeError(f"нет плагина игры {g}")
+        return p
+
     def win_nick(self, g, h):
         """Ник из заголовка окна (Vampir: «VAMPIR - Ник», L2M: «Lineage2M l Ник»); у RF ника в заголовке нет."""
         t = self.win.title(h)
@@ -498,32 +508,16 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin):
                     continue
                 if self.target_window(kind, match, nick) != h:
                     continue
-                if kind == "l2m":
-                    # L2M сразу после запуска расписания часто ещё телепортируется (панели не видно) - первая неудача
-                    # тихая: ждём, пока экран успокоится, и читаем ещё раз; снова нет - дочитает конец цикла
-                    self._quiet_dia = True
-                    try:
-                        line = self.read_l2m_diamond(idx, game, nick, h)
-                        if not ("отправлено:" in line or "проба:" in line or "отложено:" in line):
-                            pace = getattr(self.ctx, "pace", None)
-                            x, y, w, hh = self.win.rect(h)
-                            if pace:
-                                pace.stable((x, y, w, hh), h, timeout=8.0)
-                            else:
-                                self.log.sleep(4.0)
-                            line = self.read_l2m_diamond(idx, game, nick, h)
-                    finally:
-                        self._quiet_dia = False
-                else:
-                    line = self.read_rv_diamond(idx, game, nick, kind, h)
+                plug = self.plugin(kind)
+                line = plug.read_diamonds(self, idx, game, nick, h, inline=True)
                 good = "отправлено:" in line or "проба:" in line or "отложено:" in line
-                if not good and "НЕ РАСПОЗНАНО" in line and kind == "l2m":
+                if not good and "НЕ РАСПОЗНАНО" in line and plug.diamonds_defer_unseen_inline:
                     self.log(f"алмазы {game} / {nick}: во время цикла не видно (телепорт/загрузка) - дочитаю в конце")
                     return
                 self.log(line.replace(" | ", " ").split(' {"')[0] + " (во время цикла)", level="info" if good else "warn")
                 if good:
                     st["done"][idx] = line
-                if kind != "l2m":
+                if plug.diamonds_settle_after_inline:
                     self.settle_window(kind, h, fresh=True)
                 return
         except Exception as e:
@@ -937,20 +931,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin):
                 continue
             if self.is_off(kind, nick):
                 return None
-            if kind == "l2m":
-                return self.read_l2m_diamond(idx, game, nk, h)
-            return self.read_rv_diamond(idx, game, nk, kind, h)
+            return self.plugin(kind).read_diamonds(self, idx, game, nk, h)
         return None
 
-    # области чтения - как в первой версии (координаты окна при размере ww x wh)
-    DIAMOND_KINDS = {
-        "rf": {"ww": 2576, "wh": 1408,
-               "rects": [[923, 88, 175, 45], [923, 37, 175, 45], [923, 55, 175, 45], [923, 19, 175, 45],
-                         [923, 108, 175, 45], [923, 126, 175, 45]],
-               "alt": {"open": [1603, 57], "rect": [1440, 100, 520, 60], "opts": [[4, 190], [3, 190], [2, 160]]}},
-        "vampir": {"ww": 2576, "wh": 1408, "rect": [1060, 288, 520, 60], "rect_val": [1380, 288, 200, 60], "open": [1486, 80],
-                   "opts": [[4, 190], [3, 190], [2, 160]]},
-    }
 
     def _ocr_text(self, pil, lang=None):
         ocr = self.ctx.ocr
@@ -963,180 +946,6 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin):
         if not ocr or not ocr.available:
             return ""
         return "\n".join(l["text"] for l in ocr.read(pil))
-
-    def read_rv_diamond(self, idx, game, nick, kind, h):
-        """RF / Vampir: тот же способ, что в первой версии (шаблоны цифр RF, OCR строки «Обычный алмаз» Vampir),
-        но внутри агента: окно на место -> разбудить если спит -> прочитать -> отправить."""
-        from . import diamond_ocr as DO
-        from . import l2m_diamonds as L2
-        K = self.DIAMOND_KINDS[kind]
-        tag = f"алмазы {game} / {nick}: "
-        tpl = os.path.join(os.path.dirname(self.base), "rf_digits.txt")
-        gd = self.games[kind]
-        self.win.activate(h)
-        self.log.sleep(0.3)
-        gd.normalize(self.win, h)
-        wx, wy, ww, wh = self.win.rect(h)
-        sx, sy = ww / K["ww"], wh / K["wh"]
-        P = lambda x, y: (wx + round(x * sx), wy + round(y * sy))
-
-        def crop(r, scr=None):
-            X, Y = P(r[0], r[1])
-            return (scr or self.ctx.grab()).crop(X, Y, round(r[2] * sx), round(r[3] * sy))
-
-        def window():
-            return self.ctx.grab().crop(wx, wy, ww, wh)
-
-        def wake():
-            self.wake(kind, h)
-
-        def vampir_list_open():
-            scr = self.ctx.grab()
-            lo, hi, n = 255, 0, 0
-            for x, y in [[1300, 181], [1300, 238], [1300, 311], [1250, 262], [1350, 262], [1060, 262], [1100, 205],
-                         [1400, 205], [1500, 262]]:
-                px = scr.pixel(*P(x, y))
-                if px is not None:
-                    m = int(max(px[:3]))
-                    lo, hi, n = min(lo, m), max(hi, m), n + 1
-            return n >= 7 and hi < 50 and hi - lo <= 14
-
-        st = {"clicked": False, "alt": 0, "alt_open": False}
-        raws = []
-
-        def read_rf():
-            scr = self.ctx.grab()
-            for r in K["rects"]:
-                a = crop(r, scr)
-                if a is None:
-                    continue
-                d = DO.rf_tpl(a, tpl)
-                raws.append(d or "-")
-                if DO.valid(d):
-                    return d
-            return ""
-
-        def read_rf_alt():
-            alt = K["alt"]
-            for i in range(4):
-                if i >= 1 and not st["alt_open"] and st["alt"] < 2 and i in (1, 3):
-                    self.log(f"  {tag}значения в верхней строке нет - раскрываю список по кружку i")
-                    self.ctx.inp.click(*P(*alt["open"]))
-                    st["alt"] += 1
-                    st["clicked"] = True
-                if i >= 1:
-                    self.log.sleep(0.7)
-                a = crop(alt["rect"])
-                if a is None:
-                    continue
-                res, txt = "", ""
-                for sc, thr in alt["opts"]:
-                    txt = self._ocr_text(DO.binarize(a, thr=thr, scale=sc), "en")
-                    if "лмаз" in txt:
-                        st["alt_open"] = True
-                    res = DO.alt_digits_line(txt)
-                    if res:
-                        break
-                if not res:
-                    txt = self._ocr_text(DO.binarize(a, thr=190, scale=4))
-                    if "лмаз" in txt:
-                        st["alt_open"] = True
-                    res = DO.alt_digits_line(txt)
-                raws.append("i:" + txt.replace("\n", " ")[:40])
-                if DO.valid(res):
-                    st["alt_open"] = True
-                    return res
-            return ""
-
-        def read_vampir(do_open=True):
-            if do_open and not vampir_list_open():
-                self.ctx.inp.click(*P(*K["open"]))
-                st["clicked"] = True
-                self.log.sleep(0.35)
-            a = crop(K["rect"])
-            if a is None:
-                return ""
-            first = ""
-            for sc, thr in K["opts"]:
-                txt = self._ocr_text(DO.binarize(a, thr=thr, scale=sc))
-                raws.append(txt.replace("\n", " ")[:40] or "-")
-                d = DO.parse_digits_row(txt)
-                if not d and DO.row_has_label(txt):
-                    # 01.12 13:57 Hanniba (1 871): подпись читается, число - нет (большой разрыв, тысячи с пробелом): читаем
-                    # правую часть строки отдельно и склеиваем цифры. Дальше действует та же сверка двух проходов
-                    b = crop(K["rect_val"])
-                    if b is not None:
-                        # 01.12 15:01: русский OCR на узкой вырезке с числом отдаёт пустоту (на кадре число отлично читается
-                        # другим движком) - пробуем английский распознаватель цифр и большие поля вокруг числа
-                        for lg, pd in ((None, 12), ("en", 12), ("en", 50), (None, 50)):
-                            txt2 = self._ocr_text(DO.binarize(b, thr=thr, scale=sc, pad=pd), lg)
-                            raws.append(f"v{lg or 'ru'}{pd}:" + (txt2.replace("\n", " ")[:20] or "-"))
-                            d = DO.parse_value_only(txt2)
-                            if d:
-                                break
-                        if not d:
-                            # OCR движка число не отдаёт совсем - читаем цифры по эталонам шрифта (core/vdigits.py)
-                            from . import vdigits
-                            t_ = vdigits.read(b)
-                            raws.append("tpl:" + (t_ or "-"))
-                            d = t_ if DO.valid(t_) else ""
-                if not d:
-                    continue
-                if not first:
-                    first = d
-                    continue
-                if d != first:
-                    return ""          # проходы не совпали - не угадываем
-                break
-            return first if DO.valid(first) else ""
-
-        def sleep_screen():
-            from .shared import sleep_screen as _ss
-            return _ss(self.ctx, gd, self.win, h, kind, lambda: self._ocr_text(self.ctx.grab().pil(wx, wy, ww, wh)))
-
-        img = window()
-        woke = False
-        if img is not None and L2.asleep(img):
-            wake()
-            woke = True
-        read = read_rf if kind == "rf" else read_vampir
-        val = read()
-        if not val and not woke:
-            if sleep_screen():
-                self.wake(kind, h, force=True)
-            else:
-                wake()
-            woke = True
-            val = read()
-        if not val and kind == "vampir" and not st["clicked"]:
-            self.ctx.inp.click(*P(*K["open"]))           # список сочли раскрытым, а числа нет - кликаем принудительно
-            st["clicked"] = True
-            self.log.sleep(0.35)
-            val = read_vampir(False)
-        if not val and kind == "rf":
-            val = read_rf_alt()
-        tries = 0
-        while not val and tries < 4:                    # цифры могли закрыть всплывающим сообщением - ждём и читаем снова
-            tries += 1
-            self.log.sleep(1.0)
-            val = read() or (read_rf_alt() if kind == "rf" and st["alt"] < 3 else "")
-        if kind == "rf" and val and not st["alt_open"]:
-            # верхняя строка RF: число принимаем, только если второе чтение совпало (после пробуждения картинка дорисовывается)
-            self.log.sleep(0.3)
-            again = read_rf()
-            if again != val:
-                self.log.sleep(0.5)
-                val2 = read_rf()
-                val = val2 if val2 and val2 == again else ""
-        if not val:
-            shot = self._diamond_shot(window(), kind)
-            self.log(f"{tag}не прочитано (чтения: {raws[-6:]})", level="warn", shot=shot)
-            self._diamond_http("PUT", "/api/diamonds/fail", {"game": game, "nickname": nick, "reason": "число не распознано"})
-            return tag + "НЕ РАСПОЗНАНО, ничего не отправлено"
-        def reread():
-            v = read()
-            return int(v) if v else None
-        return self._diamond_send(idx, game, nick, int(val), reread=reread, shot=window)
 
     @staticmethod
     def diamond_suspicious(amount, last):
@@ -1292,10 +1101,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin):
                 self._diamond_http("PUT", "/api/diamonds/fail", {"game": game, "nickname": nick, "reason": "окно игры не найдено"})
             else:
                 try:
-                    if kind == "l2m":
-                        line = self.read_l2m_diamond(idx, game, nick, h)
-                    else:
-                        line = self.read_rv_diamond(idx, game, nick, kind, h)
+                    line = self.plugin(kind).read_diamonds(self, idx, game, nick, h)
                 except Exception as e:
                     if isinstance(e, Stopped):
                         raise

@@ -83,6 +83,15 @@ class GamePlugin(ABC):
     def read_currency(self, ctx: SkillContext) -> Optional[int]:
         return None
 
+    # --- transitional runner facade (the agent's current Runner calls these instead of `if game == ...`) ---
+    # Read the premium currency of one window and report it to the app. Returns the agent's log line
+    # ("... отправлено: N ..." / "... НЕ РАСПОЗНАНО ..."). inline=True: the window has just reached farming.
+    diamonds_defer_unseen_inline = False     # "not recognised" during the launch cycle -> retry at the end, quietly
+    diamonds_settle_after_inline = True      # after an inline read put the window back to power-saving
+
+    def read_diamonds(self, runner: Any, idx: int, game: str, nick: str, h: Any, inline: bool = False) -> str:
+        return ""
+
     def offline_left(self, ctx: SkillContext) -> Optional[int]:
         """Offline farming time left, minutes."""
         return None
