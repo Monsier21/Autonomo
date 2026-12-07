@@ -118,12 +118,12 @@ def test_login_prompt_is_skipped_and_reported():
     L._pu_lines = lambda ph, *a, **k: [(t.lower(), 0, 0) for t in texts["v"]]
     assert L.pu_login_prompt(1)
     said = []
-    L.notify = lambda t: said.append(t)
+    L.say = lambda t, *a, **k: said.append(t)
     L._pu_escape = lambda: texts.update(v=[])            # Esc закрыл окно входа
     L.grab = lambda: None
     L.log.shot = lambda *a: None
     L.pu_dismiss_login(1, "Thyone")
-    assert said and "Thyone" in said[0] and "пароль" in said[0]
+    assert said and said[0].id == "launchers.purple.launcher.l2m_purple_asks_to_sign"
 
 
 def test_mail_key():

@@ -45,7 +45,7 @@ def sim(gid, frames, rect, back, expect):
     ok = ClientRun(g, 1, 1, ctx).run(total_sec=120)
     print(f'{gid}: {"ДОШЁЛ ДО ЦЕЛИ" if ok else "НЕ ДОШЁЛ"} за {int(time.time()-t)} с; клики v3: {ctx.clicks}')
     print(f'      клики v1/v2 (эталон): {expect}')
-    for l in open(os.path.join(ctx.log.base, 'v3_log.txt'), encoding='utf-8'): print('      |', l.rstrip()[21:])
+    for l in open(os.path.join(ctx.log.base, 'agent_log.txt'), encoding='utf-8'): print('      |', l.rstrip()[21:])
     return ok
 
 if __name__ == '__main__':

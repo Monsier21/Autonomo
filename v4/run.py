@@ -6,7 +6,7 @@ from agent import BASE, Agent, single_instance  # noqa: F401
 if __name__ == "__main__":
     kind = sys.argv[1] if len(sys.argv) > 1 else "check"
     if not single_instance():
-        print("Агент v3 уже запущен - используйте меню в трее.")
+        print("Агент уже запущен - используйте меню в трее.")
         sys.exit(1)
     a = Agent()
     if kind == "check":

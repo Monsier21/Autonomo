@@ -192,9 +192,12 @@ def test_app_copy_has_no_secrets_or_personal_data():
     if not os.path.isdir(app):
         return
     bad = []
-    for root, dirs, files in os.walk(app):
-        dirs[:] = [d for d in dirs if d != "node_modules"]
-        for f in files:
+    # the app now runs from here, so git-ignored runtime files (.env, dumps) exist; only what git tracks is published
+    import subprocess
+    tracked = subprocess.check_output(["git", "ls-files", "app"], cwd=ROOT, text=True).split("\n")
+    for rel in filter(None, tracked):
+        root, f = os.path.split(os.path.join(ROOT, rel))
+        for _ in (0,):
             p = os.path.join(root, f)
             if f == ".env" or ".bak" in f or (f.endswith(".sql") and f != "init.sql"):
                 bad.append(p)

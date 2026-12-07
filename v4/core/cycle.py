@@ -76,7 +76,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         if self.launch.rows_mode and 1 not in self.launch.PU_PROFILES:
             self.log(T("cycle.purple_config_ini_purple_has"), level="warn")
         # order of L2M characters for launches and checks (top to bottom)
-        self.l2m_order = [x.strip() for x in cfg.get("l2m", "order", fallback="").split(",") if x.strip()]
+        self.l2m_order = [x.strip() for x in cfg.get("l2m", "characters", fallback=cfg.get("l2m", "order", fallback="")).split(",") if x.strip()]
         self.launch.l2m_order = self.l2m_order
         try:
             self.launch.launch_ahead = int(cfg.get("purple", "launch_ahead", fallback="1").strip() or 1)
@@ -112,7 +112,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return self.plugin(g).nick_from_title(self.win.title(h)) or ""
 
     def order_key(self, g, nick):
-        """Position of the nick in the character order (for L2M - [l2m] order in config.ini); unknown ones go last."""
+        """Position of the nick in the character order (for L2M - [l2m] characters in config.ini); unknown ones go last."""
         order = getattr(self, "l2m_order", None)
         if not self.plugin(g).ordered_by_nick or not order:
             return 0
@@ -627,7 +627,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 + ("" if source.startswith("по кнопке") else f"\n{source}"))
         last = fails[-1] if fails else None
         self.ctx.notify(head + "\n\n" + text, last.fail_shot if last else None)
-        with open(os.path.join(self.base, "v3_last_run.txt"), "w", encoding="utf-8") as f:
+        with open(os.path.join(self.base, "last_run.txt"), "w", encoding="utf-8") as f:
             f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n" + text + "\n")
         self.close_launchers()
         if not only and diamonds:
@@ -1026,7 +1026,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             self.log(T("cycle.diamonds_read_during_the_cycle", v=len(res), v2=len(targets)))
         else:
             self.log(T("cycle.diamonds_reading_windows_one_by", v=len(targets)))
-        # L2M - in character order ([l2m] order); the target number (idx) does not change - past values do not get mixed up
+        # L2M - in character order ([l2m] characters); the target number (idx) does not change - past values do not get mixed up
         targets = sorted(targets, key=lambda t: (self.plugin(t[5]).ordered_by_nick,
                                                  self.order_key(t[5], t[2]) if self.plugin(t[5]).ordered_by_nick else t[0]))
         for idx, game, nick, exe, match, kind in targets:

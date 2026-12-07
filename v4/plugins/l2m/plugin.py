@@ -114,7 +114,7 @@ class L2MPlugin(GamePlugin, GameHooks):
     short = "L2M"
     app_name = "L2m"
     window_map = False                       # L2M windows are found by the nick in the title
-    ordered_by_nick = True                   # [l2m] order in config.ini
+    ordered_by_nick = True                   # [l2m] characters in config.ini
     windows_appear_late = True
     cycle_limit_min = 40                     # by the 02-04.12 journals: L2M with 9 windows 20-23 min
     watch_label = "Purple 2"

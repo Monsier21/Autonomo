@@ -84,7 +84,7 @@ class Log:
         if shot:
             ev["shot"] = os.path.basename(shot)
         with self.lock:
-            with open(os.path.join(self.base, "v3_log.txt"), "a", encoding="utf-8") as f:
+            with open(os.path.join(self.base, "agent_log.txt"), "a", encoding="utf-8") as f:
                 f.write(line + "\n")
             with open(os.path.join(self.logdir, now.strftime("%Y-%m-%d") + ".jsonl"), "a", encoding="utf-8") as f:
                 f.write(json.dumps(ev, ensure_ascii=False) + "\n")
@@ -180,7 +180,7 @@ class Log:
                     ev = {"ts": now.astimezone().isoformat(timespec="seconds"), "level": "warn",
                           "msg": f"тишина {int(gap)} с, идёт «{self.cat}»: {where}", **self.ctx}
                     with self.lock:
-                        with open(os.path.join(self.base, "v3_log.txt"), "a", encoding="utf-8") as f:
+                        with open(os.path.join(self.base, "agent_log.txt"), "a", encoding="utf-8") as f:
                             f.write(now.strftime("%Y-%m-%d %H:%M:%S") + "  " + ev["msg"] + "\n")
                         with open(os.path.join(self.logdir, now.strftime("%Y-%m-%d") + ".jsonl"), "a", encoding="utf-8") as f:
                             f.write(json.dumps({**ev, "ts": now.isoformat(timespec="seconds")}, ensure_ascii=False) + "\n")
@@ -221,10 +221,10 @@ class Log:
                         n += 1
                 except OSError:
                     pass
-        txt = os.path.join(self.base, "v3_log.txt")
+        txt = os.path.join(self.base, "agent_log.txt")
         try:
             if os.path.getsize(txt) > 3 * 1024 * 1024:
-                os.replace(txt, os.path.join(self.base, "v3_log_old.txt"))
+                os.replace(txt, os.path.join(self.base, "agent_log_old.txt"))
         except OSError:
             pass
         return n

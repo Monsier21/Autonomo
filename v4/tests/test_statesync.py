@@ -25,7 +25,7 @@ def test_sync_copies_only_newer_state_and_never_code_or_logs(tmp_path):
     assert got == ["collector_memory.json", os.path.join("training", "items", "l2m", "index.json")]
     assert open(v4 / "collector_memory.json").read() == "new"
     assert open(v4 / "shop_memory.json").read() == "v4 newer"
-    assert not (v4 / "v3_log.txt").exists() and not (v4 / "agent.py").exists()
+    assert not (v4 / "agent_log.txt").exists() and not (v4 / "agent.py").exists()
 
 
 def test_push_back_on_stop(tmp_path):

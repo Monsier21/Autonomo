@@ -61,15 +61,15 @@ def last_try(exe, why):
     time.sleep(300)
     p, ok = start(exe)
     if ok:
-        telegram(f"⚠️ Агент v3 поднялся только с повторной попытки через 5 мин ({why}). Проверь журнал.")
+        telegram(f"⚠️ Агент поднялся только с повторной попытки через 5 мин ({why}). Проверь журнал.")
         return
     try:
         p.kill()
     except Exception:
         pass
-    telegram(f"🛑 Агент v3 не запускается ({why}), в том числе после отката и повтора через 5 мин. "
-             "Игры фармят как были, но проверок и алмазов нет. Ошибка - в v3\\v3_crash.txt; "
-             "запусти агента ярлыком «Agent v3» или напиши Claude.")
+    telegram(f"🛑 Агент не запускается ({why}), в том числе после отката и повтора через 5 мин. "
+             "Игры фармят как были, но проверок и алмазов нет. Ошибка - в v4\\agent_crash.txt; "
+             "запусти агента ярлыком «Agent v4» или напиши Claude.")
 
 
 def main():
@@ -87,7 +87,7 @@ def main():
     good = os.path.join(D, "agent_good")
     if not os.path.isdir(good):
         with open(os.path.join(D, "rollback.txt"), "w", encoding="utf-8") as f:
-            f.write("новый агент не запустился, а рабочей копии для отката нет - см. v3_crash.txt")
+            f.write("новый агент не запустился, а рабочей копии для отката нет - см. agent_crash.txt")
         p, ok = start(exe)
         if not ok:
             try:
@@ -104,7 +104,7 @@ def main():
             shutil.copy2(os.path.join(root, fn), dst)
     with open(os.path.join(D, "rollback.txt"), "w", encoding="utf-8") as f:
         f.write(time.strftime("%H:%M") + ": новый код агента не запустился за 2 мин - вернул прошлую рабочую версию "
-                "(ошибка запуска - в v3_crash.txt)")
+                "(ошибка запуска - в agent_crash.txt)")
     p, ok = start(exe)
     if not ok:
         try:

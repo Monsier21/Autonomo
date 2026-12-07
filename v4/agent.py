@@ -206,7 +206,7 @@ class Agent:
         self.pick_jobs = __import__('collections').deque()      # "run selected windows" jobs (from the app)
         self.recorder = Recorder(self.runner, self.ctx, self.log, self.notify, BASE)
         # window queue (a game whose windows go in order) - from the app (numbers 1..9 on accounts); while there are no numbers - from
-        # config.ini [l2m] order. While there is only one such game - one list (runner.l2m_order, the launcher sees the same one)
+        # config.ini [l2m] characters. While there is only one such game - one list (runner.l2m_order, the launcher sees the same one)
         cfg_order = list(self.runner.l2m_order)
         ordered = [g for g in GAMES if plug(g).ordered_by_nick]
 
@@ -1151,7 +1151,7 @@ class Agent:
                 it("Тестировщик: проверить агента на сохранённых экранах", bg(self.tester.run)),
                 it("Разборщик: открыть отчёт по последнему прогону", lambda: self.open_last_report()),
                 it("Кладовщик и Сверщик: что известно сейчас", bg(self.crew_summary)),
-                it("Открыть журнал", lambda: os.startfile(os.path.join(BASE, "v3_log.txt"))),
+                it("Открыть журнал", lambda: os.startfile(os.path.join(BASE, "agent_log.txt"))),
                 it("Открыть папку снимков", lambda: os.startfile(os.path.join(BASE, "shots"))))),
             pystray.Menu.SEPARATOR,
             # --- control ---
@@ -1396,7 +1396,7 @@ if __name__ == "__main__":
         Agent().start("--morning" in sys.argv)
     except Exception:
         # pythonw has no console: write the startup error to a file, otherwise it cannot be seen
-        with open(os.path.join(BASE, "v3_crash.txt"), "a", encoding="utf-8") as f:
+        with open(os.path.join(BASE, "agent_crash.txt"), "a", encoding="utf-8") as f:
             f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n" + traceback.format_exc() + "\n")
-        ctypes.windll.user32.MessageBoxW(None, "Агент v4 не запустился. Подробности: v4\\v3_crash.txt", "Игры v4", 0x10)
+        ctypes.windll.user32.MessageBoxW(None, "Агент v4 не запустился. Подробности: v4\\agent_crash.txt", "Игры v4", 0x10)
         raise

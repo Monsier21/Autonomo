@@ -2,7 +2,7 @@ agent.a_recording_is_already_going: "🎬 Запись уже идёт - сна�
 agent.account_registry_marking_failed: "реестр аккаунтов: разметка не удалась ({e!r})"
 agent.agent_error: "ОШИБКА агента: {tb}"
 agent.agent_restart_from_the_tray: "перезапуск агента из трея"
-agent.agent_v3_started_ocr_app: "=== агент v3 запущен (OCR: {v}, приложение: {v2}, Telegram: {v3}, ИИ: {v4}) ==="
+agent.agent_v3_started_ocr_app: "=== агент запущен (OCR: {v}, приложение: {v2}, Telegram: {v3}, ИИ: {v4}) ==="
 agent.ai_could_not_start_ollama: "ИИ: не удалось запустить Ollama ({e!r})"
 agent.all_windows: "все окна"
 agent.anyway: " (всё равно)"
@@ -243,8 +243,8 @@ cycle.doubtful_the_repeated_reading_gave: "{tag}сомнительно ({sus}), 
 cycle.error_in_game: "ОШИБКА в игре {g}: {e!r}"
 cycle.error_in_the_i_open: "ОШИБКА в окнах «открываю сам» {g}: {e!r}"
 cycle.fewer_windows_than_needed_continuing: "{title}: окон меньше нужного, продолжаю с тем что есть"
-cycle.full_cycle_start: "=== ПОЛНЫЙ ЦИКЛ v3 начат ({source}){only} ==="
-cycle.full_cycle_v3_finished_in: {t: "=== ПОЛНЫЙ ЦИКЛ v3 закончен за {secs} с: готово {ready} из {total} ===", codes: ["run.cycle_end"]}
+cycle.full_cycle_start: "=== ПОЛНЫЙ ЦИКЛ начат ({source}){only} ==="
+cycle.full_cycle_v3_finished_in: {t: "=== ПОЛНЫЙ ЦИКЛ закончен за {secs} с: готово {ready} из {total} ===", codes: ["run.cycle_end"]}
 cycle.game_windows_are_minimised_less: "окна игр свёрнуты ({n}) - меньше нагрузка на видеокарту"
 cycle.in_s: "{title} {n} ({watch_label}): {v} за {v2} с"
 cycle.last_sale: " (последняя продажа {d})"
