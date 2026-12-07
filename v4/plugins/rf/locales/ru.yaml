@@ -1,0 +1,7 @@
+rf.diamonds.no_value_in_the_top: "  {tag}значения в верхней строке нет - раскрываю список по кружку i"
+rf.diamonds.not_read_readings: "{tag}не прочитано (чтения: {v})"
+rf.offline.offline_reserve_rf_after_the: "запас офлайна: RF {nick} - после крестика нет окна «Режим вне игры»; вижу: {v}"
+rf.offline.offline_reserve_rf_the_offline: "запас офлайна: RF {nick} - окно «Режим вне игры» не закрылось"
+rf.offline.offline_reserve_rf_the_time: "запас офлайна: RF {nick} - время в окне не прочитано; вижу: {v}"
+rf.offline.offline_reserve_rf_the_white: "запас офлайна: RF {nick} - белые цифры не прочитаны (мест {v}), OCR дал: {seen}"
+rf.offline.offline_reserve_rf_the_window: "запас офлайна: RF {nick} - в окне нет «Нет»/«Отмена», закрываю крестиком окна-вопроса"

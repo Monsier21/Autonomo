@@ -1,5 +1,6 @@
 """RF: reading diamonds from the panel (RF digit templates, a fallback list by circle i). Moved from core/cycle.py
 (the common read_rv_diamond split by game verbatim: only the RF branches stayed). Runner gets the method through RFDiamondsMixin."""
+from autonomo.i18n import T  # noqa: E402
 import os
 
 from core.errors import Stopped  # noqa: F401
@@ -55,7 +56,7 @@ class RFDiamondsMixin:
             alt = K["alt"]
             for i in range(4):
                 if i >= 1 and not st["alt_open"] and st["alt"] < 2 and i in (1, 3):
-                    self.log(f"  {tag}значения в верхней строке нет - раскрываю список по кружку i")
+                    self.log(T("rf.diamonds.no_value_in_the_top", tag=tag))
                     self.ctx.inp.click(*P(*alt["open"]))
                     st["alt"] += 1
                     st["clicked"] = True
@@ -118,7 +119,7 @@ class RFDiamondsMixin:
                 val = val2 if val2 and val2 == again else ""
         if not val:
             shot = self._diamond_shot(window(), kind)
-            self.log(f"{tag}не прочитано (чтения: {raws[-6:]})", level="warn", shot=shot)
+            self.log(T("rf.diamonds.not_read_readings", tag=tag, v=raws[-6:]), level="warn", shot=shot)
             self._diamond_http("PUT", "/api/diamonds/fail", {"game": game, "nickname": nick, "reason": "число не распознано"})
             return tag + "НЕ РАСПОЗНАНО, ничего не отправлено"
         def reread():

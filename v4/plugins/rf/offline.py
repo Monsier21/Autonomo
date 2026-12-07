@@ -1,4 +1,5 @@
 """RF: the offline remainder in the "Leave the game?" window (the window cross -> read -> "No"). Moved from core/collector.py verbatim."""
+from autonomo.i18n import T  # noqa: E402
 from core.collector_common import Stopped, re  # noqa: F401
 
 
@@ -20,8 +21,7 @@ class RFOfflineMixin:
             if self.phrase(dlg, self._plug("rf").off_go, exact=True):
                 break
         if not (dlg and self.phrase(dlg, self._plug("rf").off_go, exact=True)):
-            self.log(f"запас офлайна: RF {nick} - после крестика нет окна «Режим вне игры»; вижу: "
-                     f"{self.full_text(dlg or [])[:160]}", level="warn")
+            self.log(T("rf.offline.offline_reserve_rf_after_the", nick=nick, v=self.full_text(dlg or [])[:160]), level="warn")
             return None
         left = self._left_from(dlg)
         if not left:
@@ -48,7 +48,7 @@ class RFOfflineMixin:
             left = self._left_rf_white(h, nick, dlg)
         if not left:
             shot = self.log.shot(self.ctx.grab(), "rf_offline_left")      # window frame - to work out what was not read
-            self.log(f"запас офлайна: RF {nick} - время в окне не прочитано; вижу: {self.full_text(dlg)[:200]}", level="warn",
+            self.log(T("rf.offline.offline_reserve_rf_the_time", nick=nick, v=self.full_text(dlg)[:200]), level="warn",
                      shot=shot)
         # 06.12 (your frame): in the "Leave the game?" window the buttons are "No" / "Yes" / "Offline mode" - there is no "Cancel", and the former
         # fallback (back) could miss next to "Yes" (leaving the game). We press only "No" or "Cancel"; if absent -
@@ -59,11 +59,11 @@ class RFOfflineMixin:
             self.click(c[1], c[2], f"RF {nick}: «{c[3].capitalize()}» (остаток {'прочитан' if left else 'не прочитан'}, "
                                    "из игры не выхожу)")
         else:
-            self.log(f"запас офлайна: RF {nick} - в окне нет «Нет»/«Отмена», закрываю крестиком окна-вопроса", level="warn")
+            self.log(T("rf.offline.offline_reserve_rf_the_window", nick=nick), level="warn")
             self.click(x + w * 0.676, y + hh * 0.315, f"RF {nick}: крестик окна «Выйти из игры?»")
         self.log.sleep(1.0)
         if self.win.exists(h) and self.phrase(self.words(g, h), self._plug("rf").off_go, exact=True):
-            self.log(f"запас офлайна: RF {nick} - окно «Режим вне игры» не закрылось", level="warn")
+            self.log(T("rf.offline.offline_reserve_rf_the_offline", nick=nick), level="warn")
         return left
 
     def _left_rf_white(self, h, nick, dlg):
@@ -112,5 +112,5 @@ class RFOfflineMixin:
                 if m_:
                     self.log(f"запас офлайна: RF {nick} - время дочитано по белым цифрам: {m_.group(0)}")
                     return int(m_.group(1)) * 60 + int(m_.group(2))
-        self.log(f"запас офлайна: RF {nick} - белые цифры не прочитаны (мест {len(regs)}), OCR дал: {seen}", level="warn")
+        self.log(T("rf.offline.offline_reserve_rf_the_white", nick=nick, v=len(regs), seen=seen), level="warn")
         return None

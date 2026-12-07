@@ -13,7 +13,7 @@ class L2MMixin:
         try:
             return self.l2m_cards(h, nick, items)
         except SectionStop:
-            self.log(f"сборщик: L2M {nick} открытие карт - закончили по вашему ответу")
+            self.log(T("l2m.skills.collector_l2m_card_opening_finished", nick=nick))
             self.back("l2m", h, 3)
             return 0
     def l2m_cards(self, h, nick, items=(CARDS,)):
@@ -40,7 +40,7 @@ class L2MMixin:
                 # 01.12 08:30: after the "Season pass" the section stayed open, the bag icon did not work and "Card" was typed
                 # into the void. One retry: close the sections, press the bag icon once more (only after a real failure - the cell
                 # counter is not always read, so we do not decide "bag did not open" by it)
-                self.log(f"сборщик: L2M {nick} - «{word}» не ввелось: закрываю разделы и открываю сумку заново (одна попытка)",
+                self.log(T("l2m.skills.collector_l2m_was_not_entered", nick=nick, word=word),
                          level="warn")
                 self.back(g, h, 3)
                 self.click(*self._at(h, L2M_BAG["icon"]), f"L2M {nick}: сумка (значок вверху, повтор)", g, h, where0, "сумка", "nav")
@@ -116,7 +116,7 @@ class L2MMixin:
                     ok_ = True
                     break
             if not ok_:
-                self.log(f"сборщик: L2M {nick} - «{word}» в поиск сумки не ввелось - {what} не открываю", level="warn")
+                self.log(T("l2m.skills.collector_l2m_was_not_entered", nick=nick, word=word, what=what), level="warn")
                 self.trace(f"поиск_{lw}", self.words(g, h), lossless=True)
                 return None
         opened = 0
@@ -150,7 +150,7 @@ class L2MMixin:
                     self._word_empty = True
                     break
                 fx, fy = self._at(h, self._slot_pt(slot))
-                self.log(f"сборщик: L2M {nick} - {what}: список дообновился - клетка не пустая, открываю")
+                self.log(T("l2m.skills.collector_l2m_the_list_has", nick=nick, what=what))
             one_ = "карта" if what == "карт" else "душа"   # caption and learning key (for cards - as before, learned)
             if not self.dclick(fx, fy, f"L2M {nick}: {one_} в клетке {slot + 1} - открыть",
                                g, h, where, "открыть карту" if what == "карт" else "открыть душу", "claim"):
@@ -158,13 +158,13 @@ class L2MMixin:
             self.log.sleep(0.4)
             self.words(g, h, region=(0.15, 0.10, 0.85, 0.25), fast=True)     # red line "Cannot use... bag overfull"
             if getattr(self, "_bag_full", False):
-                self.log(f"сборщик: L2M {nick} - {what}: сумка переполнена, открыть нечем - не тапаю экран призыва")
+                self.log(T("l2m.skills.collector_l2m_the_bag_is", nick=nick, what=what))
                 break
             dlg = self.full_text(self.words(g, h, region=(0.2, 0.2, 0.8, 0.8), fast=True))
             if "изучить" in dlg or "изучи" in dlg and "умени" in dlg:
                 # 06.12: the "Souls" search catches the book "Soul Memory" - the "Learn the skill?" dialog: cancel, skip the cell
                 c = self.phrase(self.words(g, h, region=(0.2, 0.2, 0.8, 0.8)), CANCEL, exact=True)
-                self.log(f"сборщик: L2M {nick} - клетка {slot + 1}: книга умения (диалог «Изучить»), не юзаю - «Отмена»", level="warn")
+                self.log(T("l2m.skills.collector_l2m_cell_a_skill", nick=nick, v=slot + 1), level="warn")
                 if c:
                     self.click(c[0][1], c[0][2], f"L2M {nick}: книга умения - «Отмена»", g, h, where, "отмена", "nav")
                 else:
@@ -179,7 +179,7 @@ class L2MMixin:
                 self._bag_settle(h)                          # the screen may not have changed yet - look a second time
                 after = self.ctx.grab().crop(x, y, w, hh)
             if before is not None and after is not None and not self._big_change(before, after):
-                self.log(f"сборщик: L2M {nick} - {what} в сумке больше нет")
+                self.log(T("l2m.skills.collector_l2m_no_more_in", nick=nick, what=what))
                 self._word_empty = True
                 break
             if not self._cards_result(g, h, nick):
@@ -201,7 +201,7 @@ class L2MMixin:
             t = self.full_text(lines)
             if any(k in t for k in ("алмаз", "купить", "приобрести", "грн", "uah")):
                 c = self.phrase(lines, CANCEL, exact=True)
-                self.log(f"сборщик: L2M {nick} - при открытии карт что-то про оплату - «Отмена», стоп", level="warn")
+                self.log(T("l2m.skills.collector_l2m_something_about_payment", nick=nick), level="warn")
                 if c:
                     self.click(c[0][1], c[0][2], "открытие карт: оплата - «Отмена»")
                 return False
@@ -237,7 +237,7 @@ class L2MMixin:
                 if re.search(r"\d{2,3}\s*/\s*1\d{2}", full_t):
                     bag_seen += 1
                     if bag_seen >= 2:
-                        self.log(f"сборщик: L2M {nick} - сумка снова на экране, пачка открыта")
+                        self.log(T("l2m.skills.collector_l2m_the_bag_is", nick=nick))
                         return True
                 else:
                     bag_seen = 0
@@ -248,7 +248,7 @@ class L2MMixin:
                                "открытие карт", "тап анимация", "nav")
                     continue
                 if empty >= 6 and time.time() - empty_t0 >= 15:      # summon animation - up to ~15 s: patience by time
-                    self.log(f"сборщик: L2M {nick} - экран призыва без кнопок, выхожу", level="warn")
+                    self.log(T("l2m.skills.collector_l2m_a_summon_screen", nick=nick), level="warn")
                     try:
                         self.trace("призыв_без_кнопок", lines, lossless=True)   # 06.12: [account] - 4 runs out of 4; what is on screen is not visible
                     except Exception as e_:
@@ -404,7 +404,7 @@ class L2MMixin:
                 self._alch_close_dialogs(h)
                 if left == "start" and ALCH_RESET_LEFTOVER and not getattr(self, "_bag_full", False) \
                         and not getattr(self, "_alch_keep", False):
-                    self.log(f"сборщик: L2M {nick} - удачный набор не стартовал - сбрасываю и собираю свой")
+                    self.log(T("l2m.skills.collector_l2m_the_successful_set", nick=nick))
                     self._alch_reset(h, nick)
                 else:
                     self.back(g, h, 3)
@@ -474,7 +474,7 @@ class L2MMixin:
             x, y, w, hh = self.rect(h)
             return self.alch_slot_from(self.ctx.grab().crop(int(x), int(y), int(w), int(hh)))
         except Exception as e:
-            self.log(f"сборщик: слот результата алхимии не определён: {e}", level="warn")
+            self.log(T("l2m.skills.collector_the_alchemy_result_slot", e=e), level="warn")
             return None
 
     RANK_EMOJI = {"blue": "🟦", "red": "🟥", "purple": "🟪", "green": "🟩", "white": "⬜"}
@@ -616,7 +616,7 @@ class L2MMixin:
             if found:
                 won = ", ".join((f"{n} +{p}" if p else n) + self.RANK_EMOJI.get(r or "", "") for p, n, r in found[:3])
         except Exception as e:
-            self.log(f"сборщик: L2M {nick} - результат алхимии не разобран: {e}", level="warn")
+            self.log(T("l2m.skills.collector_l2m_the_alchemy_result", nick=nick, e=e), level="warn")
         slot = self._alch_slot(h)
         self.log(T("l2m.skills.collector_l2m_alchemy_result_slot", nick=nick, v=won or 'не прочитан', v2=slot or '?'))
         self.__dict__.setdefault("_alch_won", {}).setdefault(nick, []).append(won)
@@ -647,7 +647,7 @@ class L2MMixin:
                     self.ctx.inp.click(int(tap_pt[0]), int(tap_pt[1]), hover=True, after=0.1)
                     last_tap = time.time()
                     if int(time.time() - t0) % 15 < 2:
-                        self.log("сборщик: алхимия: тап - результат")
+                        self.log(T("l2m.skills.collector_alchemy_tap_result"))
         return False
     def _alch_stuck(self, h):
         """Alchemy result screen: one grey "Confirm" at the bottom centre, without "Cancel"/price (your answer 29.11:
@@ -955,8 +955,7 @@ class L2MMixin:
             want = i < 2 or bool(getattr(self, "_alch_want_plus", {}).get(i))
             has = mf >= 0.04
             if has != want:
-                self.log(f"сборщик: L2M {nick} - алхимия: в круге {i + 1} {'есть' if has else 'нет'} метки заточки, "
-                         f"а по правилу должна {'быть' if want else 'отсутствовать'} - не запускаю, убираю", level="warn")
+                self.log(T("l2m.skills.collector_l2m_alchemy_circle_has", nick=nick, v=i + 1, v2='есть' if has else 'нет', v3='быть' if want else 'отсутствовать'), level="warn")
                 return False
         return True
     def _cell_plus_ex(self, h, cx, cy, snap=None):
@@ -1053,7 +1052,7 @@ class L2MMixin:
             if pv < 0 and src == "tip" and m:
                 pv = int(m.group(1))                              # the digit was not recognised by the reference - we take it from the cell's tooltip
             if pv < 0:
-                self.log(f"сборщик: L2M {nick} - у «{name}» метка заточки есть, цифра не читается - пропускаю")   # lesson-ok: the enchant level decides the item's fate - the number is mandatory
+                self.log(T("l2m.skills.collector_l2m_has_an_enchant", nick=nick, name=name))   # lesson-ok: the enchant level decides the item's fate - the number is mandatory
                 return
             p = pv
             special = self._alch_sub_rank(base, p) is not None
@@ -1061,12 +1060,12 @@ class L2MMixin:
                 return                                       # we read the enchant, and +5 and above we NEVER take (except +6 jewellery replacements)
             if any(base.startswith(re.sub(r"^\+\d+\s+", "", t[1])) or re.sub(r"^\+\d+\s+", "", t[1]) in base
                    for t in ALCH_TARGETS):
-                self.log(f"сборщик: L2M {nick} - «{base}» - это цель прогноза (+8), в круги не кладу")
+                self.log(T("l2m.skills.collector_l2m_is_a_forecast", nick=nick, base=base))
                 return
             from . import guide
             gd = guide.lookup(base)
             if gd and gd[1] and gd[1] != "blue":              # official reference: not blue - we never take
-                self.log(f"сборщик: L2M {nick} - «{base}» по справочнику ранг {gd[1]}, не синий - пропускаю")
+                self.log(T("l2m.skills.collector_l2m_is_rank_by", nick=nick, base=base, v=gd[1]))
                 return
             k = self._alch_kind(base, jewel, gear, p)
             disp = f"+{p} {base}" if p else base
@@ -1087,7 +1086,7 @@ class L2MMixin:
             bg = None if getattr(self, "_cell_mark_off", False) else self.bag_grid(scr)
             if bg and (max(abs(a_ - b_) for a_, b_ in zip(bg[0], gcols)) > 12
                        or max(abs(a_ - b_) for a_, b_ in zip(bg[1], grows)) > 12):
-                self.log(f"сборщик: L2M {nick} - сетка сумки по кадру {bg} отличается от прежней - беру по кадру", level="warn")
+                self.log(T("l2m.skills.collector_l2m_the_bag_grid", nick=nick, bg=bg), level="warn")
                 gcols, grows = bg
         except Exception:
             pass
@@ -1159,13 +1158,12 @@ class L2MMixin:
                 # a mismatch - we do not use it and do not write it to the reference until you sort it out
                 known = cat.rank(norm_name(name))
                 if known and rk and known != rk:
-                    self.log(f"сборщик: L2M {nick} - «{name}»: подсказка даёт ранг {rk}, справочник - {known}; "
-                             "расхождение - предмет не использую", level="warn")
+                    self.log(T("l2m.skills.collector_l2m_the_tooltip_gives", nick=nick, name=name, rk=rk, known=known), level="warn")
                     continue
                 if scr is not None:                          # into the reference - WITHOUT "+N" (the icon does not depend on the enchant)
                     cat.add(ItemCatalog.icon(scr, *icon_pt, half), re.sub(r"^\+\d+\s+", "", name), rk)
                 if rk not in self.RANK_OK:
-                    self.log(f"сборщик: L2M {nick} - «{name}» - ранг {rk or '?'}, в алхимию только синие - пропускаю")
+                    self.log(T("l2m.skills.collector_l2m_is_rank_only", nick=nick, name=name, v=rk or '?'))
                     continue
                 put(cx, cy, name, plus, "tip", idx)
 
@@ -1234,16 +1232,15 @@ class L2MMixin:
                     self.log.sleep(0.5)                       # the cursor/frame could have covered the mark - we read once more
                     pv = self._cell_plus_ex(h, cx, cy)
                 if pv != need:
-                    self.log(f"сборщик: L2M {nick} - алхимия: в клетке для круга {i + 1} заточка +{pv}, а нужна "
-                             f"+{need} («{name}») - не кладу, убираю положенное", level="warn")
+                    self.log(T("l2m.skills.collector_l2m_alchemy_the_cell", nick=nick, v=i + 1, pv=pv, need=need, name=name), level="warn")
                     return False
             short = re.sub(r"[^\w+ ]", "", name)[:40]
             if not self.dclick(cx, cy, f"L2M {nick}: алхимия, круг {i + 1} - «{name}»", "l2m", h, "алхимия",
                                f"ингредиент {short}", "paid"):
-                self.log(f"сборщик: L2M {nick} - «{name}» в алхимию не кладу (не одобрено)")
+                self.log(T("l2m.skills.collector_l2m_not_placing_into", nick=nick, name=name))
                 try:
                     if self._itemcat().forget((mt or {}).get("base") or name):
-                        self.log(f"сборщик: справочник предметов - «{name}» убрал (прочитаю заново)")
+                        self.log(T("l2m.skills.collector_item_reference_removed_will", name=name))
                 except Exception:
                     pass
                 return False
@@ -1318,12 +1315,12 @@ class L2MMixin:
             # we do not add those already added a second time
             base = " ".join(name.replace("+8", "").split()[:2])
             if base and base in listed:
-                self.log(f"сборщик: L2M {nick} - цель «{name}» уже в списке")
+                self.log(T("l2m.skills.collector_l2m_the_target_is", nick=nick, name=name))
                 continue
             if add_pt is None:
                 add = self.phrase(self.words(g, h, region=left), ("нажмите здесь", "чтобы добавить"))
                 if not add:
-                    self.log(f"сборщик: L2M {nick} - алхимия: нет «Нажмите здесь, чтобы добавить целевой предмет»",
+                    self.log(T("l2m.skills.collector_l2m_alchemy_there_is", nick=nick),
                              level="warn")
                     return False
                 add_pt = (add[0][1], add[0][2])
@@ -1346,7 +1343,7 @@ class L2MMixin:
                 rows = [cc for cc in rows if self.full_text([(t, ws) for t, ws in lines if ws and
                         abs(ws[0]["y"] - cc[2]) < hh * 0.05]).find(name.split()[-1][:4]) >= 0] or rows[:1]
             if not rows:
-                self.log(f"сборщик: L2M {nick} - цель «{name}» в поиске не нашлась - пропускаю её", level="warn")
+                self.log(T("l2m.skills.collector_l2m_the_target_was", nick=nick, name=name), level="warn")
                 cc = self.phrase(self.words(g, h), CANCEL, exact=True)
                 if cc:
                     self.click(cc[0][1], cc[0][2], "алхимия: «Отмена» поиска")
@@ -1399,16 +1396,16 @@ class L2MMixin:
                 # 29.11); golden ~27-30% orange in the circle centre, white - 0%
                 gf = self._alch_gold(h)
                 if gf < 0.2:
-                    self.log(f"сборщик: L2M {nick} - прогноз остановился, но свечение не золотое ({gf:.2f}) - не начинаю",
+                    self.log(T("l2m.skills.collector_l2m_the_forecast_stopped", nick=nick, gf=gf),
                              level="warn")
                     return False
-                self.log(f"сборщик: L2M {nick} - алхимия: золотая цель выпала за {int(time.time() - t0)} с")
+                self.log(T("l2m.skills.collector_l2m_alchemy_the_golden", nick=nick, secs=int(time.time() - t0)))
                 return True
             # 29.11 15:14: the red tooltip "Not enough ..." flashes right while the circle spins (the forecast is running,
             # adena 2 billion) - it is not a refusal. Adena is lacking only if the forecast is not running and the text says "adena"
             if ("недостаточно" in t and "адены" in t and "идет автоматический" not in t
                     and "остановить прогноз" not in t):
-                self.log(f"сборщик: L2M {nick} - алхимия: не хватает адены", level="warn")
+                self.log(T("l2m.skills.collector_l2m_alchemy_not_enough", nick=nick), level="warn")
                 return False
         self.log(T("l2m.skills.collector_l2m_alchemy_90_min", nick=nick), level="warn")
         return False
@@ -1491,7 +1488,7 @@ class L2MMixin:
             self.log.sleep(1.0)
         else:
             self.trace("магазин_не_открылся", lines, lossless=True)
-            self.log(f"сборщик: L2M {nick} - магазин не открылся (значок вверху)", level="warn")
+            self.log(T("l2m.skills.collector_l2m_the_shop_did", nick=nick), level="warn")
             return 0
         # the news window loads 1-2 s later than the shop itself (29.11 [account]): we wait until the screen calms
         pace = getattr(self.ctx, "pace", None)
@@ -1508,7 +1505,7 @@ class L2MMixin:
             self.log.sleep(1.0)
         if not tab_ok:
             self.trace("нет_вкладки_адены", self.words(g, h), lossless=True)
-            self.log(f"сборщик: L2M {nick} - вкладку «Адены» не нашёл (след сохранён)", level="warn")
+            self.log(T("l2m.skills.collector_l2m_did_not_find", nick=nick), level="warn")
             self.back(g, h, 3)
             return 0
         bought = 0
@@ -1518,18 +1515,18 @@ class L2MMixin:
             lines = self.words(g, h)
             t = self.full_text(lines)
             if not any(k in t for k, _ in L2M_SHOP_SUBS):  # the wrong tab - we buy nothing
-                self.log(f"сборщик: L2M {nick} - это не вкладка «Адены» (нет её подразделов) - не покупаю", level="warn")
+                self.log(T("l2m.skills.collector_l2m_this_is_not", nick=nick), level="warn")
                 break
             c = self.phrase(lines, (key,), region=(x + w * 0.83, y, x + w, y + hh))
             if not c:
-                self.log(f"сборщик: L2M {nick} - подраздел «{name}» не найден")
+                self.log(T("l2m.skills.collector_l2m_sub_section_not", nick=nick, name=name))
                 continue
             if not self.click(c[0][1], c[0][2], f"L2M {nick} магазин: «{name}»", g, h, "магазин", name.lower(), "nav"):
                 continue
             self.log.sleep(1.0)
             b = self.phrase(self.words(g, h), ("купить все", "купить всё"))
             if not b:
-                self.log(f"сборщик: L2M {nick} «{name}»: кнопки «Купить все» нет")
+                self.log(T("l2m.skills.collector_l2m_there_is_no", nick=nick, name=name))
                 continue
             b = sorted(b, key=lambda c: -c[2])[0]
             if not self.click(b[1], b[2], f"L2M {nick} «{name}»: «Купить все»", g, h, "магазин",
@@ -1537,13 +1534,13 @@ class L2MMixin:
                 continue
             self.log.sleep(1.0)
             if "цена" not in self.full_text(self.words(g, h)):
-                self.log(f"сборщик: L2M {nick} «{name}»: окна покупки нет - видимо, всё уже куплено")
+                self.log(T("l2m.skills.collector_l2m_no_purchase_window", nick=nick, name=name))
                 self.stats.setdefault("paid", []).append(f"L2M {nick}: {name} - уже всё куплено")
                 sub_ok += 1
                 continue
             if self._buy_disabled(g, h):
                 # 29.11 19:36: everything is already bought - the "Buy all" window still opens, but "Buy" is grey (the list has no marks)
-                self.log(f"сборщик: L2M {nick} «{name}»: кнопка «Купить» серая - всё уже куплено")
+                self.log(T("l2m.skills.collector_l2m_the_buy_button", nick=nick, name=name))
                 self.stats.setdefault("paid", []).append(f"L2M {nick}: {name} - уже всё куплено")
                 cancel = self.phrase(self.words(g, h), CANCEL, exact=True)
                 if cancel:
@@ -1560,7 +1557,7 @@ class L2MMixin:
                     sub_ok += 1
             elif getattr(self, "_paid_why", "") == "no_button" and not getattr(self, "_bag_full", False):
                 # the "Buy all" window opened, but "Buy" is missing/grey - everything is already bought (30.11: one account did not get into the memory)
-                self.log(f"сборщик: L2M {nick} «{name}»: «Купить» недоступна - считаю, что всё куплено")
+                self.log(T("l2m.skills.collector_l2m_buy_is_unavailable", nick=nick, name=name))
                 sub_ok += 1
         self._shop_complete = sub_ok == len(L2M_SHOP_SUBS)
         self.back(g, h, 3)                              # the exit arrow - into the world
@@ -1597,7 +1594,7 @@ class L2MMixin:
                 on_sched = True
                 break
         if not on_sched:
-            self.log(f"сборщик: L2M {nick} - экран расписания не открылся, «Начать» не жму", level="warn")
+            self.log(T("l2m.skills.collector_l2m_the_schedule_screen", nick=nick), level="warn")
             return False
         _, cpos = self.r.games[g].frame(self.win, h)
         bx, by = cpos(1595, 981)                             # "Start" on the schedule screen (as in the launch scenario)
@@ -1612,11 +1609,11 @@ class L2MMixin:
             self.log.sleep(1.2)
             txt = self.full_text(self.words(g, h, fast=True)).lower().replace("ё", "е")
             if "расписание в процессе" in txt:
-                self.log(f"сборщик: L2M {nick} - расписание запущено заново")
+                self.log(T("l2m.skills.collector_l2m_the_schedule_is", nick=nick))
                 return True
             still = "начало расписания" in txt or "настройки зоны охоты" in txt or "добавьте желаемую зону" in txt
             if not still and time.time() - t0 > 2.0:
-                self.log(f"сборщик: L2M {nick} - экран расписания закрылся после «Начать», расписание пошло (подтвердит экран экономии)")
+                self.log(T("l2m.skills.collector_l2m_the_schedule_screen", nick=nick))
                 return True
             if still and not reclicked and time.time() - t0 > 5.0:
                 reclicked = True

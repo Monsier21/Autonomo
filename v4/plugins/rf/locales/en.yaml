@@ -1,0 +1,7 @@
+rf.diamonds.no_value_in_the_top: "  {tag}no value in the top row - expanding the list by the circle i"
+rf.diamonds.not_read_readings: "{tag}not read (readings: {v})"
+rf.offline.offline_reserve_rf_after_the: "offline reserve: RF {nick} - after the cross there is no \"Offline mode\" window; I see: {v}"
+rf.offline.offline_reserve_rf_the_offline: "offline reserve: RF {nick} - the \"Offline mode\" window did not close"
+rf.offline.offline_reserve_rf_the_time: "offline reserve: RF {nick} - the time in the window was not read; I see: {v}"
+rf.offline.offline_reserve_rf_the_white: "offline reserve: RF {nick} - the white digits were not read (places {v}), OCR gave: {seen}"
+rf.offline.offline_reserve_rf_the_window: "offline reserve: RF {nick} - the window has no \"No\"/\"Cancel\", closing with the question window's cross"

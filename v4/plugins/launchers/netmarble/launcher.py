@@ -1,5 +1,6 @@
 """Netmarble launcher for RF Online and Vampir: navigation, account choice, launch and load check.
 Moved from core/launchers.py verbatim (the "Netmarble launcher" stage); Launchers gets these methods through NetmarbleMixin."""
+from autonomo.i18n import T  # noqa: E402
 import os  # noqa: F401
 import re  # noqa: F401
 import subprocess  # noqa: F401
@@ -55,7 +56,7 @@ class NetmarbleMixin:
         st = self.win.proc_start(lh)
         age = time.time() - st if st else 999
         if age < min_age:
-            self.log(f"запуск: лаунчер только что открылся, жду {int(min_age - age) + 1} с, пока он загрузится")
+            self.log(T("launchers.netmarble.launcher.launch_the_launcher_has_just", v=int(min_age - age) + 1))
             self.log.sleep(min_age - age + 1)
 
     def rf_nav(self, lh):
@@ -63,7 +64,7 @@ class NetmarbleMixin:
             self.dismiss_dialog("перед навигацией RF")
             self.win.activate(lh)
             self.lclick(lh, x, y)
-            self.log(f"запуск RF: навигация лаунчера ({x},{y})")
+            self.log(T("launchers.netmarble.launcher.launch_rf_launcher_navigation", x=x, y=y))
             self.nav_wait(lh, i, ms)
         t3 = time.time()
         while time.time() - t3 < 30 and not self.rf_acc(lh):
@@ -74,7 +75,7 @@ class NetmarbleMixin:
             self.dismiss_dialog("перед переключением")
             self.win.activate(lh)
             self.lclick(lh, *xy)
-            self.log(f"запуск: клик по второму профилю, попытка {i}")
+            self.log(T("launchers.netmarble.launcher.launch_a_click_on_the", i=i))
             nc = ""
             t5 = time.time()
             while time.time() - t5 < 7:
@@ -88,18 +89,18 @@ class NetmarbleMixin:
             nc = read()
             if nc and nc != cur:
                 return True
-        self.log("запуск: не удалось переключить аккаунт в лаунчере", level="warn")
+        self.log(T("launchers.netmarble.launcher.launch_could_not_switch_the"), level="warn")
         return False
 
     # ---------- Netmarble: RF Online ----------
     def launch_rf(self, clients, save_map, want=(1, 2), need=None):
         need = need or len(want)   # need is greater than len(want) - topping up one account while others are already open
         if len(clients()) >= need:
-            self.log("запуск RF: нужные клиенты уже открыты")
+            self.log(T("launchers.netmarble.launcher.launch_rf_the_needed_clients"))
             return True
         lh = self.find_launcher(NETMARBLE_EXE, 800, 500, 60, NETMARBLE_PATH)
         if not lh:
-            self.log("запуск RF: окно Netmarble Launcher не найдено", level="error")
+            self.log(T("launchers.netmarble.launcher.launch_rf_the_netmarble_launcher"), level="error")
             return False
         self.settle_launcher(lh)
         self.win.activate(lh)
@@ -120,7 +121,7 @@ class NetmarbleMixin:
                     key = cur or key
                     r = self.rf_launch_checked(lh, key, clients, save_map, quick=(idx == 2))
                 done.add(key)
-                self.log(f"запуск RF: клиентов открыто {len(clients())}")
+                self.log(T("launchers.netmarble.launcher.launch_rf_clients_open", v=len(clients())))
             if idx == 1 and 2 not in want:
                 break
             if idx == 1 and not self.switch_account(lh, cur, (382, 792), lambda: self.rf_acc(lh)):
@@ -129,7 +130,7 @@ class NetmarbleMixin:
         while time.time() - t2 < 60 and len(clients()) < need:
             self.dismiss_dialog("финал RF")
             self.log.sleep(1)
-        self.log(f"запуск RF: итого клиентов {len(clients())}")
+        self.log(T("launchers.netmarble.launcher.launch_rf_clients_in_total", v=len(clients())))
         return len(clients()) >= need
 
     def rf_launch_checked(self, lh, key, clients, save_map, quick=False):
@@ -155,26 +156,25 @@ class NetmarbleMixin:
                     h = new[0]
                     break
                 if self.other_clients("vampir") - vprev:
-                    self.log(f"запуск RF: лаунчер открыл Vampir вместо RF (был на странице Vampir) - "
-                             "окно Vampir оставляю, возвращаюсь на страницу RF", level="warn")
+                    self.log(T("launchers.netmarble.launcher.launch_rf_the_launcher_opened"), level="warn")
                     return "wrong"
                 if dlg and time.time() - t1 > 8:
                     # "Game launched" and no new window: this RF account was already open
-                    self.log(f"запуск RF: '{key}' уже запущен")
+                    self.log(T("launchers.netmarble.launcher.launch_rf_is_already_launched", key=key))
                     return True
                 self.dismiss_dialog("ожидание окна RF " + key)
                 self.log.sleep(1)
             if not h:
                 no_win += 1
                 if no_win >= 3:
-                    self.log(f"запуск RF: окно '{key}' не появилось за 45 с ({no_win}-й раз), сдаюсь", level="error")
+                    self.log(T("launchers.netmarble.launcher.launch_rf_the_window_did", key=key, no_win=no_win), level="error")
                     return False
-                self.log(f"запуск RF: окно '{key}' не появилось за 45 с - лаунчер, видимо, ещё обновляется; жму снова", level="warn")
+                self.log(T("launchers.netmarble.launcher.launch_rf_the_window_did", key=key), level="warn")
                 self.log.sleep(5)
                 continue
             save_map("rf", key, h)
             if quick:
-                self.log(f"запуск RF: окно '{key}' появилось ({int(time.time() - t1)} с)")
+                self.log(T("launchers.netmarble.launcher.launch_rf_the_window_appeared", key=key, v=int(time.time() - t1)))
                 return True
             st = ""
             t2 = time.time()
@@ -196,7 +196,7 @@ class NetmarbleMixin:
                          + f" ({int(time.time() - t1)} с)")
                 return True
             if st == "patch":
-                self.log(f"запуск RF: '{key}' - лаунчер ещё ставит патч, закрываю окно и повторю через 20 с", level="warn")
+                self.log(T("launchers.netmarble.launcher.launch_rf_the_launcher_is", key=key), level="warn")
                 self.win.activate(h)
                 _, cpos = g.frame(self.win, h)
                 self.inp.click(*cpos(1288, 911))
@@ -207,20 +207,20 @@ class NetmarbleMixin:
                     self.win.close(h)
                     self.log.sleep(2)
             else:
-                self.log(f"запуск RF: окно '{key}' закрылось само, повторю через 20 с", level="warn")
+                self.log(T("launchers.netmarble.launcher.launch_rf_the_window_closed", key=key), level="warn")
             self.log.sleep(20)
-        self.log(f"запуск RF: '{key}' так и не запустился за 20 попыток", level="error")
+        self.log(T("launchers.netmarble.launcher.launch_rf_never_started_in", key=key), level="error")
         return False
 
     # ---------- Netmarble: Vampir ----------
     def launch_vampir(self, clients, save_map, want=(1, 2), need=None, names=None):
         need = need or len(want)
         if len(clients()) >= need:
-            self.log("запуск: нужные клиенты Vampir уже открыты")
+            self.log(T("launchers.netmarble.launcher.launch_the_needed_vampir_clients"))
             return True
         lh = self.find_launcher(NETMARBLE_EXE, 800, 500, 60, NETMARBLE_PATH)
         if not lh:
-            self.log("запуск: окно Netmarble Launcher не найдено", level="error")
+            self.log(T("launchers.netmarble.launcher.launch_the_netmarble_launcher_window"), level="error")
             return False
         self.settle_launcher(lh)
         self.win.activate(lh)
@@ -229,7 +229,7 @@ class NetmarbleMixin:
             self.dismiss_dialog("перед навигацией")
             self.win.activate(lh)
             self.lclick(lh, x, y)
-            self.log(f"запуск: навигация лаунчера ({x},{y})")
+            self.log(T("launchers.netmarble.launcher.launch_launcher_navigation", x=x, y=y))
             self.nav_wait(lh, i, ms)
         t3 = time.time()
         while time.time() - t3 < 30 and not self.cur_acc_vampir():
@@ -249,7 +249,7 @@ class NetmarbleMixin:
                 self.dismiss_dialog("перед запуском " + key)
                 self.win.activate(lh)
                 self.lclick(lh, 265, 891)
-                self.log(f"запуск: нажал 'Запустить игру' для '{key}'")
+                self.log(T("launchers.netmarble.launcher.launch_pressed_for", key=key))
                 self.log.sleep(2.5)
                 self.dismiss_dialog("после запуска " + key)
                 t1 = time.time()
@@ -261,7 +261,7 @@ class NetmarbleMixin:
                     if w not in prev:
                         save_map("vampir", key, w)
                         break
-                self.log(f"запуск: клиентов открыто {len(clients())}")
+                self.log(T("launchers.netmarble.launcher.launch_clients_open", v=len(clients())))
             if idx == 1 and 2 not in want:
                 break
             if idx == 1 and not self.switch_account(lh, cur, (383, 799), self.cur_acc_vampir):
@@ -270,7 +270,7 @@ class NetmarbleMixin:
         while time.time() - t2 < 60 and len(clients()) < need:
             self.dismiss_dialog("финал")
             self.log.sleep(1)
-        self.log(f"запуск: итого клиентов {len(clients())}")
+        self.log(T("launchers.netmarble.launcher.launch_clients_in_total", v=len(clients())))
         return len(clients()) >= need
 
     def _launch_vampir_named(self, lh, clients, save_map, want, need, names):
@@ -287,7 +287,7 @@ class NetmarbleMixin:
                 if cur and nick_key(cur) == tkey:
                     ok = True
                     break
-                self.log(f"запуск: в лаунчере '{cur or 'не опознан'}', нужен '{nick}' - переключаю профиль (попытка {att})")
+                self.log(T("launchers.netmarble.launcher.launch_the_launcher_shows_is", v=cur or 'не опознан', nick=nick, att=att))
                 self.dismiss_dialog("перед переключением")
                 self.win.activate(lh)
                 # profile icons in the launcher: the selected one is expanded into a row with the nick, the second is an icon beside it. Profile 1 on the left (58,799),
@@ -303,7 +303,7 @@ class NetmarbleMixin:
                 self.log.sleep(0.8)
                 self.dismiss_dialog("после переключения")
             if not ok:
-                self.log(f"запуск: в лаунчере не удалось выбрать профиль '{nick}' - не запускаю (чтобы не открыть чужой аккаунт)",
+                self.log(T("launchers.netmarble.launcher.launch_could_not_select_the", nick=nick),
                          level="warn")
                 continue
             if not self.vram_ok(f"Vampir {nick}"):
@@ -313,7 +313,7 @@ class NetmarbleMixin:
             self.dismiss_dialog("перед запуском " + nick)
             self.win.activate(lh)
             self.lclick(lh, 265, 891)
-            self.log(f"запуск: нажал 'Запустить игру' для '{nick}'")
+            self.log(T("launchers.netmarble.launcher.launch_pressed_for", nick=nick))
             self.log.sleep(2.5)
             self.dismiss_dialog("после запуска " + nick)
             t1 = time.time()
@@ -324,10 +324,10 @@ class NetmarbleMixin:
                 if w not in prev:
                     save_map("vampir", cur, w)
                     break
-            self.log(f"запуск: клиентов открыто {len(clients())}")
+            self.log(T("launchers.netmarble.launcher.launch_clients_open", v=len(clients())))
         t2 = time.time()
         while time.time() - t2 < 60 and len(clients()) < need:
             self.dismiss_dialog("финал")
             self.log.sleep(1)
-        self.log(f"запуск: итого клиентов {len(clients())}")
+        self.log(T("launchers.netmarble.launcher.launch_clients_in_total", v=len(clients())))
         return len(clients()) >= need
