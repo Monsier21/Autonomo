@@ -133,8 +133,8 @@ def test_key_fixes_present_in_source():
     from plugins.rf import diamonds as rf_dia
     from plugins.vampir import diamonds as v_dia
     ys = "\n".join(inspect.getsource(m) for m in (cycle, rf_dia, v_dia))   # 07.12: чтение алмазов RF/Vampir - в плагинах
-    for marker in ("список дообновился", "self._bag_settle(h)", "стираем ВСЕГДА", "quick_hover=True",
-                   "nick_key(p_[1]) == nick_key(nm)", "ничего не прогонялось", "runwatch.record"):
+    for marker in ("l2m.skills.collector_l2m_the_list_has", "self._bag_settle(h)", "we ALWAYS erase", "quick_hover=True",
+                   "nick_key(p_[1]) == nick_key(nm)", "collector.collector_nothing_was_run_not", "runwatch.record"):
         assert marker in cs, marker
     assert "sleep_screen" in ys
 

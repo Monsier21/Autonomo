@@ -40,7 +40,7 @@ class L2MMixin:
                 # 01.12 08:30: after the "Season pass" the section stayed open, the bag icon did not work and "Card" was typed
                 # into the void. One retry: close the sections, press the bag icon once more (only after a real failure - the cell
                 # counter is not always read, so we do not decide "bag did not open" by it)
-                self.log(T("l2m.skills.collector_l2m_was_not_entered", nick=nick, word=word),
+                self.log(T("l2m.skills.bag_search_retry", nick=nick, word=word),
                          level="warn")
                 self.back(g, h, 3)
                 self.click(*self._at(h, L2M_BAG["icon"]), f"L2M {nick}: сумка (значок вверху, повтор)", g, h, where0, "сумка", "nav")
@@ -695,7 +695,7 @@ class L2MMixin:
         if gf >= 0.2 and len(re.sub(r"[^а-яa-z]", "", name)) < 6:
             self.log(T("l2m.skills.collector_l2m_alchemy_a_golden", nick=nick, gf=gf, v=name[:40]), level="warn")
             return "unknown"
-        self.log(T("l2m.skills.collector_l2m_alchemy_the_previous", nick=nick, gf=gf, v=name[:40]))
+        self.log(T("l2m.skills.collector_l2m_alchemy_the_previous", nick=nick, gf=gf, hit=name[:40]))
         return "prog"
     def _alch_cell_name(self, h, cx, cy):
         """A single click on a cell - only a tooltip with the name (your answer 29.11). We take ONE name line

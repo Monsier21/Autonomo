@@ -402,3 +402,9 @@ tester.tester_the_screen_text_was: {t: "Тестировщик: текст эк�
 tester.tester_the_shot_was_not: {t: "Тестировщик: снимок не сохранён ({e!r})", codes: ["src.tester"]}
 cycle.client_ready: {t: "{title} клиент {client_no}: ГОТОВО за {secs} с (попытка {att})", codes: ["client.ready"]}
 cycle.client_failed: {t: "{title} клиент {client_no}: ПРОВАЛ за {secs} с (попытка {att})", codes: ["client.fail", "client.failed"]}
+backup.set_password: "Бэкап базы не отправлен: задайте пароль (8+ символов) в config.ini, раздел [backup], строка password = ... и сохраните его ещё где-то кроме этого ПК."
+backup.winrar_missing: "Бэкап базы не отправлен: не найден WinRAR ({rar})."
+collector.bag_overfull_window: "сборщик: {v} {nick} - сумка переполнена: награды в этом окне больше не забираю (по тексту «{ctx}»)"
+collector.caption_unread_press_old: "сборщик: {v} - подпись «{label}» не прочиталась, жму где пункт стоял раньше"
+deploy.server_restored: {t: "деплой: возвращена рабочая копия сервера - {v}", codes: ["src.deploy"]}
+registry.queue_from_config: "реестр аккаунтов: очередь {g} взята из config.ini ({v} аккаунтов) - дальше меняется в приложении"

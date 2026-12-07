@@ -375,7 +375,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             nick = getattr(self, "_nick", "")
             ft = self.full_text(lines)
             ctx = ft[max(0, mt.start() - 30):mt.end() + 30].replace("\n", " ")
-            self.log(T("collector.collector_the_bag_is_overfull", v=TITLE.get(g, g), nick=nick, ctx=ctx),
+            self.log(T("collector.bag_overfull_window", v=TITLE.get(g, g), nick=nick, ctx=ctx),
                      level="warn")
             self.stats.setdefault("notes", []).append(
                 f"🎒 {TITLE.get(g, g)} {nick}: сумка переполнена - часть наград не забрана, освободите место")
@@ -995,7 +995,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         elif (g, label) in mem and self.menu_open(g, h):
             fx_, fy_ = mem[(g, label)]
             tx, ty = _x + fx_ * _w, _y + fy_ * hh
-            self.log(T("collector.collector_the_caption_was_not", v=TITLE[g], label=label))
+            self.log(T("collector.caption_unread_press_old", v=TITLE[g], label=label))
         else:
             self.trace(f"нет_подписи_{label}", lines, lossless=True)
             self.log(T("collector.collector_the_caption_in_the", v=TITLE[g], label=label), level="warn")

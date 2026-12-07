@@ -14,7 +14,8 @@ def _agent(hold_file):
     src = open(PATH, encoding="utf-8").read()
     tree = ast.parse(src)
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Agent")
-    ns = {"time": time, "_queue": queue, "json": __import__("json"), "win": types.SimpleNamespace(idle_seconds=lambda: 0)}
+    from autonomo.i18n import T
+    ns = {"T": T, "time": time, "_queue": queue, "json": __import__("json"), "win": types.SimpleNamespace(idle_seconds=lambda: 0)}
     body = [n for n in cls.body if (isinstance(n, ast.FunctionDef) and n.name in ("stop_all", "submit", "_set_hold", "_load_hold"))
             or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") in ("AUTO_SRC", "USER_CHECKS", "AWAY_SEC") for t in n.targets))]
     mod = ast.Module([ast.ClassDef("A", [], [], body, [])], [])

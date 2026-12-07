@@ -57,3 +57,5 @@ launchers.purple.screen_unrecognized: "запуск L2M: экран Purple не 
 launchers.purple.second_started: "запуск L2M: второй аккаунт запущен (кнопка посерела{click})"
 launchers.purple.second_try: {t: " (вторая попытка)", codes: ["guess.retry"]}
 launchers.purple.unknown_account: " (ещё не знаю, чей это аккаунт)"
+launchers.purple.launcher.launch_l2m_ok_unread: "запуск L2M: кнопку OK в шестерёнке не прочитал - закрываю Esc, ничего не нажимаю"
+launchers.purple.launcher.launch_l2m_window_missing: "запуск L2M: окно Purple не найдено"

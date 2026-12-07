@@ -211,7 +211,7 @@ class Registry:
                 items.append({"id": r.get("id"), "ord": names.index(c) + 1})
         res = self.api._req("POST", "/api/agent/accounts/order", {"items": items}) if items and self.api else None
         if isinstance(res, dict) and res.get("set"):
-            self.log(T("registry.account_registry_the_queue_was", g=g, v=res['set']))
+            self.log(T("registry.queue_from_config", g=g, v=res['set']))
             self.t = 0
         return len(items)
 

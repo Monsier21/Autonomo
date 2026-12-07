@@ -451,7 +451,7 @@ class PurpleMixin:
         if b and self._front(ph):
             self.inp.click(b[0], b[1], hover=True, after=0)
         else:
-            self.log(T("launchers.purple.launcher.launch_l2m_did_not_read"), level="warn")
+            self.log(T("launchers.purple.launcher.launch_l2m_ok_unread"), level="warn")
             self._pu_escape()
 
     def _pu_ok_sure(self, ph, tries=3):
@@ -705,7 +705,7 @@ class PurpleMixin:
         from core.cycle import nick_key
         ph = self.find_launcher(PURPLE_EXE, 600, 400, 90, PURPLE_PATH)
         if not ph:
-            self.log(T("launchers.purple.launcher.launch_l2m_the_purple_window"), level="error")
+            self.log(T("launchers.purple.launcher.launch_l2m_window_missing"), level="error")
             return False
         if self.win.is_min(ph) or self.win.is_max(ph):
             self.win.restore(ph)
@@ -926,7 +926,7 @@ class PurpleMixin:
             return True
         ph = self.find_launcher(PURPLE_EXE, 600, 400, 90, PURPLE_PATH)
         if not ph:
-            self.log(T("launchers.purple.launcher.launch_l2m_the_purple_window"), level="error")
+            self.log(T("launchers.purple.launcher.launch_l2m_window_missing"), level="error")
             return False
         if self.win.is_min(ph) or self.win.is_max(ph):
             self.win.restore(ph)

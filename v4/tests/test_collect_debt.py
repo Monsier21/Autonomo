@@ -4,6 +4,7 @@ import sys
 import time
 import types
 from collections import deque
+from autonomo.i18n import T
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -14,7 +15,7 @@ def _load_tick():
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "agent.py")
     src = open(path, encoding="utf-8").read()
     fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "collect_tick")
-    ns = {"time": time, "win": types.SimpleNamespace(uptime_seconds=lambda: 99999)}
+    ns = {"T": T, "time": time, "win": types.SimpleNamespace(uptime_seconds=lambda: 99999)}
     exec(compile(ast.Module([fn], []), path, "exec"), ns)
     return types.SimpleNamespace(Agent=types.SimpleNamespace(collect_tick=ns["collect_tick"]))
 

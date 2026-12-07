@@ -24,7 +24,8 @@ def _tick_fn(clock):
     path = os.path.join(os.path.dirname(HERE), "agent.py")
     fn = next(n for n in ast.walk(ast.parse(open(path, encoding="utf-8").read()))
               if isinstance(n, ast.FunctionDef) and n.name == "collect_tick")
-    ns = {"time": clock, "win": types.SimpleNamespace(uptime_seconds=lambda: 99999)}
+    from autonomo.i18n import T
+    ns = {"T": T, "time": clock, "win": types.SimpleNamespace(uptime_seconds=lambda: 99999)}
     exec(compile(ast.Module([fn], []), path, "exec"), ns)
     return ns["collect_tick"]
 

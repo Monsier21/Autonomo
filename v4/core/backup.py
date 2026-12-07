@@ -56,11 +56,11 @@ class Backup:
         self.last_try = time.time()
         password = self.opt("password")
         if len(password) < 8:
-            self.say("backup_pwd", T("backup.the_database_backup_was_not"), False)
+            self.say("backup_pwd", T("backup.set_password"), False)
             return False
         rar = self.opt("rar", r"C:\Program Files\WinRAR\Rar.exe")
         if not os.path.exists(rar):
-            self.say("backup_rar", T("backup.the_database_backup_was_not", rar=rar), False)
+            self.say("backup_rar", T("backup.winrar_missing", rar=rar), False)
             return False
         folder = self.opt("dir", os.path.join(os.path.expanduser("~"), "Desktop", "game-tracker", "backups"))
         src = latest_dump(folder)

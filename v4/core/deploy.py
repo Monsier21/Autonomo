@@ -350,7 +350,7 @@ class Deployer:
             restore_tree(self.good_back, os.path.join(self.app_dir, "backend", "src"))
             self.dc("restart", "backend", timeout=120)
             back = self.wait(ok, 60)
-            self.log(T('deploy.deploy_the_working_copy_of', v=T("deploy.answers") if back else T("deploy.still_silent")),
+            self.log(T('deploy.server_restored', v=T("deploy.answers") if back else T("deploy.still_silent")),
                      level="warn" if back else "error")
             return (f"сервер ✗ ({why}) - вернул прошлую рабочую версию" + ("" if back else ", но он всё ещё не работает")
                     + (f"; база до правки - backups\\{self.db_copy}" if self.db_copy else ""))

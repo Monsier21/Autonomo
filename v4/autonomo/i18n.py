@@ -11,7 +11,7 @@ import os
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_LANG = "ru"
 PARAM_KEYS = ("secs", "n", "att", "title", "client_no", "screen")
-_lang = DEFAULT_LANG
+_lang = (os.environ.get("AUTONOMO_LANG") or DEFAULT_LANG).strip().lower()  # tests run the whole suite under en
 _cat = {}          # lang -> {id: (template, codes)}
 _loaded = False
 

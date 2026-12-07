@@ -98,7 +98,7 @@ class RFOfflineMixin:
             seen.append(f"сегм:{r1}")
             m_ = re.fullmatch(r"(\d{1,2}):([0-5]\d):([0-5]\d)", r1 or "")
             if m_ and r1 == r2:
-                self.log(T("rf.offline.offline_reserve_rf_the_time", nick=nick, r1=r1))
+                self.log(T("rf.offline.offline_reserve_rf_the_time", nick=nick, v=r1))
                 return int(m_.group(1)) * 60 + int(m_.group(2))
             from PIL import ImageFilter
             for thr, thick in ((215, False), (215, True), (200, False), (230, True)):

@@ -57,3 +57,5 @@ launchers.purple.screen_unrecognized: "launch L2M: the Purple screen was not rec
 launchers.purple.second_started: "launch L2M: the second account is started (the button turned grey{click})"
 launchers.purple.second_try: " (second attempt)"
 launchers.purple.unknown_account: " (I do not know yet whose account this is)"
+launchers.purple.launcher.launch_l2m_ok_unread: "launch L2M: did not read the OK button in the gear menu - closing with Esc, pressing nothing"
+launchers.purple.launcher.launch_l2m_window_missing: "launch L2M: the Purple window was not found"

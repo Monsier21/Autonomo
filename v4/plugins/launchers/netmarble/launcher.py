@@ -169,7 +169,7 @@ class NetmarbleMixin:
                 if no_win >= 3:
                     self.log(T("launchers.netmarble.launcher.launch_rf_the_window_did", key=key, no_win=no_win), level="error")
                     return False
-                self.log(T("launchers.netmarble.launcher.launch_rf_the_window_did", key=key), level="warn")
+                self.log(T("launchers.netmarble.launcher.launch_rf_window_updating", key=key), level="warn")
                 self.log.sleep(5)
                 continue
             save_map("rf", key, h)
@@ -312,7 +312,7 @@ class NetmarbleMixin:
             self.dismiss_dialog("перед запуском " + nick)
             self.win.activate(lh)
             self.lclick(lh, 265, 891)
-            self.log(T("launchers.netmarble.launcher.launch_pressed_for", nick=nick))
+            self.log(T("launchers.netmarble.launcher.launch_pressed_for", key=nick))
             self.log.sleep(2.5)
             self.dismiss_dialog("после запуска " + nick)
             t1 = time.time()

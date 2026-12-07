@@ -402,3 +402,9 @@ tester.tester_the_screen_text_was: "Tester: the screen text was not saved ({e!r}
 tester.tester_the_shot_was_not: "Tester: the shot was not saved ({e!r})"
 cycle.client_ready: "{title} client {client_no}: DONE in {secs} s (attempt {att})"
 cycle.client_failed: "{title} client {client_no}: FAILED in {secs} s (attempt {att})"
+backup.set_password: "The database backup was not sent: set a password (8+ characters) in config.ini, section [backup], line password = ... and keep it somewhere other than this PC too."
+backup.winrar_missing: "The database backup was not sent: WinRAR not found ({rar})."
+collector.bag_overfull_window: "collector: {v} {nick} - the bag is overfull: not collecting rewards in this window any more (by the text \"{ctx}\")"
+collector.caption_unread_press_old: "collector: {v} - the caption \"{label}\" was not read, pressing where the item stood before"
+deploy.server_restored: {t: "deploy: the working copy of the server was restored - {v}", codes: ["src.deploy"]}
+registry.queue_from_config: "account registry: the {g} queue was taken from config.ini ({v} accounts) - from now on it is changed in the app"

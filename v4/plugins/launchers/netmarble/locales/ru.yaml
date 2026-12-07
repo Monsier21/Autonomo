@@ -30,3 +30,4 @@ launchers.netmarble.rf_account: "запуск RF: аккаунт в лаунче
 launchers.netmarble.rf_loading: "запуск RF: '{key}' {what} ({secs} с)"
 launchers.netmarble.rf_pressed: "запуск RF: нажал 'Запустить игру' для '{key}'{rep}"
 launchers.netmarble.unidentified: "не опознан"
+launchers.netmarble.launcher.launch_rf_window_updating: "запуск RF: окно '{key}' не появилось за 45 с - лаунчер, видимо, ещё обновляется; жму снова"

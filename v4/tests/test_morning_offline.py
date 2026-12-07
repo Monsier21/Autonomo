@@ -4,6 +4,7 @@ import ast
 import os
 import time
 import types
+from autonomo.i18n import T
 
 PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "agent.py")
 
@@ -32,7 +33,7 @@ def _agent(open_nicks):
     src = open(PATH, encoding="utf-8").read()
     cls = next(n for n in ast.parse(src).body if isinstance(n, ast.ClassDef) and n.name == "Agent")
     body = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name in ("wake_offline", "restore_unopened_offline")]
-    ns = {"time": time}
+    ns = {"T": T, "time": time}
     exec(compile(ast.fix_missing_locations(ast.Module([ast.ClassDef("A", [], [], body, [])], [])), PATH, "exec"), ns)
     a = ns["A"]()
     a.registry = Reg()
@@ -65,7 +66,7 @@ def test_windows_state_reports_open_and_closed_known_accounts():
     src = open(PATH, encoding="utf-8").read()
     cls = next(n for n in ast.parse(src).body if isinstance(n, ast.ClassDef) and n.name == "Agent")
     body = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "windows_state"]
-    ns = {}
+    ns = {"T": T}
     exec(compile(ast.fix_missing_locations(ast.Module([ast.ClassDef("A", [], [], body, [])], [])), PATH, "exec"), ns)
     a = ns["A"]()
     a.offline = types.SimpleNamespace(accounts=lambda: [("l2m", "A", 1), ("l2m", "B", 2), ("rf", "C", 1)],
