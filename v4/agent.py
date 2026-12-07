@@ -1077,7 +1077,7 @@ class Agent:
         if self.icon:
             try:
                 self.icon.icon = self.make_image()
-                self.icon.title = "Игры v3: " + (f"идёт {KIND_TITLES.get(self.busy, self.busy)}" if self.busy else
+                self.icon.title = "Игры v4: " + (f"идёт {KIND_TITLES.get(self.busy, self.busy)}" if self.busy else
                                                  "пауза «я играю» до " + time.strftime("%H:%M", time.localtime(self.pause_until))
                                                  if self.paused() else "ожидание")
             except Exception:
@@ -1151,7 +1151,7 @@ class Agent:
             it("Перезапустить агента", lambda: self.restart_self()),
             it("Выход", lambda icon: self._exit_now(icon)),
         )
-        self.icon = pystray.Icon("games_v3", self.make_image(), "Игры v3: ожидание", menu)
+        self.icon = pystray.Icon("games_v4", self.make_image(), "Игры v4: ожидание", menu)
         threading.Thread(target=self._tray_menu_loop, daemon=True).start()
         self.icon.run()
 
@@ -1380,7 +1380,7 @@ class Agent:
 
 if __name__ == "__main__":
     if not single_instance():
-        ctypes.windll.user32.MessageBoxW(None, "Агент уже запущен (v3 или v4, значок в трее). Переключение - ярлыками «Agent v3» / «Agent v4».", "Игры v3", 0x40)
+        ctypes.windll.user32.MessageBoxW(None, "Агент уже запущен (v3 или v4, значок в трее). Переключение - ярлыками «Agent v3» / «Agent v4».", "Игры v4", 0x40)
         sys.exit(0)
     try:
         Agent().start("--morning" in sys.argv)
@@ -1388,5 +1388,5 @@ if __name__ == "__main__":
         # pythonw без консоли: ошибку запуска пишем в файл, иначе её не увидеть
         with open(os.path.join(BASE, "v3_crash.txt"), "a", encoding="utf-8") as f:
             f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n" + traceback.format_exc() + "\n")
-        ctypes.windll.user32.MessageBoxW(None, "Агент v3 не запустился. Подробности: v3\\v3_crash.txt", "Игры v3", 0x10)
+        ctypes.windll.user32.MessageBoxW(None, "Агент v4 не запустился. Подробности: v4\\v3_crash.txt", "Игры v4", 0x10)
         raise
