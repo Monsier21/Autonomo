@@ -1760,7 +1760,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.mode = "auto" if lg == "auto" else "learn"          # у каждой игры свой режим
             self.tracing = self.mode == "learn"
             ws = list(self.r.raw_clients(g))
-            if g == "l2m":
+            if self._plug(g).ordered_by_nick:
                 ws.sort(key=lambda h: self.r.order_key(g, self.r.win_nick(g, h)))
             for h in ws:
                 self.log.check_stop()

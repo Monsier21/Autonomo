@@ -6,6 +6,7 @@ core/col_l2m.py и core/collector.py - переезжает сюда частя�
 """
 from autonomo.contracts import GamePlugin
 from core.collector_common import L2M_EXIT, SectionStop, Stopped, TITLE
+from core.shared import nick_key
 from core.routine import GameHooks
 
 
@@ -106,6 +107,97 @@ class L2MPlugin(GamePlugin, GameHooks):
     def offline_prepare(self, col, h, nick, where):
         col.r.l2m_sleep_if_awake(h)          # кнопка - на экране экономии энергии (спящее не трогаем)
         return col.words("l2m", h)
+
+    # ---------- окно: чьё и в каком состоянии ----------
+    short = "L2M"
+    app_name = "L2m"
+    window_map = False                       # окна L2M ищем по нику в заголовке
+    ordered_by_nick = True                   # [l2m] order в config.ini
+    windows_appear_late = True
+    cycle_limit_min = 40                     # по журналам 02-04.12: L2M с 9 окнами 20-23 мин
+    watch_label = "Purple 2"
+    report_unknown_check = False
+    good_screens = ('l2m_done',)
+    bad_screens = ('l2m_timeout', 'l2m_off', 'l2m_charsel', 'l2m_tap', 'l2m_tap2', 'l2m_enter', 'l2m_conn', 'l2m_event')
+    good_text = ('автоматическое расписание в процессе', 'режим экономии энергии')
+    bad_text = ('после долгого ожидания', 'выбор персонажа', 'коснитесь экрана', 'информация об игре не в сети')
+    why = {
+        'l2m_timeout': 'выбило «после долгого ожидания» → вошёл, расписание запущено',
+        'l2m_off': 'офлайн-охота закончилась → расписание запущено заново',
+        'l2m_charsel': 'выбило на выбор персонажа → вошёл, расписание запущено',
+        'l2m_tap': 'выбило на заставку → вошёл, расписание запущено',
+        'l2m_tap2': 'выбило на заставку → вошёл, расписание запущено',
+        'l2m_enter': 'висело подключение к серверу → вошёл, расписание запущено',
+        'l2m_conn': 'висело подключение к серверу → вошёл, расписание запущено',
+        'l2m_event': 'висело окно события → закрыл, расписание запущено',
+    }
+
+    def nick_from_title(self, title):
+        return title.split()[-1] if len(title.split()) >= 2 else None         # «Lineage2M l Ник»
+
+    def state_from_text(self, runner, txt):
+        if runner.l2m_idle_eco(txt):
+            # 05.12: расписание кончилось - на экране экономии «Идет автоохота.» вместо «Автоматическое расписание в
+            # процессе...». Это не «всё работает»: расписание надо запустить заново
+            return "bad", "текст: идет автоохота (расписание кончилось)"
+        return None
+
+    def check_fix(self, runner, h, name, state, what):
+        if state == "ok" and what == "l2m_done":
+            ok2 = runner.l2m_to_sleep(h)
+            return "ready", (("✅ " if ok2 else "⚠️ ") + name + ": окно проснулось (охота шла) → "
+                             + ("снова экономия энергии" if ok2 else "экономию включить не удалось, охота идёт"))
+        return None
+
+    def can_launch_missing(self, runner):
+        return bool(getattr(runner.launch, "pu_switch_on", False) or getattr(runner.launch, "rows_mode", False))
+
+    def launch_missing(self, runner, missing, why, **kw):
+        return runner.launch_l2m_missing(missing, why, **kw)
+
+    def before_run_client(self, runner, h):
+        try:
+            runner.wake("l2m", h)                # окно спит (экран экономии, расписание кончилось) - протяжка по центру
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
+            runner.log(f"Lineage2M окно {h}: разбудить перед запуском не удалось ({e!r})", level="warn")
+
+    def after_run_client(self, runner, h):
+        runner.l2m_sleep_if_awake(h)
+
+    # ---------- запуск ----------
+    def launch(self, runner, want, need=None, names=None):
+        cl = lambda: runner.clients("l2m")
+        rows = getattr(runner.launch, "rows_mode", False)
+        if rows:
+            # окна без ника в заголовке (игра ещё не вошла в мир - например, упёрлась в выбор персонажа под нагрузкой)
+            # сначала доводим до мира: после входа в заголовке появится ник, и мы не запустим этот аккаунт второй раз
+            for h in list(runner.raw_clients("l2m")):
+                if not runner.win_nick("l2m", h).strip():
+                    runner.log(f"Lineage2M: окно {h} без ника в заголовке (не вошло в мир) - довожу его до охоты")
+                    runner.run_client("l2m", h, 3)
+            # основной аккаунт (Муха) есть - по НИКУ в заголовке, а не по числу окон (новые окна без ника не в счёт)
+            nick1 = runner.slot_name("l2m", 1)
+            if nick1 and runner.is_off("l2m", nick1):
+                # 01.12 (ваша поправка): остальные аккаунты из шестерёнки Purple открываются и без запущенного основного.
+                # Основной в офлайн-каче не трогаем, остальные запускаем как обычно.
+                runner.log(f"Lineage2M: {nick1} в офлайн-каче - его не открываю, остальные аккаунты запускаю из шестерёнки")
+            if nick1:
+                key1 = nick_key(nick1)
+                cl = lambda: [h for h in runner.raw_clients("l2m") if nick_key(runner.win_nick("l2m", h)) == key1]
+        ok = runner.launch.launch_l2m(cl, runner.ctx.on_unknown, want)
+        if rows and 2 in want:
+            # второй аккаунт (Отто) - строка шестерёнки, как и остальные: запуск по нику
+            # одним проходом по шестерёнке: второй аккаунт и все аккаунты «Purple 2», чьих окон нет
+            nick2 = runner.slot_name("l2m", 2)
+            have = {nick_key(runner.win_nick("l2m", h)) for h in runner.raw_clients("l2m")}
+            miss = ([nick2] if nick2 and nick_key(nick2) not in have else []) + [n for n, h in runner.watch_windows("l2m") if not h]
+            if miss:
+                runner.launch_l2m_missing(miss, "запуск", wait=0, catch=False)
+            ok = all(nick_key(n) in {nick_key(runner.win_nick("l2m", h)) for h in runner.raw_clients("l2m")}
+                     for n in [runner.slot_name("l2m", 1), runner.slot_name("l2m", 2)] if n and not runner.is_off("l2m", n))
+        return ok
 
     # ---------- алмазы (фасад для Runner) ----------
     diamonds_defer_unseen_inline = True      # во время цикла панели не видно (телепорт) - дочитает конец цикла

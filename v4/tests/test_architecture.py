@@ -103,3 +103,30 @@ def test_sleep_wake_facade_values_match_old_tables():
     import core.collector as CO
     src = open(CY.__file__, encoding="utf-8").read() + open(CO.__file__, encoding="utf-8").read()
     assert "WAKE_SWIPE" not in src and "SLEEP = {" not in src
+
+
+def test_window_state_facade_matches_old_tables():
+    """07.12 фасад 5/6: таблицы экранов (GOOD/BAD, тексты, объяснения WHY) переехали из Runner в плагины - те же."""
+    import json
+    from autonomo.plugins import get
+    old = json.load(open(os.path.join(os.path.dirname(__file__), "data", "autonomo_old_state_tables.json"), encoding="utf-8"))
+    why = {}
+    for g in ("l2m", "rf", "vampir"):
+        p = get(g)
+        assert list(p.good_screens) == old["GOOD"][g] and list(p.bad_screens) == old["BAD"][g]
+        assert list(p.good_text) == old["GOOD_TEXT"][g] and list(p.bad_text) == old["BAD_TEXT"][g]
+        why.update(p.why)
+    assert why == old["WHY"]
+    assert {g: get(g).short for g in ("l2m", "rf", "vampir")} == {"rf": "RF", "vampir": "Vampir", "l2m": "L2M"}
+    assert get("vampir").nick_from_title("VAMPIR - Hanniba") == "Hanniba"
+    assert get("l2m").nick_from_title("Lineage2M l Thyone") == "Thyone"
+    assert get("rf").nick_from_title("RF ONLINE NEXT") is None
+
+
+def test_no_game_branches_in_common_code():
+    """07.12: в общем коде (collector.py, cycle.py, routine.py) нет развилок «если игра такая-то» - всё через плагины."""
+    import re
+    for rel in ("core/collector.py", "core/cycle.py", "core/routine.py"):
+        src = open(os.path.join(ROOT, rel), encoding="utf-8").read()
+        bad = re.findall(r'(?:g|kind|game)\s*(?:==|!=)\s*"(?:l2m|rf|vampir)"|(?:g|kind)\s+in\s+\("(?:l2m|rf|vampir)"', src)
+        assert not bad, f"{rel}: {bad}"

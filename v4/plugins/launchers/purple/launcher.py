@@ -8,6 +8,7 @@ import time  # noqa: F401
 from core.errors import Stopped  # noqa: F401
 
 PURPLE_EXE = "purple.exe"
+PURPLE_PROCS = ("purple.exe", "purplelauncher.exe")         # процессы лаунчера (закрыть после запуска игр)
 PURPLE_PATH = r"C:\Program Files (x86)\NCSOFT\Purple\PurpleLauncher.exe"
 
 

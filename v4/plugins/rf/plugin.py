@@ -103,6 +103,28 @@ class RFPlugin(GamePlugin, GameHooks):
     def read_offline_left(self, col, h, nick):
         return col._left_rf(h, nick)
 
+    # ---------- окно: чьё и в каком состоянии ----------
+    short = "RF"
+    app_name = "RF online"
+    title_has_nick = False                   # у RF в заголовке окна нет ника - окна различаем по карте запуска
+    launch_by_profile_slots = True
+    good_screens = ('rf_done', 'rf_sleep')
+    bad_screens = ('rf_patch', 'rf_tap', 'rf_hero', 'rf_results', 'rf_sched_on', 'rf_sched_on2')
+    good_text = ('режима энергосбережения',)
+    bad_text = ('завершения загрузки патча', 'расписание в процессе')
+    why = {
+        'rf_sched_on': 'окно проснулось (расписание шло) → снова энергосбережение',
+        'rf_sched_on2': 'окно проснулось (расписание шло) → снова энергосбережение',
+        'rf_patch': 'лаунчер ставил патч → клиент перезапущен',
+        'rf_tap': 'выбило на экран входа → вошёл, расписание запущено',
+        'rf_hero': 'выбило на выбор героя → вошёл, расписание запущено',
+        'rf_results': 'висели итоги офлайн-охоты → закрыл, расписание запущено',
+    }
+
+    # ---------- запуск ----------
+    def launch(self, runner, want, need=None, names=None):
+        return runner.launch.launch_rf(lambda: runner.clients("rf"), runner.save_map, want, need)
+
     # ---------- алмазы (фасад для Runner) ----------
     def read_diamonds(self, runner, idx, game, nick, h, inline=False):
         return runner.read_rf_diamond(idx, game, nick, h)

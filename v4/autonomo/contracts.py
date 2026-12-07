@@ -174,6 +174,53 @@ class GamePlugin(ABC):
         """Offline time left read in the game window (minutes), None - this game has no such read."""
         return None
 
+    # Which window is whose and in what state.
+    short = ""                         # short name for messages
+    app_name = ""                      # game name as the companion app writes it
+    title_has_nick = True              # the window title carries the character name
+    window_map = True                  # windows can be found by the launch map (nick -> window)
+    ordered_by_nick = False            # windows go in the configured character order
+    windows_appear_late = False        # new windows show up some time after the launcher
+    second_window_distinct = False     # the second account's window must differ from the first one's
+    cycle_limit_min = 15               # default time limit of one game in the full cycle, minutes
+    watch_label = "открываю сам"       # label of "accounts I open myself" in messages
+    report_unknown_check = True        # an unrecognised screen on the health check is reported with a shot
+    launch_by_profile_slots = False    # missing windows are launched per launcher profile slot
+    good_screens: tuple = ()           # anchors: all works (asleep / farming)
+    bad_screens: tuple = ()            # anchors: dropped / woke up - needs the usual run
+    good_text: tuple = ()              # screen text: all works (checked before the bad text)
+    bad_text: tuple = ()
+    why: dict = {}                     # screen -> plain explanation for messages
+
+    def nick_from_title(self, title: str) -> Optional[str]:
+        """Character name from the window title; None - the title has no name in it."""
+        return None
+
+    def state_from_text(self, runner: Any, txt: str) -> Optional[tuple]:
+        """("ok"|"bad", what) decided by the screen text before the common tables, or None."""
+        return None
+
+    def check_fix(self, runner: Any, h: Any, name: str, state: str, what: Any) -> Optional[tuple]:
+        """Health check, game's own fix: ("ready", message) or ("todo", explanation), None - the common way."""
+        return None
+
+    def can_launch_missing(self, runner: Any) -> bool:
+        """The agent itself launches accounts whose windows are missing."""
+        return False
+
+    def launch_missing(self, runner: Any, missing: list, why: str, **kw: Any) -> Any:
+        return None
+
+    def before_run_client(self, runner: Any, h: Any) -> None:
+        """Before the screen engine drives the window."""
+
+    def after_run_client(self, runner: Any, h: Any) -> None:
+        """The screen engine brought the window to farming."""
+
+    def launch(self, runner: Any, want: Any, need: Any = None, names: Any = None) -> bool:
+        """Open the game's windows with its launcher."""
+        return False
+
     def offline_left(self, ctx: SkillContext) -> Optional[int]:
         """Offline farming time left, minutes."""
         return None

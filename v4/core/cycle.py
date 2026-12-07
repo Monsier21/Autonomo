@@ -12,6 +12,8 @@ import time
 from . import vision
 from .engine import ClientRun, GameDef
 from .launchers import NETMARBLE_EXE, Launchers
+from plugins.launchers.netmarble.launcher import NETMARBLE_PROCS
+from plugins.launchers.purple.launcher import PURPLE_EXE, PURPLE_PROCS
 
 GAMES = ["rf", "vampir", "l2m"]
 
@@ -108,17 +110,12 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
 
     def win_nick(self, g, h):
         """Ник из заголовка окна (Vampir: «VAMPIR - Ник», L2M: «Lineage2M l Ник»); у RF ника в заголовке нет."""
-        t = self.win.title(h)
-        if g == "vampir" and " - " in t:
-            return t.split(" - ", 1)[1].strip()
-        if g == "l2m" and len(t.split()) >= 2:
-            return t.split()[-1]
-        return ""
+        return self.plugin(g).nick_from_title(self.win.title(h)) or ""
 
     def order_key(self, g, nick):
         """Место ника в порядке персонажей (для L2M - [l2m] order в config.ini); неизвестные - в конце."""
         order = getattr(self, "l2m_order", None)
-        if g != "l2m" or not order:
+        if not self.plugin(g).ordered_by_nick or not order:
             return 0
         from .launchers import Launchers
         c = Launchers.canon(None, nick, order) if nick else ""
@@ -150,18 +147,19 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
     def watch_pass(self, g):
         """Полный цикл для окон «открываю сам»: довести каждое до фарма. [(ник, ок, секунд, причина)]."""
         out = []
-        if g == "l2m" and (getattr(self.launch, "pu_switch_on", False) or getattr(self.launch, "rows_mode", False)):
+        plug = self.plugin(g)
+        if plug.can_launch_missing(self):
             miss = [n for n, h in self.watch_windows(g) if not h]
             if miss:
-                self.launch_l2m_missing(miss, "полный цикл")
+                plug.launch_missing(self, miss, "полный цикл")
         for i, (n, h) in enumerate(self.watch_windows(g), 3):
             if not h:
-                out.append((n, False, 0, "окно не открылось" if g == "l2m" else "окно не открыто - откройте вручную"))
+                out.append((n, False, 0, "окно не открылось" if plug.can_launch_missing(self) else "окно не открыто - откройте вручную"))
                 continue
             t = time.time()
             ok, r = self.run_client(g, h, i)
             out.append((n, ok, int(time.time() - t), "" if ok else r.fail_reason))
-            self.log(f"{self.games[g].title} {n} ({'Purple 2' if g == 'l2m' else 'открываю сам'}): "
+            self.log(f"{self.games[g].title} {n} ({plug.watch_label}): "
                      f"{'ГОТОВО' if ok else 'ПРОВАЛ'} за {int(time.time() - t)} с")
         return out
 
@@ -177,7 +175,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
 
     def get_win(self, g, c, exclude=(), single=False):
         ws = [h for h in self.ordered(g) if h not in exclude]
-        if g == "l2m":
+        if self.plugin(g).ordered_by_nick:
             # L2M: окно профиля c - по нику в заголовке (после перезапуска порядок окон меняется)
             try:
                 nk = self.slot_name(g, c)
@@ -225,8 +223,8 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             self.log(f"карта окон: не записана ({e})", level="warn")
 
     # ---------- закрыть лаунчеры после запуска игр ----------
-    LAUNCHERS = ((NETMARBLE_EXE, ("netmarble launcher.exe",), ("rf", "vampir")),
-                 ("purple.exe", ("purple.exe", "purplelauncher.exe"), ("l2m",)))
+    # (ключ в launchers_close.json, имена процессов, id лаунчера; игры лаунчера - по plugin.launcher)
+    LAUNCHERS = ((NETMARBLE_EXE, NETMARBLE_PROCS, "netmarble"), (PURPLE_EXE, PURPLE_PROCS, "purple"))
 
     def close_launchers(self):
         """Лаунчеры нужны только для старта игр: после запуска закрываем их (меньше памяти и нагрузки на видеокарту).
@@ -240,7 +238,8 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 state = json.load(f)
         except (OSError, ValueError):
             state = {}
-        for key, names, games in self.LAUNCHERS:
+        for key, names, lid in self.LAUNCHERS:
+            games = [g for g in GAMES if self.plugin(g).launcher == lid]
             if state.get(key) == "unsafe":
                 continue
             procs = [p for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower() in names]
@@ -261,7 +260,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 state[key] = "unsafe"
                 with open(path, "w", encoding="utf-8") as f:
                     json.dump(state, f)
-                msg = (f"⚠️ Закрытие лаунчера {key} закрыло и окна {', '.join(self.SHORT[g] for g in lost)}. "
+                msg = (f"⚠️ Закрытие лаунчера {key} закрыло и окна {', '.join(self.short(g) for g in lost)}. "
                        "Больше этот лаунчер не закрываю; окна сейчас подниму проверкой.")
                 self.log(msg, level="warn")
                 self.ctx.notify(msg, None)
@@ -270,41 +269,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 self.log(f"лаунчер {key} закрыт, окна игр на месте")
 
     def launch_game(self, g, want=(1, 2), need=None, names=None):
+        """Запустить окна игры её лаунчером (плагин игры знает, каким и как)."""
         self.launched = True
-        cl = lambda: self.clients(g)
-        if g == "rf":
-            return self.launch.launch_rf(cl, self.save_map, want, need)
-        if g == "vampir":
-            return self.launch.launch_vampir(cl, self.save_map, want, need, names)
-        rows = getattr(self.launch, "rows_mode", False)
-        if rows:
-            # окна без ника в заголовке (игра ещё не вошла в мир - например, упёрлась в выбор персонажа под нагрузкой)
-            # сначала доводим до мира: после входа в заголовке появится ник, и мы не запустим этот аккаунт второй раз
-            for h in list(self.raw_clients(g)):
-                if not self.win_nick(g, h).strip():
-                    self.log(f"Lineage2M: окно {h} без ника в заголовке (не вошло в мир) - довожу его до охоты")
-                    self.run_client(g, h, 3)
-            # основной аккаунт (Муха) есть - по НИКУ в заголовке, а не по числу окон (новые окна без ника не в счёт)
-            nick1 = self.slot_name(g, 1)
-            if nick1 and self.is_off(g, nick1):
-                # 01.12 (ваша поправка): остальные аккаунты из шестерёнки Purple открываются и без запущенного основного.
-                # Основной в офлайн-каче не трогаем, остальные запускаем как обычно.
-                self.log(f"Lineage2M: {nick1} в офлайн-каче - его не открываю, остальные аккаунты запускаю из шестерёнки")
-            if nick1:
-                key1 = nick_key(nick1)
-                cl = lambda: [h for h in self.raw_clients(g) if nick_key(self.win_nick(g, h)) == key1]
-        ok = self.launch.launch_l2m(cl, self.ctx.on_unknown, want)
-        if rows and 2 in want:
-            # второй аккаунт (Отто) - строка шестерёнки, как и остальные: запуск по нику
-            # одним проходом по шестерёнке: второй аккаунт и все аккаунты «Purple 2», чьих окон нет
-            nick2 = self.slot_name(g, 2)
-            have = {nick_key(self.win_nick(g, h)) for h in self.raw_clients(g)}
-            miss = ([nick2] if nick2 and nick_key(nick2) not in have else []) + [n for n, h in self.watch_windows(g) if not h]
-            if miss:
-                self.launch_l2m_missing(miss, "запуск", wait=0, catch=False)
-            ok = all(nick_key(n) in {nick_key(self.win_nick(g, h)) for h in self.raw_clients(g)}
-                     for n in [self.slot_name(g, 1), self.slot_name(g, 2)] if n and not self.is_off(g, n))
-        return ok
+        return self.plugin(g).launch(self, want, need, names)
 
     def closed_profile_slots(self, g, want, ws, missing):
         """Какие из профилей want (слоты) без окна: по нику профиля и заголовкам открытых окон ws. -> ([слоты], {слот: ник});
@@ -463,19 +430,14 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
     def run_client(self, g, h, c):
         self.log.ctx = {"game": g, "client": c}
         try:
-            if g == "l2m":
-                try:
-                    self.wake(g, h)                  # окно спит (экран экономии, расписание кончилось) - протяжка по центру
-                except Exception as e:
-                    if isinstance(e, Stopped):
-                        raise
-                    self.log(f"Lineage2M окно {h}: разбудить перед запуском не удалось ({e!r})", level="warn")
+            plug = self.plugin(g)
+            plug.before_run_client(self, h)          # L2M: окно спит (экран экономии) - сначала разбудить
             r = ClientRun(self.games[g], h, c, self.ctx)
             ok = r.run()
             if ok:
                 self.diamond_inline(g, h)            # полный цикл: окно бодрствует - алмазы читаем сразу
-            if ok and g == "l2m":
-                self.l2m_sleep_if_awake(h)
+            if ok:
+                plug.after_run_client(self, h)       # L2M: сразу экономия энергии
             if ok:
                 self.__dict__.setdefault("_done_wins", set()).add(h)
                 self.park(g, h)                      # прошёл навыки и спит - сворачиваем (видеопамять для следующих окон)
@@ -530,12 +492,12 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             if not self.launch_game(g, want):
                 self.log(f"{gd.title}: окон меньше нужного, продолжаю с тем что есть", level="warn")
             used, hmap = [], {}
-            if g == "l2m":   # окна L2M появляются не сразу
+            if self.plugin(g).windows_appear_late:   # окна L2M появляются не сразу
                 t0 = time.time()
                 while time.time() - t0 < 120 and len(self.clients(g)) < 1:
                     self.log.sleep(1.5)
             for c in want:
-                h = self.get_win(g, c, exclude=used if c == 2 and g == "vampir" else (), single=single)
+                h = self.get_win(g, c, exclude=used if c == 2 and self.plugin(g).second_window_distinct else (), single=single)
                 if c == 2 and h in used:
                     h = 0
                 if not h:
@@ -592,24 +554,24 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 continue
             if g in getattr(self, "skip_games", ()):
                 self.log(f"{self.games[g].title}: выключена в конструкторе сценариев («Утро») - пропускаю")
-                summary.append(f"⏸ {self.SHORT[g]}: выключена в сценарии")
+                summary.append(f"⏸ {self.short(g)}: выключена в сценарии")
                 continue
             want = list(self.slots(g))
             nwatch = len(list(self.watch(g)))
             if not want and not nwatch:
                 self.log(f"{self.games[g].title}: все аккаунты выключены в приложении или в офлайн-каче - пропускаю")
-                summary.append(f"⏸ {self.SHORT[g]}: все аккаунты выключены или в офлайн-каче")
+                summary.append(f"⏸ {self.short(g)}: все аккаунты выключены или в офлайн-каче")
                 continue
             mw = self.maintenance(g)
             if mw:
                 self.log(f"{self.games[g].title}: идут техработы до {time.strftime('%H:%M', time.localtime(mw['end']))} - пропускаю")
-                summary.append(f"🛠 {self.SHORT[g]}: техработы до {time.strftime('%H:%M', time.localtime(mw['end']))}, пропущено "
+                summary.append(f"🛠 {self.short(g)}: техработы до {time.strftime('%H:%M', time.localtime(mw['end']))}, пропущено "
                                "(после окончания запущу проверку)")
                 total += len(want) + nwatch
                 continue
             # лимит на игру, мин (config.ini [cycle] limit_rf / limit_vampir / limit_l2m; 0 - без лимита). По журналам
             # 02-04.12: RF и Vampir в норме 1-3 мин (зависший Vampir 04.12 съел 20 мин), L2M с 9 окнами 20-23 мин
-            dflt = {"rf": 15, "vampir": 15, "l2m": 40}[g]
+            dflt = self.plugin(g).cycle_limit_min
             try:
                 limit = int(self.cfg.get("cycle", f"limit_{g}", fallback=str(dflt)))
             except (ValueError, TypeError, AttributeError):
@@ -652,7 +614,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             n_ok += sum(1 for x in wp if x[1])
             parts += [f"{n}: {why}" for n, ok, secs, why in wp if not ok]
             # одна строка на игру; по именам - только то, что не получилось
-            summary.append(f"{'✅' if n_ok == n_all else '❌'} {self.SHORT[g]} {n_ok}/{n_all}"
+            summary.append(f"{'✅' if n_ok == n_all else '❌'} {self.short(g)} {n_ok}/{n_all}"
                            + ("" if not parts else "\n   " + "\n   ".join(parts)))
             if lf:
                 fails.append(lf)
@@ -698,7 +660,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                     (ln.split("|") for ln in own.splitlines() if ln.strip() and not ln.lstrip().startswith("#")) if len(p) >= 5}
         lines = []
         for g in GAMES:
-            if g == "rf":
+            if not self.plugin(g).title_has_nick:
                 continue                    # у RF в заголовке окна нет ника - такие окна не различить
             gd = self.games[g]
             rows = [r for r in (getattr(self, "registry_rows", lambda: [])() or [])
@@ -770,7 +732,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 h = next((w for w in ws if s in self.win.title(w)), 0)
                 if h:
                     return h
-        if nick and kind != "l2m":
+        if nick and self.plugin(kind).window_map:
             h = self.map_window(kind, nick, ws)
             if h:
                 return h
@@ -1069,7 +1031,8 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         else:
             self.log(f"алмазы: читаю {len(targets)} окон по одному (прочитал - усыпил - следующее)")
         # L2M - в порядке персонажей ([l2m] order); номер цели (idx) не меняется - прошлые значения не путаются
-        targets = sorted(targets, key=lambda t: (t[5] == "l2m", self.order_key(t[5], t[2]) if t[5] == "l2m" else t[0]))
+        targets = sorted(targets, key=lambda t: (self.plugin(t[5]).ordered_by_nick,
+                                                 self.order_key(t[5], t[2]) if self.plugin(t[5]).ordered_by_nick else t[0]))
         for idx, game, nick, exe, match, kind in targets:
             self.log.check_stop()
             if kind not in self.games:
@@ -1116,7 +1079,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             m = re.match(r"алмазы (.+?) / (.+?): (.*)", l)
             if not m:
                 continue
-            g = {"rf online": "RF", "vampir": "Vampir", "l2m": "L2M"}.get(m.group(1).lower(), m.group(1))
+            g = next((self.short(k) for k in GAMES if self.plugin(k).app_name.lower() == m.group(1).lower()), m.group(1))
             sv = srv.get((m.group(1).lower(), nick_key(m.group(2))), "")
             if sv and len(per_game.get(m.group(1).lower(), ())) > 1:
                 g = f"{g} {sv}"
@@ -1140,27 +1103,18 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         self.ctx.notify("\n".join([f"{'💎' if sent == total else '⚠️'} Алмазы · {sent}/{total}", ""] + getattr(self, "diamond_lines", [])))
 
     # ---------- умная проверка: здоровые окна не трогаем ----------
-    GOOD = {"rf": ["rf_done", "rf_sleep"], "vampir": ["economy", "v_sleep"], "l2m": ["l2m_done"]}
-    # «плохие» экраны: выбило на вход, или окно проснулось (тогда агент снова уводит его в энергосбережение / поддержку)
-    BAD = {"rf": ["rf_patch", "rf_tap", "rf_hero", "rf_results", "rf_sched_on", "rf_sched_on2"],
-           "vampir": ["login_touch", "char_start", "server_dialog", "v_support_toast", "world_menu"],
-           "l2m": ["l2m_timeout", "l2m_off", "l2m_charsel", "l2m_tap", "l2m_tap2", "l2m_enter", "l2m_conn", "l2m_event"]}
-    BAD_TEXT = {"rf": ["завершения загрузки патча", "расписание в процессе"],
-                "vampir": ["коснитесь экрана", "возродиться на базе", "вас убил", "обычный алмаз"],
-                "l2m": ["после долгого ожидания", "выбор персонажа", "коснитесь экрана", "информация об игре не в сети"]}
-    # текст «всё работает» (спящие экраны) - проверяется раньше «плохого» текста
-    GOOD_TEXT = {"rf": ["режима энергосбережения"], "vampir": ["спящего режима"],
-                 "l2m": ["автоматическое расписание в процессе", "режим экономии энергии"]}
+    # экраны «всё работает» / «плохо» и тексты - у плагина игры (good_screens, bad_screens, good_text, bad_text)
 
     def client_state(self, g, h):
         gd = self.games[g]
+        plug = self.plugin(g)
         self.win.activate(h)
         self.log.sleep(0.7)
         gd.normalize(self.win, h)
         for _ in range(2):
             scr = self.ctx.grab()
-            n, _ = gd.detect(scr, self.win, h, self.GOOD[g] + self.BAD[g])
-            if n in self.GOOD[g]:
+            n, _ = gd.detect(scr, self.win, h, list(plug.good_screens) + list(plug.bad_screens))
+            if n in plug.good_screens:
                 return "ok", n
             if n:
                 return "bad", n
@@ -1169,14 +1123,13 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         if self.ctx.ocr and self.ctx.ocr.available:
             x, y, w, hh = self.win.rect(h)
             txt = vision.norm_text(" ".join(l["text"] for l in self.ctx.ocr.read(scr.pil(x, y, w, hh))))
-            if g == "l2m" and self.l2m_idle_eco(txt):
-                # 05.12: расписание кончилось - на экране экономии «Идет автоохота.» вместо «Автоматическое расписание в
-                # процессе...». Это не «всё работает»: расписание надо запустить заново
-                return "bad", "текст: идет автоохота (расписание кончилось)"
-            for t in self.GOOD_TEXT[g]:
+            r = plug.state_from_text(self, txt)     # L2M: «Идет автоохота» - расписание кончилось
+            if r:
+                return r
+            for t in plug.good_text:
                 if t in txt:
                     return "ok", "текст: " + t
-            for t in self.BAD_TEXT[g]:
+            for t in plug.bad_text:
                 if t in txt:
                     return "bad", "текст: " + t
             return "?", txt[:200]
@@ -1204,7 +1157,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             nick = self.win_nick(g, h)
             last = getattr(self, "_left_seen", {})
             if last.get((g, nick)) != mins:              # в журнал - только когда запас изменился
-                self.log(f"офлайн-кач: {self.SHORT.get(g, g)} {nick} - запас офлайна {mins // 60} ч {mins % 60} мин")
+                self.log(f"офлайн-кач: {self.short(g)} {nick} - запас офлайна {mins // 60} ч {mins % 60} мин")
             last[(g, nick)] = mins
             self._left_seen = last
             if self.on_offline_left:
@@ -1215,38 +1168,24 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 raise
             return None
 
-    # что было на экране -> понятное объяснение для сообщения
-    WHY = {
-        "rf_sched_on": "окно проснулось (расписание шло) → снова энергосбережение",
-        "rf_sched_on2": "окно проснулось (расписание шло) → снова энергосбережение",
-        "rf_patch": "лаунчер ставил патч → клиент перезапущен",
-        "rf_tap": "выбило на экран входа → вошёл, расписание запущено",
-        "rf_hero": "выбило на выбор героя → вошёл, расписание запущено",
-        "rf_results": "висели итоги офлайн-охоты → закрыл, расписание запущено",
-        "v_support_toast": "окно проснулось (поддержка шла) → снова экономный режим",
-        "world_menu": "окно проснулось → поддержка подтверждена, экономный режим",
-        "login_touch": "выбило на экран входа → вошёл, поддержка включена",
-        "char_start": "выбило на выбор персонажа → вошёл, поддержка включена",
-        "server_dialog": "выбило на выбор сервера → вошёл, поддержка включена",
-        "l2m_timeout": "выбило «после долгого ожидания» → вошёл, расписание запущено",
-        "l2m_off": "офлайн-охота закончилась → расписание запущено заново",
-        "l2m_charsel": "выбило на выбор персонажа → вошёл, расписание запущено",
-        "l2m_tap": "выбило на заставку → вошёл, расписание запущено",
-        "l2m_tap2": "выбило на заставку → вошёл, расписание запущено",
-        "l2m_enter": "висело подключение к серверу → вошёл, расписание запущено",
-        "l2m_conn": "висело подключение к серверу → вошёл, расписание запущено",
-        "l2m_event": "висело окно события → закрыл, расписание запущено",
-    }
-    SHORT = {"rf": "RF", "vampir": "Vampir", "l2m": "L2M"}
+    def short(self, g):
+        """Короткое имя игры для сообщений (RF, Vampir, L2M) - у плагина."""
+        return self.plugin(g).short or g
+
+    def why(self, what):
+        """Что было на экране -> понятное объяснение для сообщения (тексты - у плагинов игр)."""
+        for g in GAMES:
+            w = self.plugin(g).why.get(what)
+            if w:
+                return w
+        return None
 
     def acc_name(self, g, h):
         """Имя аккаунта окна для сообщений: из заголовка (Vampir, L2M) или из карты запуска (RF)."""
         try:
-            t = self.win.title(h)
-            if g == "vampir" and " - " in t:
-                return t.split(" - ", 1)[1].strip() or "?"
-            if g == "l2m" and len(t.split()) >= 2:
-                return t.split()[-1]
+            n = self.plugin(g).nick_from_title(self.win.title(h))
+            if n is not None:
+                return n or "?"
             cp = configparser.ConfigParser()
             with open(self.map_file, "rb") as fb:
                 head = fb.read(3)
@@ -1290,15 +1229,16 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 # сервер закрыт - чинить бесполезно (только выбьет снова); после окончания агент сам запустит проверку
                 total += len(want) + len(wl)
                 ready += len(self.clients(g))
-                lines.append(f"🛠 {self.SHORT[g]}: техработы до {time.strftime('%H:%M', time.localtime(mw['end']))} - окна не трогаю")
+                lines.append(f"🛠 {self.short(g)}: техработы до {time.strftime('%H:%M', time.localtime(mw['end']))} - окна не трогаю")
                 continue
             ws = self.clients(g)
             todo = []          # (окно, объяснение)
             total += len(want) + len(wl)
             miss = [n for n, h in wl if not h]
-            if miss and g == "l2m" and (getattr(self.launch, "pu_switch_on", False) or getattr(self.launch, "rows_mode", False)):
+            plug = self.plugin(g)
+            if miss and plug.can_launch_missing(self):
                 # окна аккаунтов второго профиля Purple агент запускает сам (вылетело днём - откроется на проверке)
-                self.launch_l2m_missing(miss, "проверка", wait=90)
+                plug.launch_missing(self, miss, "проверка", wait=90)
                 wl2 = self.watch_windows(g)
                 for n, h in wl2:
                     if n not in miss:
@@ -1307,41 +1247,29 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                         todo.append((h, "окна не было (вылетело) → запущено заново, расписание включено"))
                     else:
                         problems += 1
-                        lines.append(f"❌ {self.SHORT[g]} {n}: окна не было, запустить не удалось")
+                        lines.append(f"❌ {self.short(g)} {n}: окна не было, запустить не удалось")
                 wl = [(n, h) for n, h in wl2 if n not in miss]
                 ws = [h for h in ws if h not in {h2 for _, h2 in wl2 if h2}]
             else:
                 for n in miss:
                     problems += 1
-                    lines.append(f"❌ {self.SHORT[g]} {n}: окно закрыто - откройте вручную")
+                    lines.append(f"❌ {self.short(g)} {n}: окно закрыто - откройте вручную")
             for h in sorted(ws + [h for _, h in wl if h], key=lambda w: self.order_key(g, self.win_nick(g, w))):
-                name = f"{self.SHORT[g]} {self.acc_name(g, h)}"
+                name = f"{self.short(g)} {self.acc_name(g, h)}"
                 st, what = self.client_state(g, h)
-                if st == "bad" and g == "vampir" and what in ("v_support_toast", "world_menu"):
-                    # проснулся в мире: сначала просто экономный режим (поддержка обычно и так идёт)
-                    self.log(f"проверка: {name} - окно проснулось, включаю экономный режим")
-                    if self.vampir_quick_eco(h):
-                        ready += 1
-                        lines.append(f"✅ {name}: окно проснулось (поддержка шла) → снова экономный режим")
-                    else:
-                        todo.append((h, "окно проснулось, поддержка была выключена → включил поддержку и экономный режим"))
+                fix = plug.check_fix(self, h, name, st, what)   # своё у игры: Vampir - экономия/возрождение, L2M - экономия
+                if fix and fix[0] == "ready":
+                    ready += 1
+                    lines.append(fix[1])
+                elif fix and fix[0] == "todo":
+                    todo.append((h, fix[1]))
                 elif st == "bad":
                     self.log(f"проверка: {name} - экран '{what}', чиню")
-                    why = self.WHY.get(what, f"экран «{what.replace('текст: ', '')}» → вернул в работу")
-                    if what in ("rf_sched_on", "rf_sched_on2", "v_support_toast"):
-                        why = self.WHY[what]
+                    why = self.why(what) or f"экран «{what.replace('текст: ', '')}» → вернул в работу"
                     todo.append((h, why))
-                elif g == "vampir" and st == "ok" and self.vampir_dead(h):
-                    self.log(f"проверка: {name} - полоска здоровья пустая (персонаж убит), бужу и возрождаю")
-                    self.vampir_wake(h)
-                    todo.append((h, "персонаж был убит → возрождён, поддержка и экономный режим включены"))
                 else:
                     ready += 1
-                    if g == "l2m" and st == "ok" and what == "l2m_done":
-                        ok2 = self.l2m_to_sleep(h)
-                        lines.append(("✅ " if ok2 else "⚠️ ") + name + ": окно проснулось (охота шла) → "
-                                     + ("снова экономия энергии" if ok2 else "экономию включить не удалось, охота идёт"))
-                    elif st == "?" and g != "l2m":
+                    if st == "?" and plug.report_unknown_check:
                         shot = self.log.shot(self.ctx.grab(), f"unknown_check_{g}")
                         self.log(f"проверка: {name} - экран не узнан" + (f" («{what}»)" if what else "") + ", не трогаю",
                                  level="warn", shot=shot)
@@ -1354,7 +1282,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 self.log(f"проверка: {gd.title} - окон {len(ws)} из 2, запускаю недостающие")
                 before = set(ws)
                 lg_want, lg_need, lg_names = want, None, None
-                if g in ("rf", "vampir"):
+                if plug.launch_by_profile_slots:
                     # 05.12: раньше лаунчер жал «Запустить игру» первому профилю, даже если его окно уже открыто (дубль, 45 с
                     # впустую, дальше переключение профиля не срабатывало): запускаем только профили без окна
                     miss_slots, names = self.closed_profile_slots(g, want, ws, missing)
@@ -1379,10 +1307,10 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 todo += [(h, "окна не было (вылетело) → запущено заново, расписание включено") for h in new]
                 if len(new) < missing:
                     problems += 1
-                    lines.append(f"❌ {self.SHORT[g]}: окна не было, запустить не удалось")
+                    lines.append(f"❌ {self.short(g)}: окна не было, запустить не удалось")
             for i, (h, why) in enumerate(todo, 1):
                 ok, r = self.run_client(g, h, i)
-                name = f"{self.SHORT[g]} {self.acc_name(g, h)}"
+                name = f"{self.short(g)} {self.acc_name(g, h)}"
                 if ok:
                     ready += 1
                     lines.append(f"✅ {name}: {why}")

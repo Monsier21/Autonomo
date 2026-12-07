@@ -74,6 +74,43 @@ class VampirPlugin(GamePlugin, GameHooks):
     def read_offline_left(self, col, h, nick):
         return col._left_vampir(h, nick)
 
+    # ---------- окно: чьё и в каком состоянии ----------
+    short = "Vampir"
+    app_name = "Vampir"
+    second_window_distinct = True
+    launch_by_profile_slots = True
+    good_screens = ('economy', 'v_sleep')
+    bad_screens = ('login_touch', 'char_start', 'server_dialog', 'v_support_toast', 'world_menu')
+    good_text = ('спящего режима',)
+    bad_text = ('коснитесь экрана', 'возродиться на базе', 'вас убил', 'обычный алмаз')
+    why = {
+        'v_support_toast': 'окно проснулось (поддержка шла) → снова экономный режим',
+        'world_menu': 'окно проснулось → поддержка подтверждена, экономный режим',
+        'login_touch': 'выбило на экран входа → вошёл, поддержка включена',
+        'char_start': 'выбило на выбор персонажа → вошёл, поддержка включена',
+        'server_dialog': 'выбило на выбор сервера → вошёл, поддержка включена',
+    }
+
+    def nick_from_title(self, title):
+        return title.split(" - ", 1)[1].strip() if " - " in title else None   # «VAMPIR - Ник»
+
+    def check_fix(self, runner, h, name, state, what):
+        if state == "bad" and what in ("v_support_toast", "world_menu"):
+            # проснулся в мире: сначала просто экономный режим (поддержка обычно и так идёт)
+            runner.log(f"проверка: {name} - окно проснулось, включаю экономный режим")
+            if runner.vampir_quick_eco(h):
+                return "ready", f"✅ {name}: окно проснулось (поддержка шла) → снова экономный режим"
+            return "todo", "окно проснулось, поддержка была выключена → включил поддержку и экономный режим"
+        if state == "ok" and runner.vampir_dead(h):
+            runner.log(f"проверка: {name} - полоска здоровья пустая (персонаж убит), бужу и возрождаю")
+            runner.vampir_wake(h)
+            return "todo", "персонаж был убит → возрождён, поддержка и экономный режим включены"
+        return None
+
+    # ---------- запуск ----------
+    def launch(self, runner, want, need=None, names=None):
+        return runner.launch.launch_vampir(lambda: runner.clients("vampir"), runner.save_map, want, need, names)
+
     # ---------- алмазы (фасад для Runner) ----------
     def read_diamonds(self, runner, idx, game, nick, h, inline=False):
         return runner.read_vampir_diamond(idx, game, nick, h)

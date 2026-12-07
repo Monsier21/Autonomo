@@ -10,6 +10,7 @@ import psutil  # noqa: F401
 from core.errors import Stopped  # noqa: F401
 
 NETMARBLE_EXE = "netmarble launcher.exe"
+NETMARBLE_PROCS = ("netmarble launcher.exe",)            # процессы лаунчера (закрыть после запуска игр)
 NETMARBLE_PATH = r"C:\Program Files\Netmarble\Netmarble Launcher\Netmarble Launcher.exe"
 
 
