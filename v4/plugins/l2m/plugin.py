@@ -167,6 +167,17 @@ class L2MPlugin(GamePlugin, GameHooks):
     def after_run_client(self, runner, h):
         runner.l2m_sleep_if_awake(h)
 
+    # ---------- уровень агента (трей, приложение, расписание) ----------
+    offline_hours_default = 12
+    launch_picks_by_nick = True              # выбранные в приложении окна запускаем из шестерёнки Purple по нику
+
+    def on_registry(self, runner, registry):
+        # основной аккаунт Purple (Муха) в офлайн-каче - лаунчер его не открывает
+        runner.launch.main_off = lambda: registry.is_off("l2m", registry.name("l2m", 1))
+
+    def launch_picked(self, runner, missing):
+        return runner.launch_l2m_missing(missing, "запуск из приложения")
+
     # ---------- запуск ----------
     def launch(self, runner, want, need=None, names=None):
         cl = lambda: runner.clients("l2m")

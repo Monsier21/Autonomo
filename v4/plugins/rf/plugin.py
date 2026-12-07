@@ -125,6 +125,9 @@ class RFPlugin(GamePlugin, GameHooks):
     def launch(self, runner, want, need=None, names=None):
         return runner.launch.launch_rf(lambda: runner.clients("rf"), runner.save_map, want, need)
 
+    # ---------- уровень агента ----------
+    reads_offline_left = True                # остаток офлайна виден только в окне игры - читаем сами
+
     # ---------- алмазы (фасад для Runner) ----------
     def read_diamonds(self, runner, idx, game, nick, h, inline=False):
         return runner.read_rf_diamond(idx, game, nick, h)

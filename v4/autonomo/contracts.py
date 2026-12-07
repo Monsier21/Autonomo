@@ -221,6 +221,18 @@ class GamePlugin(ABC):
         """Open the game's windows with its launcher."""
         return False
 
+    # Agent level (tray, app commands, schedules).
+    offline_hours_default = 8          # offline farming hours when the game did not show the time left
+    reads_offline_left = False         # the agent reads the offline time left in the game window
+    launch_picks_by_nick = False       # windows picked in the app are launched by character name (not by profile slot)
+
+    def on_registry(self, runner: Any, registry: Any) -> None:
+        """Accounts from the app are known: wire game-specific checks (e.g. the launcher's main account is offline)."""
+
+    def launch_picked(self, runner: Any, missing: list) -> Any:
+        """Launch windows picked in the app (by character name)."""
+        return None
+
     def offline_left(self, ctx: SkillContext) -> Optional[int]:
         """Offline farming time left, minutes."""
         return None

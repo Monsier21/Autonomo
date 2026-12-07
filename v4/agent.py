@@ -24,6 +24,8 @@ sys.path.insert(0, BASE)
 from core import inputs, vision, win  # noqa: E402
 from core.api import AppApi, Telegram  # noqa: E402
 from core.cycle import GAMES, Context, Runner  # noqa: E402
+from core.layout import TITLE  # noqa: E402
+from autonomo.plugins import get as plug  # noqa: E402  (плагин игры: то, что у каждой игры своё)
 from core.log import Log, Stopped  # noqa: E402
 from core.ai import LocalAI  # noqa: E402
 from core.backup import Backup  # noqa: E402
@@ -37,10 +39,10 @@ from core.deploy import Deployer  # noqa: E402
 from core.team import PcGuard, Secretary, digest_lines, pc_snapshot  # noqa: E402
 
 CFG_PATH = os.path.join(BASE, "config.ini")
-GAME_KINDS = {"full", "check", "rf", "vampir", "l2m", "diamonds", "collect", "collect_pick", "offline_send"}     # задачи, которые трогают окна игр
+GAME_KINDS = {"full", "check", "diamonds", "collect", "collect_pick", "offline_send"} | set(GAMES)     # задачи, которые трогают окна игр
 PAUSE_KINDS = {"pause1": 1, "pause2": 2, "pause4": 4, "resume": 0}   # «я играю» из приложения
-TITLES_G = {"rf": "RF", "vampir": "Vampir", "l2m": "L2M"}
-KIND_TITLES = {"offline_send": "окна в офлайн", "collect": "сбор наград", "collect_pick": "прогон выбранных окон", "diamonds": "алмазы", "full": "полный цикл", "check": "проверка", "rf": "только RF", "vampir": "только Vampir", "l2m": "только Lineage2M"}
+TITLES_G = TITLE                       # короткие имена игр - из plugins/<игра>/layout.yaml
+KIND_TITLES = {"offline_send": "окна в офлайн", "collect": "сбор наград", "collect_pick": "прогон выбранных окон", "diamonds": "алмазы", "full": "полный цикл", "check": "проверка", **{g: "только " + plug(g).title for g in GAMES}}
 
 
 def load_cfg():
@@ -184,8 +186,9 @@ class Agent:
         self.runner.watch = lambda g: [n for n in reg.watch(g) if not reg.is_off(g, n)]
         self.runner.watch_all = reg.watch
         self.runner.is_off = reg.is_off
-        self.runner.launch.main_off = lambda: reg.is_off("l2m", reg.name("l2m", 1))
-        hours = {g: self.cfg.getfloat("offline", g, fallback=12 if g == "l2m" else 8) for g in ("l2m", "rf", "vampir")}
+        for g in GAMES:
+            plug(g).on_registry(self.runner, reg)        # L2M: основной аккаунт Purple в офлайне - лаунчер его не открывает
+        hours = {g: self.cfg.getfloat("offline", g, fallback=plug(g).offline_hours_default) for g in GAMES}
         self.offline = OfflineWatch(self.runner, reg, self.api, self.log, self.notify, self.submit,
                                     lambda: self.busy, hours)
         self.runner.offline_lines = self.offline.lines
@@ -199,17 +202,20 @@ class Agent:
         self.offline_jobs = __import__('collections').deque()   # задания «в офлайн» по порядку очереди
         self.pick_jobs = __import__('collections').deque()      # задания «прогнать выбранные окна» (из приложения)
         self.recorder = Recorder(self.runner, self.ctx, self.log, self.notify, BASE)
-        # очередь L2M - из приложения (номера 1..9 у аккаунтов); пока номеров нет - из config.ini [l2m] order
+        # очередь окон (игра, где окна идут по порядку) - из приложения (номера 1..9 у аккаунтов); пока номеров нет - из
+        # config.ini [l2m] order. Пока такая игра одна - один список (runner.l2m_order, его же видит лаунчер)
         cfg_order = list(self.runner.l2m_order)
+        ordered = [g for g in GAMES if plug(g).ordered_by_nick]
 
         def _order(rows):
-            names = reg.order("l2m")
-            if not any(r.get("ord") for r in rows if r.get("slot") in (0, 1, 2)):
-                reg.seed_order("l2m", cfg_order)
-                return
-            if names and names != self.runner.l2m_order:
-                self.runner.l2m_order[:] = names            # тот же список у запуска (launch.l2m_order)
-                self.log("очередь L2M из приложения: " + ", ".join(names))
+            for g in ordered:
+                names = reg.order(g)
+                if not any(r.get("ord") for r in rows if r.get("slot") in (0, 1, 2)):
+                    reg.seed_order(g, cfg_order)
+                    continue
+                if names and names != self.runner.l2m_order:
+                    self.runner.l2m_order[:] = names            # тот же список у запуска (launch.l2m_order)
+                    self.log(f"очередь {TITLE[g]} из приложения: " + ", ".join(names))
         reg.on_rows = _order
         self.runner.registry_rows = lambda: self.registry.rows
         self.runner.diamonds_app = self.diamonds_app
@@ -830,23 +836,24 @@ class Agent:
         try:
             from core.cycle import nick_key
             r = self.runner
-            have = {nick_key(r.win_nick("l2m", h)) for h in r.raw_clients("l2m")}
-            miss = []
-            for g, n in picks:
-                if g != "l2m" or nick_key(n) in have:
-                    continue
-                if not force and self.collector.day_done(g, n):
-                    continue
-                miss.append(n)
-            if miss:
-                for n in miss:                              # вы выбрали окно сами - оно в игре снова онлайн, офлайн-метка снимается
-                    if self.registry.is_off("l2m", n):
-                        self.log(f"запуск окон: {n} был в офлайне - запускаю по вашей кнопке, офлайн снимаю")
-                        self.registry.set_offline("l2m", n, None)
-                r.launch_l2m_missing(miss, "запуск из приложения")
+            for pg in [g for g in GAMES if plug(g).launch_picks_by_nick]:      # L2M: из шестерёнки Purple по нику
+                have = {nick_key(r.win_nick(pg, h)) for h in r.raw_clients(pg)}
+                miss = []
+                for g, n in picks:
+                    if g != pg or nick_key(n) in have:
+                        continue
+                    if not force and self.collector.day_done(g, n):
+                        continue
+                    miss.append(n)
+                if miss:
+                    for n in miss:                              # вы выбрали окно сами - оно в игре снова онлайн, офлайн-метка снимается
+                        if self.registry.is_off(pg, n):
+                            self.log(f"запуск окон: {n} был в офлайне - запускаю по вашей кнопке, офлайн снимаю")
+                            self.registry.set_offline(pg, n, None)
+                    plug(pg).launch_picked(r, miss)
             # RF / Vampir: закрытое окно выбранного аккаунта - запускаем из лаунчера (даже если прогон за сутки был: окно
             # закрыто, значит запускать нужно; сам сбор наград потом пропустит «уже прогнанных», если нет «Всё равно»)
-            for g in ("rf", "vampir"):
+            for g in [g for g in GAMES if plug(g).launch_by_profile_slots]:
                 open_names = {nick_key(r.acc_name(g, h)) for h in r.raw_clients(g)}
                 want = {}
                 for gg, n in picks:
@@ -1094,7 +1101,7 @@ class Agent:
     def tray(self):
         import pystray
         it = pystray.MenuItem
-        games = (("rf", "RF Online"), ("vampir", "Vampir"), ("l2m", "Lineage2M"))
+        games = tuple((g, plug(g).title) for g in GAMES)
         bg = lambda fn: (lambda: threading.Thread(target=fn, daemon=True).start())
         check_skill = pystray.Menu(
             *[it(title, pystray.Menu(
@@ -1123,9 +1130,7 @@ class Agent:
             it("Обновить алмазы", lambda: self.submit("diamonds", "вручную")),
             it("Проверить игры (чинить только упавшие)", lambda: self.submit("check", "вручную")),
             it("Только одна игра", pystray.Menu(
-                it("RF Online", lambda: self.submit("rf", "вручную")),
-                it("Vampir", lambda: self.submit("vampir", "вручную")),
-                it("Lineage2M", lambda: self.submit("l2m", "вручную")))),
+                *[it(title, (lambda g: lambda: self.submit(g, "вручную"))(g)) for g, title in games])),
             pystray.Menu.SEPARATOR,
             # --- навыки, офлайн, пауза ---
             it("🌅 Утренний прогон на одном окне (все навыки)", morning),
@@ -1170,7 +1175,7 @@ class Agent:
         while True:
             time.sleep(5)
             try:
-                sig = tuple((g, tuple(sorted(self.runner.raw_clients(g)))) for g in ("rf", "vampir", "l2m"))
+                sig = tuple((g, tuple(sorted(self.runner.raw_clients(g)))) for g in GAMES)
                 if sig != last:
                     if last is not None and self.icon:
                         self.icon.update_menu()
@@ -1185,14 +1190,13 @@ class Agent:
         try:
             acc = self._open_accounts()
             want = {}
-            for g in ("rf", "vampir"):
+            for g in [g for g in GAMES if plug(g).reads_offline_left]:       # RF, Vampir: остаток виден только в окне игры
                 if games is not None and g not in games:
                     continue
-                # 07.12: значения, прочитанные до исправлений (Vampir брал таймер подземелья, RF не дочитывал время), - не верим
-                fix_ts = {"vampir": 1796626440, "rf": 1796631600}.get(g, 0)        # 07.12 08:54 и 10:20 (Киев)
-                def _stale(n):
+
+                def _stale(n, g=g):
                     v = self.registry._left().get(f"{g}|{n}")
-                    return not v or v[1] < fix_ts or self.registry.offline_left(g, n, max_age=20 * 3600) is None
+                    return not v or self.registry.offline_left(g, n, max_age=20 * 3600) is None
                 lst = [(n, h) for n, h in acc.get(g, []) if force or _stale(n)]
                 if lst:
                     want[g] = lst
@@ -1206,17 +1210,17 @@ class Agent:
     def _open_accounts(self):
         """Открытые окна включённых аккаунтов: g -> [(ник приложения, окно)], L2M - в порядке очереди."""
         out = {}
-        for g in ("rf", "vampir", "l2m"):
+        for g in GAMES:
             lst = []
             for nick, slot in self.registry.all_accounts(g):
                 if self.registry.is_off(g, nick):
                     continue
                 h = None
-                if g == "rf":
+                if not plug(g).title_has_nick:                # RF: ника в заголовке нет
                     ws_ = self.runner.raw_clients(g)
                     from core.cycle import nick_key as nk_
                     # карта запуска знает только окна, открытые агентом; окно, открытое вами, опознаётся как в сборщике
-                    h = self.runner.map_window("rf", nick, ws_) or next(
+                    h = self.runner.map_window(g, nick, ws_) or next(
                         (w for w in ws_ if nk_(self.runner.acc_name(g, w)) == nk_(nick)), None)
                 else:
                     from core.cycle import nick_key
@@ -1224,7 +1228,7 @@ class Agent:
                               if nick_key(self.runner.win_nick(g, w)) == nick_key(nick)), None)
                 if h:
                     lst.append((nick, h))
-            if g == "l2m":
+            if plug(g).ordered_by_nick:
                 lst.sort(key=lambda x: self.runner.order_key(g, x[0]))
             out[g] = lst
         return out
@@ -1255,7 +1259,7 @@ class Agent:
         except Exception:
             names = []
         closed = []
-        if g == "l2m" and skill == "morning":              # утренний прогон умеет сам запустить закрытое окно
+        if plug(g).launch_picks_by_nick and skill == "morning":   # утренний прогон умеет сам запустить закрытое окно
             try:
                 for r in self.registry._game_rows0(g):
                     n = r.get("nickname")
@@ -1263,7 +1267,7 @@ class Agent:
                         closed.append(n)
             except Exception:
                 pass
-        if g == "l2m":
+        if plug(g).ordered_by_nick:
             names.sort(key=lambda n: self.runner.order_key(g, n))
             closed.sort(key=lambda n: self.runner.order_key(g, n))
         if not names and not closed:
@@ -1274,8 +1278,8 @@ class Agent:
 
     def _test_skill(self, g, skill, nick, closed=False):
         if closed and skill == "morning":
-            # закрытое окно: запуск из Purple + полный прогон (как кнопка в приложении, «всё равно»)
-            self.notify(f"🌅 Утренний прогон на окне {nick}: окно закрыто - запускаю из Purple, потом награды")
+            # закрытое окно: запуск лаунчером игры + полный прогон (как кнопка в приложении, «всё равно»)
+            self.notify(f"🌅 Утренний прогон на окне {nick}: окно закрыто - запускаю его, потом награды")
             self.pick_jobs.append({"picks": [(g, nick)], "force": True})
             self.submit("collect_pick", f"утренний прогон (запуск окна) · {nick}")
             return
