@@ -625,3 +625,20 @@ def test_rank_by_color_measured_07_12():
     assert f([152, 47, 77]) == "red"                  # «Ледяной Укус», кадр 20261203-080809
     for rgb in ([233, 212, 81], [214, 198, 99], [183, 186, 190], None):
         assert f(rgb) is None                       # жёлтые эффекты, белёсый «Кристалл» - не угадываем
+
+
+def test_alch_result_book_right_under_item_received_line():
+    """07.12 22:02 Thyone: won a red book "Magic technique manual (Barrage Master)" - no "+N", not in the reference, visible
+    only in the first frame; it was dropped and the result came out "not read". The line right under "item received" is the item."""
+    c = C.Collector.__new__(C.Collector)
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None,
+                           "shot": lambda s, *a, **k: None})()
+    c.stats = {}
+    c.ctx = type("X", (), {"grab": lambda s: None})()
+    W = lambda t: {"t": t, "x": 0, "y": 0, "w": 10, "h": 10}
+    c.words = lambda g, h, region=None, scale=None, fast=False: [
+        ("\\лхимический процесс успешно завершен, получен предме-", [W("x")]),
+        ("инструкция к магической технике (мастер обстрела)", [W("x")]), ("+8", [W("x")])]
+    c._alch_read_won(1, "X")
+    c._alch_tally("X")
+    assert c.stats["alch"]["X"]["won"][0].startswith("инструкция к магической технике (мастер обстрела)")

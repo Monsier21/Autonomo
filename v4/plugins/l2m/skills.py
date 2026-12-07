@@ -539,16 +539,24 @@ class L2MMixin:
                 lines = self.words(g, h, region=(0.15, 0.12, 0.85, 0.80), fast=True)
                 seen.append([[t, self._line_rgb(_ws)] for t, _ws in lines][:20])
                 found = []
+                after_head = False
                 for t, _ws in lines:
                     t = re.sub(r"\s+", " ", (t or "").strip())
+                    head = "получен предм" in t.lower()               # "... process completed, item received" - the next line is the item
                     t = re.sub(r"^[^\w+]+|[^\w)]+$", "", t)           # "• +8 Lightning Leather Gloves •" - without dots at the edges
-                    if len(t) < 4 or skip.search(t.lower()):
+                    if head or len(t) < 4 or skip.search(t.lower()):
+                        after_head = head
                         continue
                     m = re.match(r"^\+(\d+)\s+(.+)$", t)
                     plus, name = (int(m.group(1)), m.group(2)) if m else (0, t)
                     gd = guide.lookup(name)
-                    if not (m or gd):
-                        continue                                     # without "+N" and not from the reference - not an item
+                    first = after_head and bool(re.search(r"[А-Яа-яЁёA-Za-z]{3}", name))   # a word, not "47,559"
+                    after_head = False
+                    if not (m or gd or first):
+                        # without "+N", not from the reference and not right under the "item received" line - not an item.
+                        # 07.12 [account]: "Magic technique manual (...)" - a book: no "+N", not in the reference, shown only in
+                        # the first frame - it was dropped and the result came out "not read"
+                        continue
                     rk = gd[1] if gd else None
                     if not rk:
                         try:
