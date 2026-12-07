@@ -1,4 +1,4 @@
-"""Совместимость: модуль переехал в plugins/vampir/vdigits.py (Autonomo, этап Vampir). Старое имя - тот же объект модуля."""
+"""Compatibility: the module moved to plugins/vampir/vdigits.py (Autonomo, Vampir stage). The old name is the same module object."""
 import sys
 
 from plugins.vampir import vdigits as _m

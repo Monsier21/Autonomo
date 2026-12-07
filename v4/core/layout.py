@@ -1,8 +1,8 @@
-"""Раскладка экранов и описание игр: читается из plugins/<игра>/layout.yaml (игра = папка плагина).
+"""Screen layout and game description: read from plugins/<game>/layout.yaml (a game = a plugin folder).
 
-Здесь только загрузка и приведение к прежней форме (словари «игра -> значение», кортежи вместо списков), чтобы
-общий код работал без изменений. Своё каждой игры (сумка L2M, инвентарь RF...) берут модули плагина через game(g).
-Ни одного названия игры в этом файле: игры - это папки plugins/*, у которых есть layout.yaml.
+Here only loading and conversion to the former form (dicts "game -> value", tuples instead of lists), so that
+the common code works unchanged. Each game's own things (L2M bag, RF inventory...) are taken by the plugin's modules via game(g).
+There is not a single game name in this file: games are the plugins/* folders that have layout.yaml.
 """
 import glob
 import os
@@ -22,7 +22,7 @@ def _tup(v):
 
 
 def load(root=ROOT):
-    """{игра: данные layout.yaml} в порядке order."""
+    """{game: layout.yaml data} in order of order."""
     out = {}
     for p in glob.glob(os.path.join(root, "*", "layout.yaml")):
         with open(p, encoding="utf-8") as f:
@@ -31,12 +31,12 @@ def load(root=ROOT):
 
 
 _D = load()
-GAMES = tuple(_D)                                   # порядок игр в прогонах
+GAMES = tuple(_D)                                   # game order in runs
 TITLE = {g: d.get("title", g) for g, d in _D.items()}
 
 
 def game(g):
-    """Вся раскладка одной игры (для модулей её плагина)."""
+    """The whole layout of one game (for its plugin's modules)."""
     return _D[g]
 
 
@@ -53,13 +53,13 @@ PAID = _per_game("paid")
 ICON_DY = _per_game("icon_dy")
 DOT_BOX = _per_game("dot_box")
 EXIT_BTN = _per_game("exit_btn")
-WORLD = _per_game("world", list)          # списки, как раньше
-RED_DOT = _per_game("red_dot")            # цвет точки-уведомления
-NEWS = _per_game("news", dict)            # где игра публикует объявления (Разведчик)
+WORLD = _per_game("world", list)          # lists, as before
+RED_DOT = _per_game("red_dot")            # notification dot colour
+NEWS = _per_game("news", dict)            # where the game publishes announcements (Scout)
 
 
 def _log_titles():
-    """Полное имя игры, как в строках журнала («RF Online», «Lineage2M»): title из plugins/<игра>/game.yaml."""
+    """Full game name as in the journal lines ("RF Online", "Lineage2M"): title from plugins/<game>/game.yaml."""
     out = {}
     for g in _D:
         try:
@@ -71,11 +71,11 @@ def _log_titles():
 
 
 LOG_TITLE = _log_titles()
-SHORT_BY_LOG = {LOG_TITLE[g]: TITLE[g] for g in _D}      # «Lineage2M» -> «L2M» и т. п.
+SHORT_BY_LOG = {LOG_TITLE[g]: TITLE[g] for g in _D}      # "Lineage2M" -> "L2M" and so on
 _alt = "|".join(re.escape(x) for x in sorted({*LOG_TITLE.values(), *TITLE.values()}, key=len, reverse=True))
-NAME_RX = "(?:" + _alt + ")"                            # любое имя игры в тексте журнала
+NAME_RX = "(?:" + _alt + ")"                            # any game name in journal text
 
-# навыки Сборщика: сначала системные (уход в офлайн) всех игр, потом остальные по играм - порядок как в приложении
+# Collector skills: first the system ones (going offline) of all games, then the rest by game - the order as in the app
 _sk = [(g, dict(s, game=g)) for g, d in _D.items() for s in (d.get("skills") or [])]
 SKILLS = [s for _, s in _sk if s.get("system")] + [s for _, s in _sk if not s.get("system")]
 SKILLS = [dict([("game", s["game"])] + [(k, v) for k, v in s.items() if k != "game"]) for s in SKILLS]

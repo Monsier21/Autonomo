@@ -1,5 +1,5 @@
-"""L2M: сон окна (режим экономии энергии), расписание, чтение алмазов L2M.
-Перенесено из core/cycle.py дословно (этап 2 шаг 4d); Runner получает эти методы через L2MRunnerMixin."""
+"""L2M: window sleep (energy-saving mode), schedule, reading L2M diamonds.
+Moved from core/cycle.py verbatim (stage 2 step 4d); the Runner gets these methods through L2MRunnerMixin."""
 import time  # noqa: F401
 from core import vision  # noqa: F401
 from core.errors import Stopped  # noqa: F401
@@ -8,8 +8,8 @@ from core.shared import nick_key  # noqa: F401
 
 class L2MRunnerMixin:
     def launch_l2m_missing(self, miss, why, wait=60, catch=True):
-        """Единственное место запуска недостающих L2M из шестерёнки Purple (полный цикл, проверка, запуск):
-        по очереди персонажей; каждое новое окно сразу доводится до охоты и сна (on_new)."""
+        """The only place that launches missing L2M windows from the Purple gear (full cycle, check, launch):
+                in character queue order; each new window is brought to hunting and sleep at once (on_new)."""
         g = "l2m"
         self.log(f"Lineage2M ({why}): нет окон {', '.join(miss)} - запускаю из шестерёнки по очереди")
         self.launched = True
@@ -20,14 +20,14 @@ class L2MRunnerMixin:
             if isinstance(e, Stopped) or not catch:
                 raise
             self.log(f"Lineage2M ({why}): запуск из шестерёнки не удался: {e!r}", level="error")
-        t0 = time.time()                       # ники в заголовках новых окон появляются не сразу
+        t0 = time.time()                       # nicks in the titles of new windows do not appear at once
         keys = {nick_key(n) for n in miss}
         while time.time() - t0 < wait and keys - {nick_key(self.win_nick(g, h)) for h in self.raw_clients(g)}:
             self.log.sleep(3)
 
     def l2m_schedule_lost(self, h, asleep):
-        """Расписание L2M кончилось: на экране экономии (asleep) «Идет автоохота» без «Автоматическое расписание в
-        процессе»; в бодрствующем мире - та же надпись «Идет автоохота». Не прочитали - считаем, что всё в порядке."""
+        """The L2M schedule ended: on the saving screen (asleep) "Auto-hunting in progress" without "Automatic schedule in
+                progress"; in the awake world - the same "Auto-hunting in progress" caption. Not read - we assume all is fine."""
         try:
             if not (getattr(self.ctx, "ocr", None) and self.ctx.ocr.available):
                 return False
@@ -39,9 +39,9 @@ class L2MRunnerMixin:
                 if self.l2m_idle_eco(txt):
                     return True
                 if "расписание в процессе" in txt:
-                    return False                  # расписание точно идёт
-                # 05.12 17:03: сразу после перехода в экономию экран ещё рисуется - один снимок промахнулся (в кадре
-                # потом «Идет автоохота»); читаем несколько раз
+                    return False                  # the schedule is definitely running
+                # 05.12 17:03: right after switching to saving mode the screen is still being drawn - one snapshot missed (the frame had
+                # "Auto-hunting in progress" later); we read several times
                 self.log.sleep(1.0)
             return False
         except Exception as e:
@@ -50,33 +50,33 @@ class L2MRunnerMixin:
             return False
 
     def l2m_sleep_if_awake(self, h, resched=None):
-        """L2M дошёл до охоты по расписанию, но окно не спит (рисует мир, грузит видеокарту) - сразу включаем
-        экономию энергии, до перехода к следующему окну. Уже спящее (почти чёрное) окно не трогаем."""
+        """L2M reached hunting by schedule but the window does not sleep (draws the world, loads the video card) - turn on
+                energy saving at once, before moving to the next window. An already sleeping (almost black) window is not touched."""
         from plugins.l2m import diamonds as L2
         try:
             x, y, w, hh = self.win.rect(h)
             a = self.ctx.grab().crop(x, y, w, hh)
             asleep = a is not None and L2.asleep(a)
             guard = getattr(self, "_resched", False)
-            known = self.__dict__.setdefault("_l2m_lost", {}).pop(h, False)     # узнали при пробуждении окна (wake)
+            known = self.__dict__.setdefault("_l2m_lost", {}).pop(h, False)     # recognised on waking the window (wake)
             lost = known
             ok = True
             if not (lost and not guard):
                 ok = True if asleep else self.l2m_to_sleep(h)
-                # 05.12 16:44: в бодрствующем мире надписи «Идет автоохота» нет - она только на экране экономии: после
-                # перехода в экономию (или если окно уже спало) читаем этот экран
+                # 05.12 16:44: in the awake world there is no "Auto-hunting in progress" caption - it is only on the saving screen: after
+                # switching to saving (or if the window was already asleep) we read this screen
                 lost = bool(ok) and not guard and self.l2m_schedule_lost(h, True)
             if lost and not guard:
-                # расписание кончилось: запускаем заново. Если это стало известно при пробуждении - прямо из бодрствующего
-                # окна, без лишнего цикла «сон - пробуждение»
+                # the schedule ended: start again. If this became known on waking - right from the awake
+                # window, without an extra "sleep - wake" cycle
                 self.log(f"Lineage2M окно {h}: расписание кончилось (на экране экономии было «Идет автоохота») - запускаю заново"
                          + (" прямо из бодрствующего окна" if known else ""))
                 self._resched = True
                 try:
                     if resched is not None:
-                        # 05.12 16:52: движок запуска (run_client) зацикливался на ≡ - запускаем из сборщика через меню
+                        # 05.12 16:52: the launch engine (run_client) looped on ≡ - launch from the Collector via the menu
                         if asleep or not known:
-                            self.wake("l2m", h, force=True)      # окно на экране экономии - будим
+                            self.wake("l2m", h, force=True)      # the window is on the saving screen - wake it
                             self.__dict__.setdefault("_l2m_lost", {}).pop(h, None)
                         okr = bool(resched())
                         self.l2m_to_sleep(h)
@@ -92,7 +92,7 @@ class L2MRunnerMixin:
             return False
 
     def read_l2m_diamond(self, idx, game, nick, h):
-        """Одно окно L2M: поставить на место, разбудить если спит, прочитать число дважды (должно совпасть), отправить."""
+        """One L2M window: put in place, wake if asleep, read the number twice (must match), send."""
         from plugins.l2m import diamonds as L2
         tag = f"алмазы {game} / {nick}: "
         gd = self.games["l2m"]
@@ -110,11 +110,11 @@ class L2MRunnerMixin:
             return tag + "НЕТ ОКНА"
         val, why = L2.read_image(img)
         if val is None and L2.asleep(img):
-            self.read_offline_left("l2m", h)          # спящий экран: заодно точный запас офлайна
+            self.read_offline_left("l2m", h)          # sleeping screen: also the exact offline reserve
             self.wake("l2m", h)
             img = snap()
         reads = []
-        for i in range(8):                       # до ~6 с: всплывающие сообщения могут закрыть панель
+        for i in range(8):                       # up to ~6 s: popup messages may cover the panel
             img = snap() if i or val is None else img
             v, why = L2.read_image(img) if img is not None else (None, "нет снимка")
             if v is not None:
@@ -123,7 +123,7 @@ class L2MRunnerMixin:
                     break
             self.log.sleep(0.35 if v is not None else 0.8)
         if len(reads) < 2 or reads[-1] != reads[-2]:
-            if getattr(self, "_quiet_dia", False):       # во время цикла: не сбой, дочитаем позже
+            if getattr(self, "_quiet_dia", False):       # during the cycle: not a failure, we will read later
                 return tag + "НЕ РАСПОЗНАНО, ничего не отправлено"
             shot = self._diamond_shot(img, "l2m") if img is not None else None
             self.log(f"{tag}не прочитано ({why}; чтения {reads})", level="warn", shot=shot)
@@ -138,20 +138,20 @@ class L2MRunnerMixin:
 
     @staticmethod
     def l2m_idle_eco(txt):
-        """Экран экономии энергии L2M без идущего расписания: «Режим экономии энергии» + «Идет автоохота», но нет
-        «Автоматическое расписание в процессе» (txt - уже нормализованный текст окна)."""
+        """L2M energy-saving screen without a running schedule: "Energy saving mode" + "Auto-hunting in progress", but no
+                "Automatic schedule in progress" (txt - the already normalised window text)."""
         return ("эконом" in txt and "автоохот" in txt and "расписание в процессе" not in txt)
 
     def l2m_to_sleep(self, h, tries=4):
-        """L2M охотится по расписанию, но окно не спит: молния слева -> батарейка «Включить режим экономии энергии».
-        Сразу после запуска расписания персонаж телепортируется/бежит, и игра клики не принимает - поэтому:
-        ждём, пока картинка успокоится, жмём батарейку только если окно экономии действительно открылось,
-        проверяем по потемнению и повторяем до tries раз. Окно не бросаем проснувшимся."""
+        """L2M hunts by schedule but the window does not sleep: the lightning on the left -> the battery "Turn on energy saving mode".
+                Right after the schedule starts the character teleports/runs, and the game does not accept clicks - so:
+                wait for the picture to settle, press the battery only if the saving window really opened,
+                check by darkening and repeat up to tries times. The window is not left awake."""
         from plugins.l2m import diamonds as L2
         gd = self.games["l2m"]
 
         def dark():
-            """Сон - тёмный экран на двух снимках подряд (мир на миг темнеет при закрытии сумки/окон)."""
+            """Sleep - a dark screen on two consecutive snapshots (the world darkens for a moment when closing the bag/windows)."""
             x, y, w, hh = self.win.rect(h)
             a = self.ctx.grab().crop(x, y, w, hh)
             if a is None or not L2.asleep(a):
@@ -161,20 +161,20 @@ class L2MRunnerMixin:
             return a is not None and L2.asleep(a)
 
         def panel():
-            """Открыто ли окно «Включить режим экономии энергии» (оно тоже затемняет мир - темнота ещё не сон)."""
+            """Is the "Turn on energy saving mode" window open (it also darkens the world - darkness is not yet sleep)."""
             if not (getattr(self.ctx, "ocr", None) and self.ctx.ocr.available):
                 return None
             x, y, w, hh = self.win.rect(h)
             txt = vision.norm_text(" ".join(l["text"] for l in self.ctx.ocr.read(
                 self.ctx.grab().pil(x + 560, y + hh - 1080 + 300, 800, 480))))
-            # окно экономии - по его кнопке «Включить режим экономии энергии». Надпись «Автоматическое расписание
-            # в процессе» для этого не годится: она есть и в обычном мире, по центру экрана
+            # the saving window - by its "Turn on energy saving mode" button. The caption "Automatic schedule
+            # in progress" does not fit: it is also in the ordinary world, at the screen centre
             return "включить" in txt and ("эконом" in txt or "энерги" in txt)
 
         def calm(limit=8.0):
-            """Персонаж после запуска расписания телепортируется/бежит - ждём, пока картинка успокоится.
-            Мир анимирован всегда: «спокойно» = меняется ровно (общая проверка темпа), а не «не меняется»
-            (раньше здесь ждали неподвижную картинку - и почти всегда зря все 8 с)."""
+            """After the schedule starts the character teleports/runs - wait for the picture to settle.
+                        The world is always animated: "calm" = changes evenly (the common pace check), not "does not change"
+                        (before, a motionless picture was awaited here - and almost always all 8 s in vain)."""
             p = getattr(self.ctx, "pace", None)
             if p:
                 p.stable(self.win.rect(h), h, timeout=2.0)
@@ -183,7 +183,7 @@ class L2MRunnerMixin:
 
         def battery(att):
             _, cpos = gd.frame(self.win, h)
-            self.ctx.inp.click(*cpos(960, 545))       # батарейка в центре
+            self.ctx.inp.click(*cpos(960, 545))       # battery in the centre
             t0 = time.time()
             k = self.ctx.pace.factor(h) if getattr(self.ctx, "pace", None) else 1.0
             while time.time() - t0 < 4 * k:
@@ -201,8 +201,8 @@ class L2MRunnerMixin:
             self.win.activate(h)
             self.log.sleep(0.4)
             pn = panel()
-            if pn:                                    # окно экономии уже открыто (открылось с опозданием) - молнию
-                if battery(att):                      # не жмём: второй клик его закрыл бы
+            if pn:                                    # the saving window is already open (it opened late) - the lightning
+                if battery(att):                      # is not pressed: a second click would close it
                     return True
                 continue
             if dark():
@@ -211,7 +211,7 @@ class L2MRunnerMixin:
                 return True
             calm(8.0 if att == 1 else 4.0)
             _, cpos = gd.frame(self.win, h)
-            self.ctx.inp.click(*cpos(54, 484))        # молния слева
+            self.ctx.inp.click(*cpos(54, 484))        # lightning on the left
             opened = False
             t0 = time.time()
             k = self.ctx.pace.factor(h) if getattr(self.ctx, "pace", None) else 1.0

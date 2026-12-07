@@ -1,15 +1,15 @@
-"""Деплоер: безопасное применение обновлений без ручных команд.
+"""Deployer: safe application of updates without manual commands.
 
-Запрос - файл deploy_request.json ({"backend": true, "frontend": true, "agent": true, "reason": "..."}) или пункт
-трея. Берётся только когда агент свободен (нет прогона и очереди). Команды - только фиксированные (docker compose
-для двух сервисов, перезапуск самого агента); из файла читаются лишь флажки, никаких команд.
-  * сервер (node --watch сам подхватывает правки): проверка здоровья; не отвечает - возврат последней рабочей
-    копии backend/src и повторная проверка;
-  * приложение: docker compose up -d --build frontend (сломалась сборка - старая версия продолжает работать) и
-    проверка страницы;
-  * агент: проверка импорта новым питоном -> restart.py перезапускает; новый не поднялся за 2 мин -
-    restart.py возвращает последнюю рабочую копию кода и запускает её.
-Рабочие копии обновляются только после успешной проверки. База данных и config.ini не трогаются никогда."""
+The request is a deploy_request.json file ({"backend": true, "frontend": true, "agent": true, "reason": "..."}) or a tray
+item. It is taken only when the agent is free (no run and no queue). Only fixed commands (docker compose
+for two services, restart of the agent itself); only the flags are read from the file, never any commands.
+  * server (node --watch picks up edits itself): health check; no answer - return the last working
+    copy of backend/src and check again;
+  * app: docker compose up -d --build frontend (the build broke - the old version keeps working) and
+    a page check;
+  * agent: import check by the new python -> restart.py restarts; the new one did not come up in 2 min -
+    restart.py returns the last working copy of the code and starts it.
+Working copies are updated only after a successful check. The database and config.ini are never touched."""
 import json
 import os
 import shutil
@@ -21,9 +21,9 @@ import urllib.request
 from . import safedel
 
 NOWIN = 0x08000000                      # CREATE_NO_WINDOW
-CODE_GLOBS = (("", (".py",)), ("core", (".py",)))   # код агента
-ANCHOR_EXT = (".png", ".ini")              # якоря игр (plugins/<игра>/anchors) - тоже часть версии
-TOP_FILES = ("config.ini",)                # настройки: откатываются только если новый агент не поднялся
+CODE_GLOBS = (("", (".py",)), ("core", (".py",)))   # agent code
+ANCHOR_EXT = (".png", ".ini")              # game anchors (plugins/<game>/anchors) - also part of the version
+TOP_FILES = ("config.ini",)                # settings: rolled back only if the new agent did not come up
 
 
 def http_ok(url, timeout=5, below=500):
@@ -42,11 +42,11 @@ def copy_tree(src, dst, skip=("node_modules", "dist", "__pycache__")):
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns(*skip, "*.bak*"))
 
 
-KEEP = 5                                 # сколько прошлых рабочих версий хранить для отката
+KEEP = 5                                 # how many past working versions to keep for rollback
 
 
 def changed_files(cur, good, skip=("node_modules", "dist", "__pycache__")):
-    """Что изменилось с прошлой рабочей версии: новые и изменённые файлы (для сообщения об обновлении)."""
+    """What changed since the last working version: new and changed files (for the update message)."""
     out = []
     for root, dirs, files in os.walk(cur):
         dirs[:] = [d for d in dirs if d not in skip]
@@ -65,7 +65,7 @@ def changed_files(cur, good, skip=("node_modules", "dist", "__pycache__")):
 
 
 def archive(src, versions_dir, name, keep=KEEP):
-    """Копия рабочей версии в versions/<время>/<name>; старше последних keep - удаляются."""
+    """A copy of the working version in versions/<time>/<name>; those older than the last keep are removed."""
     ts = time.strftime("%Y%m%d-%H%M%S")
     dst = os.path.join(versions_dir, ts, name)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -81,7 +81,7 @@ def archive(src, versions_dir, name, keep=KEEP):
 
 
 def restore_tree(src, dst):
-    """Вернуть файлы из рабочей копии поверх (лишние новые файлы не удаляем - только возвращаем старые)."""
+    """Put files back from the working copy over the current ones (extra new files are not deleted - only old ones restored)."""
     for root, _dirs, files in os.walk(src):
         rel = os.path.relpath(root, src)
         os.makedirs(os.path.join(dst, rel), exist_ok=True)
@@ -96,7 +96,7 @@ def code_files(base):
             for f in os.listdir(d):
                 if f.endswith(exts) and os.path.isfile(os.path.join(d, f)):
                     yield os.path.join(sub, f) if sub else f
-    for top, exts in (("autonomo", (".py",)), ("plugins", (".py", ".json", ".yaml", ".yml", ".png", ".ini"))):   # Autonomo: платформа и плагины
+    for top, exts in (("autonomo", (".py",)), ("plugins", (".py", ".json", ".yaml", ".yml", ".png", ".ini"))):   # Autonomo: platform and plugins
         for root, dirs, files in os.walk(os.path.join(base, top)):
             dirs[:] = [d for d in dirs if d != "__pycache__"]
             for f in files:
@@ -137,7 +137,7 @@ class Deployer:
         self.changes = []
         self.busy = False
 
-    # ---------- запрос ----------
+    # ---------- request ----------
     def request(self, backend=True, frontend=True, agent=True, reason="из трея"):
         with open(self.req_path, "w", encoding="utf-8") as f:
             json.dump({"backend": backend, "frontend": frontend, "agent": agent, "reason": reason}, f, ensure_ascii=False)
@@ -151,7 +151,7 @@ class Deployer:
         return {k: bool(d.get(k)) for k in ("backend", "frontend", "agent")} | {"reason": str(d.get("reason", ""))[:120]}
 
     def editing(self):
-        """Claude сейчас правит файлы (devtools/edit_lock.py on): обновление ждёт, чтобы не взять полуготовое."""
+        """Claude is editing files right now (devtools/edit_lock.py on): the update waits so as not to take a half-finished state."""
         try:
             with open(os.path.join(self.dir, "editing.json"), encoding="utf-8") as f:
                 return float(json.load(f).get("until", 0)) > time.time()
@@ -160,7 +160,7 @@ class Deployer:
 
     def tick(self):
         if getattr(self, "deferred", False) and not self.busy and self.idle():
-            self.deferred = False                    # отложенный перезапуск: задача закончилась
+            self.deferred = False                    # deferred restart: the job has finished
             self.log("деплой: задача закончилась - перезапускаю агента с обновлением")
             self.busy = True
             try:
@@ -182,7 +182,7 @@ class Deployer:
         self._told_lock = False
         self.busy = True
         try:
-            os.replace(self.req_path, os.path.join(self.dir, "last_request.json"))   # не выполнять дважды
+            os.replace(self.req_path, os.path.join(self.dir, "last_request.json"))   # do not run twice
             try:
                 self.run(req)
             except Exception as e:
@@ -192,14 +192,14 @@ class Deployer:
             self.busy = False
         return True
 
-    # ---------- выполнение ----------
+    # ---------- execution ----------
     def dc(self, *args, timeout=600, env=None):
         return subprocess.run(["docker", "compose", *args], cwd=self.app_dir, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=timeout, creationflags=NOWIN, env=env)
 
     def clean_docker_env(self):
-        """Конфиг docker без хранилища паролей Windows: агент запущен не в той сессии входа, и docker не может
-        достать учётные данные («A specified logon session does not exist»). Публичным образам они не нужны."""
+        """Docker config without the Windows credential store: the agent was started in the wrong login session, and docker cannot
+                get the credentials ("A specified logon session does not exist"). Public images do not need them."""
         src = os.path.join(os.path.expanduser("~"), ".docker", "config.json")
         try:
             with open(src, encoding="utf-8") as f:
@@ -208,8 +208,8 @@ class Deployer:
             cfg = {}
         for k in ("credsStore", "credHelpers", "currentContext"):
             cfg.pop(k, None)
-        # Без credsStore docker на Windows сам берёт хранилище Windows (wincred) - а оно в этой сессии недоступно.
-        # Свой пустой помощник: на любой вопрос «учётных данных нет» -> публичные образы качаются анонимно.
+        # Without credsStore docker on Windows takes the Windows store (wincred) itself - and it is unavailable in this session.
+        # Our own empty helper: for any question "no credentials" -> public images are pulled anonymously.
         cfg["credsStore"] = "agentnone"
         cfg["auths"] = {}
         plug = os.path.join(os.path.expanduser("~"), ".docker", "cli-plugins")
@@ -229,7 +229,7 @@ class Deployer:
         return env
 
     def build_front(self, env=None):
-        """Собрать только приложение и пересоздать только его контейнер (сервер и база не трогаются)."""
+        """Build only the app and recreate only its container (the server and the database are untouched)."""
         r = self.dc("build", "frontend", timeout=900, env=env)
         if r.returncode != 0:
             return r
@@ -246,7 +246,7 @@ class Deployer:
     KEY_API = ["/api/agent/accounts", "/api/agent/scoreboard", "/api/agent/diamond-totals", "/api/agent/digest"]
 
     def api_ok(self, path):
-        """Адрес агента отвечает 200 и настоящим JSON (а не только «сервер жив»)."""
+        """The agent's address answers 200 with real JSON (not just "the server is alive")."""
         try:
             req = urllib.request.Request(self.backend_url + path, headers={"X-Diamonds-Token": self.token})
             with urllib.request.urlopen(req, timeout=10) as r:
@@ -264,7 +264,7 @@ class Deployer:
         return (not bad), ("сломаны: " + ", ".join(p.rsplit("/", 1)[-1] for p in bad)) if bad else ""
 
     def front_works(self):
-        """Главная страница открывается И её основной скрипт загружается (иначе в браузере белый экран)."""
+        """The main page opens AND its main script loads (otherwise a white screen in the browser)."""
         try:
             with urllib.request.urlopen(self.front_url, timeout=10) as r:
                 html = r.read().decode("utf-8", "replace")
@@ -281,7 +281,7 @@ class Deployer:
             return False
 
     def db_backup(self):
-        """Копия базы перед правками сервера (через контейнер резервных копий). Хранятся последние 5."""
+        """Database copy before server edits (via the backup container). The last 5 are kept."""
         ts = time.strftime("%Y%m%d_%H%M%S")
         name = f"predeploy_{ts}.sql"
         r = self.dc("exec", "-T", "backup", "sh", "-c",
@@ -299,8 +299,8 @@ class Deployer:
         return name, ""
 
     def apply_staged(self, src):
-        """Правки сервера, подготовленные Claude (.next.<файл> рядом с файлом, уже проверены): снять копию базы,
-        проверить ещё раз в контейнере сервера и только потом подменить файл одним переименованием."""
+        """Server edits prepared by Claude (.next.<file> next to the file, already checked): take a database copy,
+                check once more in the server container and only then swap the file with a single rename."""
         staged = sorted(f for f in os.listdir(src) if f.startswith(".next."))
         if not staged:
             return True, ""
@@ -326,8 +326,8 @@ class Deployer:
         ok_staged, why = self.apply_staged(src)
         if not ok_staged:
             return f"сервер ✗ - {why} (работает прежняя версия)"
-        # node --watch в Docker на Windows изменений файлов НЕ видит - новый код сервера начинает работать только
-        # после перезапуска контейнера. Перезапускаем, только если файлы сервера правда изменились.
+        # node --watch in Docker on Windows does NOT see file changes - the new server code starts working only
+        # after the container restarts. We restart only if the server files really changed.
         changed = (changed_files(src, self.good_back) if os.path.isdir(self.good_back) else ["?"])
         if changed:
             self.log(f"деплой: перезапускаю сервер (изменено: {', '.join(changed[:5])})")
@@ -366,8 +366,8 @@ class Deployer:
                 env = self.clean_docker_env()
                 r = self.build_front(env)
                 if r.returncode != 0 and creds(r):
-                    # BuildKit всё равно ходит в Docker Hub за паролем; классическая сборка берёт образы node/nginx,
-                    # уже скачанные на ПК, и пароль ей не нужен
+                    # BuildKit still goes to Docker Hub for a password; the classic build takes the node/nginx images
+                    # already downloaded on the PC and needs no password
                     self.log("деплой: собираю классическим способом (DOCKER_BUILDKIT=0)", level="warn")
                     env = dict(env, DOCKER_BUILDKIT="0", COMPOSE_DOCKER_CLI_BUILD="0")
                     r = self.build_front(env)
@@ -387,7 +387,7 @@ class Deployer:
         return "приложение ✓"
 
     def prune(self, env=None):
-        """После сборки - удалить образы и кэш сборки, которые больше ничем не используются (не трогает работающие)."""
+        """After the build - remove images and build cache that are no longer used by anything (running ones are not touched)."""
         try:
             a = self.dc_raw(["docker", "image", "prune", "-f"], env)
             b = self.dc_raw(["docker", "builder", "prune", "-f", "--filter", "until=168h"], env)
@@ -403,7 +403,7 @@ class Deployer:
                               timeout=300, creationflags=NOWIN, env=env)
 
     def agent_precheck(self):
-        """Новый код агента импортируется без ошибок (в отдельном питоне, игры и окна не трогает)."""
+        """The new agent code imports without errors (in a separate python, games and windows are not touched)."""
         py = sys.executable
         if py.lower().endswith("pythonw.exe"):
             py = py[:-len("pythonw.exe")] + "python.exe"
@@ -436,7 +436,7 @@ class Deployer:
             res.append(self.frontend())
         restart = req["agent"] and not any("✗" in r and "сервер" in r for r in res)
         if restart and not self.idle():
-            # пока шло обновление, запустили задачу (30.11: «Обновить алмазы» оборвалось перезапуском) - ждём её конца
+            # a job was started during the update (30.11: "Update diamonds" was cut off by a restart) - wait for it to end
             self.deferred = True
             res.append("агент - перезапуск отложен до конца текущей задачи")
             restart = False
@@ -448,7 +448,7 @@ class Deployer:
             text += "\n\nизменено:\n" + "\n".join("• " + c for c in ch)
         self.log("деплой: " + "; ".join(res), level="warn" if any("✗" in r for r in res) else "info")
         self.notify(text)
-        try:                                     # для схемы команды в приложении
+        try:                                     # for the team diagram in the app
             with open(os.path.join(self.dir, "last_result.json"), "w", encoding="utf-8") as f:
                 json.dump({"at": time.strftime("%Y-%m-%d %H:%M"), "ok": not any("✗" in r for r in res),
                            "line": "; ".join(res)[:120]}, f, ensure_ascii=False)
@@ -458,9 +458,9 @@ class Deployer:
             time.sleep(1)
             self.quit_agent()
 
-    # ---------- после запуска агента ----------
+    # ---------- after the agent starts ----------
     def on_started(self):
-        """Метка для restart.py «новый агент поднялся» + отчёт об откате; через 2 мин работы - рабочая копия кода."""
+        """Mark for restart.py "the new agent came up" + the rollback report; after 2 min of work - the working copy of the code."""
         with open(os.path.join(self.dir, "started"), "w") as f:
             f.write(str(time.time()))
         rb = os.path.join(self.dir, "rollback.txt")

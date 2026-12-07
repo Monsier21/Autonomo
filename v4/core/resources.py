@@ -1,11 +1,11 @@
-"""Ресурсы ПК для фермы: приоритеты игровых процессов и «запуск с оглядкой на видеопамять».
+"""PC resources for the farm: game process priorities and "launch with an eye on video memory".
 
-* Приоритеты: игры в фоне спят и почти ничего не считают, но в пиках (вход, загрузка) 13 окон отбирают процессор и
-  диск у системы, приложения (Docker) и самого агента. Ставим им процессор «ниже обычного» и ввод-вывод «низкий» -
-  то же, что правило в Process Lasso, без отдельной программы. В режиме «я играю» - возвращаем обычный приоритет.
-* Видеопамять: новое окно игры при запуске берёт 0,5-1,5 ГБ видеопамяти. Если её почти нет, вылетают УЖЕ работающие
-  окна. Поэтому следующий аккаунт запускаем только когда свободно не меньше min_free МБ (ждём, пока прошлые окна
-  уснут и отдадут память); не дождались - не запускаем и сообщаем.
+* Priorities: background games sleep and compute almost nothing, but at peaks (login, loading) 13 windows take CPU and
+  disk from the system, the app (Docker) and the agent itself. We set them CPU "below normal" and I/O "low" -
+  the same as a Process Lasso rule, without a separate program. In "I'm playing" mode - back to normal priority.
+* Video memory: a new game window takes 0.5-1.5 GB of video memory at launch. If there is almost none, ALREADY running
+  windows crash. So the next account is launched only when at least min_free MB is free (we wait for earlier windows to
+  fall asleep and give the memory back); if we did not wait - we do not launch and report.
 """
 import subprocess
 import threading
@@ -13,12 +13,12 @@ import time
 
 try:
     import psutil
-except ImportError:          # тесты на Linux без psutil
+except ImportError:          # tests on Linux without psutil
     psutil = None
 
 
 def vram_free_mb():
-    """Свободная видеопамять (МБ) или None, если nvidia-smi недоступна."""
+    """Free video memory (MB) or None if nvidia-smi is unavailable."""
     try:
         r = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
                            capture_output=True, text=True, timeout=5, creationflags=0x08000000)
@@ -34,7 +34,7 @@ class Priorities:
         self.mode = None           # "low" | "normal"
 
     def lasso_running(self):
-        """Process Lasso уже управляет приоритетами - не спорим с его правилами (иначе они перетягивали бы друг друга)."""
+        """Process Lasso already manages priorities - we do not argue with its rules (otherwise they would pull against each other)."""
         if psutil is None:
             return False
         for p in psutil.process_iter(["name"]):
@@ -44,7 +44,7 @@ class Priorities:
         return False
 
     def apply(self, low=True):
-        """low=True - игры «ниже обычного»/I/O низкий; low=False - всё обратно в обычный. Возвращает число изменённых."""
+        """low=True - games "below normal"/I/O low; low=False - everything back to normal. Returns the number changed."""
         if psutil is None:
             return 0
         if self.lasso_running():
@@ -77,13 +77,13 @@ class VramGate:
     def __init__(self, log, say, min_free=1500, wait_sec=180, probe=vram_free_mb, park=None):
         self.log, self.say = log, say
         self.min_free, self.wait_sec, self.probe = min_free, wait_sec, probe
-        self.park = park                 # свернуть отработавшие окна (освободить видеопамять), прежде чем ждать
-        # 07.12: сколько реально берёт новое окно - замер до запуска и через after_sec после (для подбора min_free)
+        self.park = park                 # minimise the finished windows (free video memory) before waiting
+        # 07.12: how much a new window really takes - measured before launch and after_sec after (for choosing min_free)
         self.after_sec = 120
-        self.launches = []               # [{what, before, t}] - запуски за время работы агента
+        self.launches = []               # [{what, before, t}] - launches during the agent's work
 
     def _track(self, what, free):
-        """Запуск разрешён: записать «до» и через after_sec замерить «после» (в отдельном потоке, прогон не ждёт)."""
+        """Launch allowed: record "before" and measure "after" after after_sec (in a separate thread, the run does not wait)."""
         if free is None:
             return
         rec = {"what": what, "before": free, "t": time.time()}
@@ -95,7 +95,7 @@ class VramGate:
             th.start()
 
     def _after(self, rec):
-        now = self.probe()                    # probe сам не бросает (None - nvidia-smi недоступна)
+        now = self.probe()                    # probe itself never raises (None - nvidia-smi unavailable)
         if now is None:
             return
         others = [r["what"] for r in self.launches if r is not rec and rec["t"] < r["t"] <= time.time()]
@@ -106,7 +106,7 @@ class VramGate:
                  + (f" (за это время запускались ещё: {', '.join(others)} - число общее)" if others else ""))
 
     def ok(self, what):
-        """Можно ли запускать следующее окно игры. Ждёт до wait_sec, пока освободится видеопамять."""
+        """Whether the next game window may be launched. Waits up to wait_sec for video memory to free up."""
         if not self.min_free:
             return True
         t0 = time.time()
@@ -122,7 +122,7 @@ class VramGate:
                 said = True
                 self.log(f"ресурсы: свободно видеопамяти {free} МБ (нужно {self.min_free}) - жду, пока окна уснут, "
                          f"перед запуском {what}", level="warn")
-                if self.park and self.park():            # сначала сворачиваем отработавшие окна - память может освободиться сразу
+                if self.park and self.park():            # first minimise the finished windows - memory may free up at once
                     continue
             if time.time() - t0 >= self.wait_sec:
                 self.log(f"ресурсы: видеопамять не освободилась за {self.wait_sec // 60} мин - {what} НЕ запускаю, "

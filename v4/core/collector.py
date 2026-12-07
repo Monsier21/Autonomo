@@ -1,18 +1,18 @@
-"""Сборщик наград: раз в день проходит окна RF, Vampir и Lineage2M и забирает награды так, как это делаете вы
-(видео «Прогон для сборщика 3 игры»): события, почта, достижения, сезонный пропуск; плюс разрешённые вами
-платные действия (покупки за золото/адены, пожертвование клану, рынок, аукцион).
+"""Reward Collector: once a day it goes through the RF, Vampir and Lineage2M windows and collects rewards the way you do
+(the "Run for the collector, 3 games" video): events, mail, achievements, season pass; plus the paid actions you
+allowed (purchases for gold/adena, clan donation, market, auction).
 
-Как устроен:
-  * окна - по одному: разбудить -> открыть меню -> зайти в раздел -> забирать, пока есть что -> назад -> ...
-    -> уложить окно спать (обычным путём агента) -> следующее окно;
-  * кнопки ищутся по ТЕКСТУ (OCR Windows, по словам) и по красным точкам-уведомлениям;
-  * безопасность: никогда не жмёт кнопки со словами из BLOCK (удалить, выход, премиум, реальные деньги...);
-    в окне-вопросе жмёт «Подтвердить/OK» только если вопрос из известных безопасных, иначе «Отмена»;
-    покупки - только в своих сценариях и только если цена в игровой валюте не меньше порога
-    (цены за алмазы/реальные деньги маленькие - такие покупки отменяются).
-Каждое нажатие пишется в журнал прогона; непонятный экран - снимок и переход к следующему разделу.
+How it works:
+  * windows - one at a time: wake -> open the menu -> enter a section -> collect while there is something -> back -> ...
+    -> put the window to sleep (the agent's usual way) -> next window;
+  * buttons are found by TEXT (Windows OCR, by words) and by red notification dots;
+  * safety: it never presses buttons with words from BLOCK (delete, exit, premium, real money...);
+    in a question window it presses "Confirm/OK" only if the question is a known safe one, otherwise "Cancel";
+    purchases - only in its own scenarios and only if the price in game currency is not below the threshold
+    (prices in diamonds/real money are small - such purchases are cancelled).
+Every press is written to the run journal; an unclear screen - a snapshot and a move to the next section.
 """
-from .collector_common import (BLOCK, CANCEL, CLAIM, CONFIRM, DOT_BOX, EXIT_BTN, EXIT_Q, EXTRA_LABELS, GAMES_ORDER, ICON_DY, MENU_BTN, MENU_REGION, MENU_WORDS, NickMap, OCR_SCALE, PAID, SAFE_QUESTIONS, SKILLS, SectionStop, Stopped, TAP_CLOSE, TITLE, TUNING, VISIT, WORLD, _n, _num, ctypes, is_sleep_text, json, merge_rows, nick_key, np, os, re, reddots, time)  # noqa: F401  имена остаются доступными как collector.X
+from .collector_common import (BLOCK, CANCEL, CLAIM, CONFIRM, DOT_BOX, EXIT_BTN, EXIT_Q, EXTRA_LABELS, GAMES_ORDER, ICON_DY, MENU_BTN, MENU_REGION, MENU_WORDS, NickMap, OCR_SCALE, PAID, SAFE_QUESTIONS, SKILLS, SectionStop, Stopped, TAP_CLOSE, TITLE, TUNING, VISIT, WORLD, _n, _num, ctypes, is_sleep_text, json, merge_rows, nick_key, np, os, re, reddots, time)  # noqa: F401  names stay available as collector.X
 from .errors import ClientDropped
 from .col_rf import RFMixin, rf_auc_dots, rf_auc_active  # noqa: F401
 from .col_vampir import VampirMixin
@@ -23,22 +23,22 @@ from plugins.vampir.offline import VampirOfflineMixin
 
 
 class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin, VampirOfflineMixin):
-    ASK_TIMEOUT = 15 * 60          # сколько ждать вашего ответа в приложении на один вопрос
+    ASK_TIMEOUT = 15 * 60          # how long to wait for your answer in the app to one question
 
     def __init__(self, runner, log, notify, allow, api=None, base="."):
         self.r, self.log, self.notify = runner, log, notify
         self.ctx, self.win = runner.ctx, runner.win
-        self.allow = allow          # {"chests", "dismantle", "buy", "market"} - что вы разрешили
+        self.allow = allow          # {"chests", "dismantle", "buy", "market"} - what you allowed
         self.api = api
-        self.enabled = {}            # {"rf.mail": True, ...} - галочки из приложения
+        self.enabled = {}            # {"rf.mail": True, ...} - checkboxes from the app
         self.mem_path = os.path.join(base, "collector_memory.json")
         self.mode = "learn"
         self.stats = {}
-        self.crew = None             # помощники команды (core/crew.py): кладовщик, сверщик времени, разборщик логов
+        self.crew = None             # team helpers (core/crew.py): storekeeper, timekeeper, log analyst
 
-    # ---------- навыки ----------
+    # ---------- skills ----------
     def load_skills(self):
-        """Галочки из приложения; заодно сообщаем приложению список навыков (новые появятся там сами)."""
+        """Checkboxes from the app; at the same time we report the skill list to the app (new ones appear there by themselves)."""
         if not self.api:
             return
         self.api._req("POST", "/api/agent/collector/catalog", {"skills": [
@@ -48,7 +48,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.enabled = r
 
     def load_scenarios(self):
-        """Конструктор сценариев (приложение → «Сценарии»): выключенные игры и навыки для режимов morning / collect."""
+        """Scenario builder (app → "Scenarios"): games and skills switched off for the morning / collect modes."""
         if not self.api:
             return
         r = self.api._req("GET", "/api/agent/scenarios")
@@ -56,59 +56,59 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.scen = r
 
     def scen_mode(self):
-        """Какой набор действует: запуск по расписанию (без вас, утро и умная очередь) - morning, ручной сбор - collect."""
+        """Which set applies: a scheduled launch (without you, morning and the smart queue) - morning, a manual collection - collect."""
         return "morning" if getattr(self, "unattended", False) else "collect"
 
     def scen_order(self):
-        """Порядок игр в сборе: из конструктора сценариев для текущего режима, иначе RF, Vampir, Lineage2M."""
+        """Game order in the collection: from the scenario builder for the current mode, otherwise RF, Vampir, Lineage2M."""
         cfg = (getattr(self, "scen", None) or {}).get(self.scen_mode()) or {}
         o = [g for g in (cfg.get("game_order") or []) if g in GAMES_ORDER]
         return o + [g for g in GAMES_ORDER if g not in o]
 
     def scen_off(self, g, skill):
-        """Выключено в конструкторе для текущего режима: игра целиком или конкретный навык."""
+        """Switched off in the builder for the current mode: a whole game or a specific skill."""
         if getattr(self, "only", None):
-            return False                          # проверка навыка / утренний прогон одного окна из трея - вы выбрали сами
+            return False                          # checking a skill / a morning run of one window from the tray - you picked it yourself
         cfg = (getattr(self, "scen", None) or {}).get(self.scen_mode()) or {}
         return g in (cfg.get("games_off") or []) or f"{g}.{skill}" in (cfg.get("skills_off") or [])
 
     def on(self, g, skill):
-        """Навык включён: галочка в приложении; по умолчанию - всё, что не требует записи."""
+        """The skill is enabled: the checkbox in the app; by default - everything that needs no recording."""
         sk = next((x for x in SKILLS if x["game"] == g and x["id"] == skill), None)
         if sk is None:
             return False
         only = getattr(self, "only", None)
-        if only and only[1] != "morning":          # проверка одного навыка: только он (даже если галочка снята)
+        if only and only[1] != "morning":          # checking one skill: only it (even if the checkbox is cleared)
             return (g, skill) == only[:2] and sk["status"] != "record"
-        # only[1] == "morning": утренний прогон одного окна - ВСЕ навыки, как в обычном сборе (по галочкам в приложении)
+        # only[1] == "morning": a morning run of one window - ALL skills, as in a normal collection (by the checkboxes in the app)
         if sk["status"] == "record":
             return False
         if self.scen_off(g, skill):
             return False
         m = self.skill_mode(g, skill)
-        return m == "auto" if getattr(self, "unattended", False) else m != "off"      # по расписанию - только «Сам»
+        return m == "auto" if getattr(self, "unattended", False) else m != "off"      # on schedule - only "Self"
 
     def skill_mode(self, g, skill):
-        """off - выключен, learn - учится (спрашивает), auto - делает сам. Режим задаётся в приложении на каждый навык."""
+        """off - disabled, learn - learns (asks), auto - does it itself. The mode is set in the app per skill."""
         v = getattr(self, "enabled", {}).get(f"{g}.{skill}")
         if v in ("off", "learn", "auto"):
             return v
-        if v is False:                       # старый формат (галочка)
+        if v is False:                       # old format (a checkbox)
             return "off"
         return "learn"
 
     def auto_games(self):
-        """Игры, у которых есть хотя бы один навык в режиме «Сам» (только они собираются без вас)."""
+        """Games that have at least one skill in "Self" mode (only they are collected without you)."""
         return {g for g in GAMES_ORDER if any(
             self.skill_mode(sk["game"], sk["id"]) == "auto" for sk in SKILLS
             if sk["game"] == g and sk["status"] != "record" and not sk.get("system"))}
 
     def day_start_ts(self):
-        """Начало текущих игровых суток (с обновления игры, как у магазина)."""
+        """Start of the current game day (from the game update, like the shop)."""
         return self._shop_reset_ts()
 
     def has_auto(self):
-        """Есть ли навыки в режиме «Сам» (только они идут по расписанию без вас)."""
+        """Whether there are skills in "Self" mode (only they run on schedule without you)."""
         return any(self.skill_mode(sk["game"], sk["id"]) == "auto" for sk in SKILLS
                    if sk["status"] != "record" and not sk.get("system"))
 
@@ -125,13 +125,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         sk = self.label_skill(g, label)
         return bool(sk) and self.on(g, sk)
 
-    # ---------- обучение: каждое нажатие - на ваше одобрение, пока не выучено ----------
+    # ---------- learning: every press for your approval until learned ----------
     def level(self, g=None):
-        """Уход в офлайн-кач: режим навыка «offline» этой игры (off/learn/auto). Без игры - «learn»."""
+        """Going into offline farming: the "offline" skill mode of this game (off/learn/auto). Without a game - "learn"."""
         return self.skill_mode(g, "offline") if g else "learn"
 
     def game_levels(self):
-        """{игра: off/learn/auto} по режимам включённых навыков: нет включённых - off; все «Сам» - auto; иначе learn."""
+        """{game: off/learn/auto} by the modes of the enabled skills: none enabled - off; all "Self" - auto; otherwise learn."""
         out = {}
         unatt = getattr(self, "unattended", False)
         for g in GAMES_ORDER:
@@ -155,11 +155,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             e["yes"] += 1
         elif ans == "never":
             e["never"] = True
-        elif ans == "wrong":                # не та кнопка: агент промахнулся - обучение этого действия заново
-            e["yes"] = 0                    # (не запрет навсегда: само действие нужное, неверным было место;
-            e["wrong"] = e.get("wrong", 0) + 1   # запрет навсегда - «✗ Лишнее»)
+        elif ans == "wrong":                # wrong button: the agent missed - learning of this action starts over
+            e["yes"] = 0                    # (not a permanent ban: the action itself is needed, the place was wrong;
+            e["wrong"] = e.get("wrong", 0) + 1   # a permanent ban is "✗ Unneeded")
         elif ans in ("empty", "early", "skip"):
-            # «нечего забирать» / «рано» / старое «пропустить» - НЕ ошибка: обучение не ломаем, только считаем
+            # "nothing to collect" / "too early" / the old "skip" - NOT a mistake: we do not break learning, only count
             e[ans] = e.get(ans, 0) + 1
         else:
             e["no"] += 1
@@ -168,18 +168,18 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
 
     @staticmethod
     def learned(e):
-        """Выучено «жать»: 2 ваших «да» и ни одного «нет»/«никогда»."""
+        """Learned "press": 2 of your "yes" and no "no"/"never"."""
         return bool(e) and e.get("yes", 0) >= 2 and not e.get("no") and not e.get("never")
 
     def key(self, g, h, where, label, x, y):
         wx, wy, w, hh = self.rect(h)
         if label:
             return f"{g}|{where}|{label}"
-        return f"{g}|{where}|точка@{int((x - wx) / w * 20)},{int((y - wy) / hh * 20)}"   # красная точка - по месту
+        return f"{g}|{where}|точка@{int((x - wx) / w * 20)},{int((y - wy) / hh * 20)}"   # red dot - by place
 
     def gate(self, g, h, x, y, why, key, kind):
-        """Можно ли нажать. Выучено - да; «никогда» - нет; режим «сам» - только выученное и бесплатное «получить»;
-        режим обучения - вопрос в приложении со снимком и отметкой, ждём ответа."""
+        """Whether it may be pressed. Learned - yes; "never" - no; "self" mode - only learned and a free "receive";
+                learning mode - a question in the app with a snapshot and a mark, wait for the answer."""
         e = self.mem().get(key)
         if e and e.get("never"):
             return False
@@ -190,14 +190,14 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 return True
             if kind == "nav" and key.startswith(f"{g}|меню|") and key.split("|")[2] in VISIT[g] + PAID[g] \
                     and self.label_on(g, key.split("|")[2]) and not (e and (e.get("no") or e.get("wrong"))):
-                return True                 # 30.11: зайти в включённый раздел меню - просмотр (Vampir «рынок» с красной точкой)
+                return True                 # 30.11: entering an enabled menu section - viewing (Vampir "market" with a red dot)
             if kind == "nav" and self._plug(g).safe_nav(key) and not (e and (e.get("no") or e.get("wrong"))):
-                return True                 # просмотр по правилам игры (расписание L2M, события RF, сумка/инвентарь) - не трата
+                return True                 # viewing by game rules (L2M schedule, RF events, bag/inventory) - not spending
             if kind == "nav" and "|вкладка|" in key and not (e and (e.get("no") or e.get("wrong"))):
-                return True                 # 30.11: переключить вкладку - только просмотр (аукцион RF «Оплата» стояла «не выучено»)
+                return True                 # 30.11: switching a tab - viewing only (the RF auction "Payment" was "not learned")
             if kind == "paid" and key.startswith(f"{g}|алхимия|ингредиент ") and not (e and (e.get("no") or e.get("wrong"))):
-                # 30.11 (ваше решение «сам»): предмет уже прошёл правила алхимии (синий, нужная заточка, не бижутерия сверх
-                # меры, не замок) - название отдельно не спрашиваем; ваши «нет» и «неверно» по предмету остаются в силе
+                # 30.11 (your "self" decision): the item already passed the alchemy rules (blue, the right enhancement, not jewellery beyond
+                # the limit, not a lock) - we do not ask the name separately; your "no" and "wrong" about an item stay in force
                 self.log(f"сборщик: «{why}» - предмет подходит по правилам алхимии, в режиме «сам» кладу")
                 return True
             self.log(f"сборщик: «{why}» ещё не выучено - в режиме «сам» пропускаю")
@@ -236,8 +236,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         self.log(f"сборщик: жду вашего ответа в приложении - «{why}»")
         t0, pinged = time.time(), False
         while time.time() - t0 < self.ASK_TIMEOUT:
-            self.log.sleep(3)                    # check_stop внутри: Стоп работает и во время ожидания
-            if not pinged and time.time() - t0 > 30:  # вопрос висит - напомнить в Telegram, иначе похоже на зависание
+            self.log.sleep(3)                    # check_stop inside: Stop works during waiting too
+            if not pinged and time.time() - t0 > 30:  # a question hangs - remind in Telegram, otherwise it looks like a freeze
                 pinged = True
                 try:
                     self.notify(f"❓ Сборщик ждёт ответа в приложении (ПК → Пульт): «{why}»")
@@ -261,12 +261,12 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 "never": "✗ лишнее", "stop": "⏹ закончить", "skip": "пропустить"}
 
     def _answer(self, g, h, x, y, why, key, kind, ans, note, img):
-        """Что делать с ответом. Причина - в журнал, сводку и (для «не та кнопка») в список ошибок на разбор."""
+        """What to do with the answer. The reason goes into the journal, the summary and (for "wrong button") into the list of mistakes to review."""
         st = self.stats.setdefault("answers", {})
         st[ans] = st.get(ans, 0) + 1
         tail = f" - «{note}»" if note else ""
         if ans == "wrong":
-            # ошибка агента: снимок с кругом + вопрос + комментарий -> training/mistakes (разбираем и чиним навык)
+            # agent mistake: a snapshot with a circle + the question + a comment -> training/mistakes (we analyse it and fix the skill)
             try:
                 d = os.path.join(os.path.dirname(self.mem_path), "training", "mistakes")
                 os.makedirs(d, exist_ok=True)
@@ -283,7 +283,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         if ans == "early":
             n = self._early.get(key, 0) if hasattr(self, "_early") else 0
             self._early = getattr(self, "_early", {})
-            if n < 2:                              # подождать и спросить ещё раз по свежему экрану
+            if n < 2:                              # wait and ask again on a fresh screen
                 self._early[key] = n + 1
                 pace = getattr(self.ctx, "pace", None)
                 if pace and h:
@@ -302,13 +302,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.stats.setdefault("notes", []).append(f"{self.ANS_TEXT.get(ans, ans)}: {why}{tail}")
         return ans == "click"
 
-    # ---------- экран ----------
+    # ---------- screen ----------
     def rect(self, h):
         return self.win.rect(h)
 
     def _ocr(self, ocr, pil, scale):
-        """Распознавание текста в фоне: под нагрузкой ПК оно идёт десятки секунд, а «Стоп» должен срабатывать сразу -
-        ждём результат короткими паузами (в них проверяется Стоп)."""
+        """Text recognition in the background: under PC load it takes tens of seconds, while "Stop" must work at once -
+                we wait for the result in short pauses (Stop is checked in them)."""
         import threading
         box, t0 = {}, time.time()
 
@@ -332,21 +332,21 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         return box.get("r") or []
 
     def words(self, g, h, region=None, scale=None, fast=False):
-        """[(фраза-строка, [слова с экранными координатами])] - текст окна.
-        region = (x0, y0, x1, y1) в долях окна - читать только эту часть (быстрее в разы)."""
+        """[(phrase-line, [words with screen coordinates])] - the window text.
+                region = (x0, y0, x1, y1) in window fractions - read only this part (several times faster)."""
         ocr = self.ctx.ocr
         if not (ocr and ocr.available):
             return []
         x, y, w, hh = self.rect(h)
         pace = getattr(self.ctx, "pace", None)
-        if pace and not fast and not pace.fresh(h):   # fast - подсказки живут <1 с (алхимия 29.11)
+        if pace and not fast and not pace.fresh(h):   # fast - tooltips live <1 s (alchemy 29.11)
             with self.log.phase("ожидание покоя перед чтением"):
-                pace.stable((x, y, w, hh), h)        # не читаем экран посреди перехода
+                pace.stable((x, y, w, hh), h)        # we do not read the screen in the middle of a transition
         if region:
             x, y, w, hh = (x + int(w * region[0]), y + int(hh * region[1]),
                            int(w * (region[2] - region[0])), int(hh * (region[3] - region[1])))
         shot_ = self.ctx.grab()
-        self._last_grab = shot_                       # тот же кадр нужен для цвета букв подсказки (_tip_rank)
+        self._last_grab = shot_                       # the same frame is needed for the colour of the tooltip letters (_tip_rank)
         pil = shot_.pil(x, y, w, hh)
         out = []
         for ln in self._ocr(ocr, pil, scale or OCR_SCALE[g]):
@@ -359,13 +359,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         self._bag_check(g, out)
         return out
 
-    # 05.12: голое «перегруз» ловило «перегрузка процессора» из чужого окна (чат поверх игры) - ложное «сумка переполнена»
+    # 05.12: the bare "overload" caught "CPU overload" from someone else's window (a chat over the game) - a false "bag is full"
     BAG_FULL_RX = re.compile(r"сумка (пере)?полн|сумка заполнен|инвентарь (пере)?полн|инвентарь заполнен|"
                              r"освободите место|нехватк\w* места|(сумка|инвентарь|вес) \w*перегруж|перегружен\w* (сумка|инвентарь)")
 
     def _bag_check(self, g, lines):
-        """Игра сказала «сумка переполнена» (29.11 L2M Hanniba): в этом окне больше ничего не забираем - нажатия
-        «получить» впустую; в сводку - чтобы вы освободили место."""
+        """The game said "bag is full" (29.11, an L2M window): we collect nothing more in this window - "receive"
+                presses would be wasted; it goes to the summary so that you free some space."""
         if getattr(self, "_bag_full", False) or not lines:
             return
         mt = self.BAG_FULL_RX.search(self.full_text(lines))
@@ -382,7 +382,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
 
     @staticmethod
     def phrase(lines, words, exact=False, region=None):
-        """Где на экране фраза: [(текст строки, cx, cy)] - по словам строки (подписи меню в одной строке не путаются)."""
+        """Where a phrase is on the screen: [(line text, cx, cy)] - by the line's words (menu captions on one line do not get mixed up)."""
         hits = []
         for text, ws in lines:
             for ph in words:
@@ -401,7 +401,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                     if region and not (region[0] <= cx <= region[2] and region[1] <= cy <= region[3]):
                         continue
                     hits.append((text, cx, cy, ph, (x0, y0, x1, y1)))
-                # распознавание рвёт слово пробелом («почт а», «ком поненты»): склеиваем соседние слова без пробела
+                # recognition splits a word with a space ("почт а", "ком поненты"): glue neighbouring words without a space
                 if not any(hh[3] == ph and hh[0] == text for hh in hits):
                     target = ph.replace(" ", "")
                     for k in (len(pw) + 1, len(pw) + 2):
@@ -423,7 +423,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         return " ".join(t for t, _ in lines)
 
     def trace(self, tag, lines=None, lossless=False):
-        """Подробный след прогона: снимок экрана + распознанный текст (shots/ctrace_*). Чистится вместе со снимками."""
+        """Detailed run trace: screen snapshot + recognised text (shots/ctrace_*). Cleaned together with the snapshots."""
         if not getattr(self, "tracing", False) and not lossless:
             return
         try:
@@ -434,7 +434,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             safe = re.sub(r"[^\w]+", "_", tag)[:40]
             name = f"ctrace_{stamp}_{self._tn:03d}_{safe}"
             img = self.ctx.grab().pil().convert("RGB")
-            if lossless:                                # разбор: мелкие красные точки в JPG пропадают
+            if lossless:                                # analysis: small red dots disappear in JPG
                 img.save(os.path.join(base, name + ".png"))
             else:
                 img.save(os.path.join(base, name + ".jpg"), quality=70)
@@ -453,12 +453,12 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             return None
 
     def _step_begin(self, h):
-        """Кадр окна ДО нажатия (для журнала шагов). Никогда не мешает нажатию."""
+        """Window frame BEFORE a press (for the step journal). Never interferes with the press."""
         try:
             sl = self._steps()
             if sl and sl.enabled and h:
                 from . import steplog
-                steplog.quiet(True)                  # этот шаг пишем сами (с реакцией), низкоуровневый дубль гасим
+                steplog.quiet(True)                  # we write this step ourselves (with the reaction), the low-level duplicate is muted
                 return sl.grab_small(self.ctx, self.rect(h))
         except Exception:
             pass
@@ -472,7 +472,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             from . import steplog
             steplog.quiet(False)
             after = sl.grab_small(self.ctx, self.rect(h)) if h else None
-            try:                                     # ключ одобрения - для сверки v3/v4 (при переносе в плагины не должен меняться)
+            try:                                     # approval key - for comparing v3/v4 (must not change when moving into plugins)
                 key_ = self.key(g, h, where, label, x, y) if (g and h and kind != "safe") else None
             except Exception:
                 key_ = None
@@ -482,7 +482,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             pass
 
     def click(self, x, y, why, g=None, h=None, where="", label="", kind="safe"):
-        """kind: safe (закрыть/отмена - без вопроса), nav, claim, dot, confirm, paid - через gate."""
+        """kind: safe (close/cancel - no question), nav, claim, dot, confirm, paid - through the gate."""
         if kind in ("claim", "dot") and getattr(self, "_bag_full", False):
             self.log(f"сборщик: сумка переполнена - «{why}» не нажимаю")
             return False
@@ -491,11 +491,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 return False
         self.log(f"сборщик: {why}")
         if g is not None and getattr(self, "tracing", False):
-            # текст «до» - тот, по которому решили нажать (только что прочитан); новое распознавание не нужно
+            # the "before" text is the one we decided to press on (just read); no new recognition needed
             self.trace(f"до_{why}", getattr(self, "_last_lines", None))
         h = h or getattr(self, "cur_h", None)
         sb = self._step_begin(h)
-        btn_case = self._btn_case_prepare(g, h, x, y, label, kind)   # снимок кнопки ДО нажатия
+        btn_case = self._btn_case_prepare(g, h, x, y, label, kind)   # button snapshot BEFORE the press
         film = getattr(self, "film", None)
         if film:
             film.mark(x, y, why)
@@ -505,26 +505,26 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.log.sleep(0.9)
             self._step_end(h, sb, g, why, where, label, kind, x, y, None)
             return True
-        # нажал -> убедился: ждём реакцию игры (дольше, если тормозит). Сами НЕ повторяем: многие кнопки -
-        # переключатели (≡ открывает и закрывает меню), и запоздавшее первое нажатие + повтор = снова закрыто.
-        # Нужно ли нажать ещё раз, решает следующий шаг по свежему (спокойному) снимку экрана.
-        # переходы (меню, раздел): нужный экран дальше ждёт сам вызывающий - здесь только короткая проверка
+        # pressed -> made sure: wait for the game's reaction (longer if it lags). We do NOT repeat ourselves: many buttons are
+        # toggles (≡ opens and closes the menu), and a late first press + a repeat = closed again.
+        # Whether to press once more is decided by the next step on a fresh (calm) screen snapshot.
+        # transitions (menu, section): the caller itself waits for the needed screen further on - only a short check here
         quick = (kind == "nav" and "меню" not in why) or "смотрю название предмета" in why \
-            or "эйнхасад" in why.lower() or "убираю подсказку" in why     # 06.12 (ваше решение): окно «энергия Эйнхасад переполнена» - реакция не определяется, ложные «не отреагировала» не пишем
-        # «смотрю название»: подсказка гаснет быстрее секунды, детектор реакции её не ловит -
-        # 01.12 хроническое ложное «не отреагировала» (5 из 8 прогонов) и лишние 1.7 с на каждую клетку
+            or "эйнхасад" in why.lower() or "убираю подсказку" in why     # 06.12 (your decision): the "Einhasad energy overflow" window - the reaction cannot be determined, we do not write false "did not react"
+        # "reading the name": the tooltip fades faster than a second, the reaction detector does not catch it -
+        # 01.12 chronic false "did not react" (5 of 8 runs) and an extra 1.7 s per cell
         with self.log.phase("проверка нажатия (ждём реакцию)"):
             ok = pace.click(h, self.rect(h), lambda: self.ctx.inp.click(int(x), int(y), hover=True, after=0.08, quick_hover=True),
                             retries=0, why=why, quick=quick, pos=(x, y))
         self._last_react = ok
-        self._step_end(h, sb, g, why, where, label, kind, x, y, True if ok else (None if quick else False))   # быстрые - реакцию не ждали
+        self._step_end(h, sb, g, why, where, label, kind, x, y, True if ok else (None if quick else False))   # fast ones - the reaction was not awaited
         if ok and btn_case:
             self._btn_case_save(btn_case)
         if not ok and not quick:
-            # 07.12 (разбор 34 случаев за 3 дня): изменение кадра - только подсказка. Мир игры анимирован, и меню/окно
-            # открывается, а кадр меняется меньше порога (L2M меню, RF «Переработка») - ложная тревога в каждом отчёте.
-            # Настоящий промах всегда ловит следующий шаг своим предупреждением («меню не открылось», «окно разбора не
-            # открылось», «выход не помогает», «окно не закрылось», проверка итога) - поэтому здесь только справка.
+            # 07.12 (analysis of 34 cases over 3 days): a frame change is only a hint. The game world is animated, and a menu/window
+            # opens while the frame changes by less than the threshold (L2M menu, RF "Recycling") - a false alarm in every report.
+            # A real miss is always caught by the next step with its own warning ("menu did not open", "analysis window did not
+            # open", "exit does not help", "window did not close", the result check) - so here it is only a reference.
             miss = getattr(getattr(self.ctx, "pace", None), "last_miss", None)
             self.log(f"сборщик: «{why}» - нет реакции на кадре, итог проверит следующий шаг" + (f" (кадр изменился на "
                      f"{miss['diff']} при пороге {miss['thr']}, фон {miss['base']}, ждали {miss['wait']} с)" if miss else ""))
@@ -534,8 +534,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         return True
 
     def _trace_noreact(self, why):
-        """«Не отреагировала» - сохраняем экран и распознанный текст (не чаще раза в 6 ч на нажатие, не больше 12 в сутки):
-        копится набор настоящих случаев для разбора ложных срабатываний и для репетиций - вам их высматривать не нужно."""
+        """"Did not react" - save the screen and the recognised text (at most once per 6 h per press, no more than 12 per day):
+                a set of real cases accumulates for analysing false positives and for rehearsals - you do not have to look for them."""
         try:
             seen = self.__dict__.setdefault("_noreact_seen", {})
             now = time.time()
@@ -544,45 +544,45 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 return
             seen[why] = now
             self.trace(f"нет_реакции_{why}", getattr(self, "_last_lines", None), lossless=True)
-        except (OSError, AttributeError, TypeError, ValueError) as e:   # снимок необязателен; сбор из-за него не ломаем
+        except (OSError, AttributeError, TypeError, ValueError) as e:   # the snapshot is optional; we do not break collection because of it
             self.log(f"сборщик: снимок «нет реакции» не записан ({e!r})", level="warn")
 
     def nap(self, sec):
-        """Пауза СРАЗУ после нажатия, когда игра уже ответила (pace проверил смену картинки и покой): берём 60%, не меньше
-        0.4 с. В циклах ожидания (анимации, поиск кнопки) не используется - там нужно полное время."""
+        """Pause RIGHT after a press, when the game has already answered (pace checked the picture change and calm): take 60%, not less than
+                0.4 s. Not used in waiting loops (animations, button search) - they need the full time."""
         if sec >= 0.8 and getattr(self, "_last_react", False) and getattr(self.ctx, "pace", None):
             sec = max(TUNING["nap_min"], sec * TUNING["nap_factor"])
         self.log.sleep(sec)
 
     def esc(self):
-        """Esc не нажимаем нигде: в ваших записях его нет, а в мире он открывает «выйти из игры?».
-        Окна закрываются кнопками («Отмена», крестик, стрелка выхода)."""
+        """We press Esc nowhere: it is not in your recordings, and in the world it opens "exit the game?".
+                Windows are closed with buttons ("Cancel", the cross, the exit arrow)."""
         self.log("сборщик: Esc не нажимаю (в ваших записях его нет) - закрываю кнопками")
 
-    # ---------- окна-вопросы и «коснитесь, чтобы закрыть» ----------
+    # ---------- question windows and "touch to close" ----------
     @staticmethod
     def _is_button(text):
-        """Строка - подпись кнопки (все слова из «Отмена/Подтвердить…»), а не слово внутри фразы: «Нет смертей» - не кнопка «Нет»."""
+        """The line is a button caption (all words from "Cancel/Confirm…"), not a word inside a phrase: "Нет смертей" is not the "Нет" button."""
         ws = [w.strip(".,!?:;«»()") for w in str(text).lower().split()]
         return bool(ws) and all(w in CANCEL or w in CONFIRM for w in ws)
 
     def handle_popup(self, g, h, lines, paid_ok=False, einhasad_ok=True):
-        """True - что-то нажали. Вопрос: безопасный - «Подтвердить», иначе «Отмена». Платные - только в сценариях."""
+        """True - something was pressed. A question: a safe one - "Confirm", otherwise "Cancel". Paid ones - only in scenarios."""
         txt = self.full_text(lines)
         tap = self.phrase(lines, TAP_CLOSE)
         if tap:
             self.click(tap[0][1], tap[0][2], "закрываю окно наград («коснитесь, чтобы закрыть»)")
             return True
-        if self._plug(g).popup(self, h, lines, txt):    # своё окно игры (RF: итоги расписания)
+        if self._plug(g).popup(self, h, lines, txt):    # the game's own window (RF: schedule results)
             return True
         cancel = [c for c in self.phrase(lines, CANCEL, exact=True) if self._is_button(c[0])]
         conf = [c for c in self.phrase(lines, CONFIRM, exact=True) if self._is_button(c[0])]
         if not (cancel and conf):
             return False
-        if "эйнхасад" in txt and einhasad_ok:      # 29.11 22:43 (ваше правило): почту и бонусы забираем ВСЕ - «ОК» всегда
+        if "эйнхасад" in txt and einhasad_ok:      # 29.11 22:43 (your rule): we collect ALL the mail and bonuses - always "OK"
             self.click(conf[0][1], conf[0][2], f"{TITLE[g]}: энергия Эйнхасад переполнена - всё равно забираю («ОК», как в записи)")
             return True
-        if "эйнхасад" in txt:                       # L2M: «превысили макс. энергии… получите лишь часть» - не теряем
+        if "эйнхасад" in txt:                       # L2M: "you exceeded the max energy… you will receive only a part" - we do not lose it
             self.click(cancel[0][1], cancel[0][2], f"{TITLE[g]}: энергия Эйнхасад переполнена - «Отмена» (письмо подождёт)")
             self.stats.setdefault("notes", []).append(f"{TITLE[g]}: почта с энергией Эйнхасад не забрана (переполнение)")
             return "stop"
@@ -592,13 +592,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 self.click(cancel[0][1], cancel[0][2], "вы не одобрили - «Отмена»")
             return True
         if paid_ok:
-            return False                              # решает платный сценарий
+            return False                              # decided by the paid scenario
         self.click(cancel[0][1], cancel[0][2], f"незнакомый вопрос «{txt[:80]}» - «Отмена»")
         return True
 
-    # ---------- раздел: забирать, пока есть что ----------
+    # ---------- section: collect while there is something ----------
     def active(self, box):
-        """Кнопка активна (яркий текст), а не серая «уже забрано»: 90-й процентиль яркости текста."""
+        """The button is active (bright text), not the grey "already collected": the 90th percentile of the text brightness."""
         import numpy as np
         x0, y0, x1, y1 = [int(v) for v in box]
         a = self.ctx.grab().crop(x0, y0, max(4, x1 - x0), max(4, y1 - y0))
@@ -610,8 +610,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
 
 
     def tabs_claim_all(self, g, h, where, limit=12):
-        """Vampir «Достижения» (как вы показали): вкладка с красной точкой вверху -> «Забрать всё» -> следующая,
-        пока вверху есть точки. Отдельные «Получить награды» не трогаем."""
+        """Vampir "Achievements" (as you showed): a tab with a red dot at the top -> "Collect all" -> the next one,
+                while there are dots at the top. Separate "Receive rewards" are not touched."""
         x, y, w, hh = self.rect(h)
         got, tried = 0, set()
         for _ in range(limit):
@@ -635,8 +635,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 break
             dx, dy = top[0]
             tried.add((round(dx / 25), round(dy / 25)))
-            tried = {t for t in tried if t[0] != "all"}        # на новой вкладке «Забрать всё» снова доступно
-            # точка - справа от названия вкладки: жмём левее, в саму надпись
+            tried = {t for t in tried if t[0] != "all"}        # on a new tab "Collect all" is available again
+            # the dot is to the right of the tab name: press further left, on the caption itself
             if self.click(dx - 0.05 * w, dy + 0.015 * hh, f"{where}: вкладка с красной точкой", g, h, where,
                           "вкладка с точкой", "dot"):
                 self.log.sleep(1.0)
@@ -647,8 +647,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         return p.factor(h) if p else 1.0
 
     def zero_in_dotted(self, g, h, nick, label):
-        """Зашли в раздел из-за красной точки, а нажать «Получить/Забрать» не смогли ни разу - возможно, игра
-        поменяла раздел (кнопку, вкладки, заголовок) и навык его больше не узнаёт. Сообщаем со снимком."""
+        """We entered a section because of a red dot but could not press "Receive/Collect" even once - maybe the game
+                changed the section (button, tabs, title) and the skill no longer recognises it. We report it with a snapshot."""
         shot = self.log.shot(self.ctx.grab(), f"collector_zero_{g}")
         text = (f"🔎 {TITLE[g]} {nick}: в «{label}» была красная точка, но я ничего не нашёл, что забрать - "
                 "возможно, игра что-то поменяла в разделе. Снимок приложен; если так и есть - нужна новая запись навыка.")
@@ -662,8 +662,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
 
     @staticmethod
     def standalone(c, lines):
-        """Это кнопка, а не слово в тексте. Подпись кнопки стоит отдельно: до соседних слов строки - зазор заметно больше
-        высоты букв. В предложении («...можно забрать награду...») слова идут вплотную - такое не нажимаем (30.11, почта Vampir)."""
+        """This is a button, not a word in text. A button caption stands apart: the gap to the neighbouring words of the line is noticeably larger than
+                the letter height. In a sentence ("...can collect a reward...") the words are tight - we do not press that (30.11, Vampir mail)."""
         x0, y0, x1, y1 = c[4]
         hgt = max(1.0, y1 - y0)
         for text, ws in lines:
@@ -671,9 +671,9 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 continue
             for q in ws:
                 qx0, qx1 = q["x"], q["x"] + q["w"]
-                if qx1 <= x0 + 1 or qx0 >= x1 - 1:       # слово вне найденной подписи
+                if qx1 <= x0 + 1 or qx0 >= x1 - 1:       # a word outside the found caption
                     if abs((q["y"] + q["h"] / 2) - (y0 + y1) / 2) > hgt * 0.8:
-                        continue                          # другая строка текста
+                        continue                          # another line of text
                     gap = (x0 - qx1) if qx1 <= x0 + 1 else (qx0 - x1)
                     if gap < hgt * 1.3:
                         return False
@@ -684,7 +684,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         x, y, w, hh = self.rect(h)
         seen = {}
         got = 0
-        menu_x0 = x + w * 0.93                       # колонка кнопки закрытия/меню справа сверху - не трогаем
+        menu_x0 = x + w * 0.93                       # the column of the close/menu button at the top right - not touched
         words = tuple(extra) + CLAIM
         for _ in range(limit):
             self.log.check_stop()
@@ -694,13 +694,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 break
             if p:
                 continue
-            if self._plug(g).crawl_extra(self, g, h, lines, where):   # RF: розыгрыш на доске события
+            if self._plug(g).crawl_extra(self, g, h, lines, where):   # RF: the raffle on the event board
                 got += 1
                 continue
             hits = [c for c in self.phrase(lines, words) if c[2] > y + hh * 0.08]
-            hits = [c for c in hits if self.standalone(c, lines)]   # кнопка стоит одна, а не слово внутри предложения
+            hits = [c for c in hits if self.standalone(c, lines)]   # the button stands alone, not a word inside a sentence
             hits = [c for c in hits if seen.get((round(c[1] / 25), round(c[2] / 25)), 0) < 1]
-            # серые («уже забрано») не трогаем и не спрашиваем
+            # grey ones ("already collected") are not touched and not asked about
             fresh = []
             for c in hits:
                 if self.active(c[4]):
@@ -708,14 +708,14 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 else:
                     seen[(round(c[1] / 25), round(c[2] / 25))] = 9
             if fresh:
-                c = sorted(fresh, key=lambda c: (-len(c[3]), c[2]))[0]      # сначала «получить все»
+                c = sorted(fresh, key=lambda c: (-len(c[3]), c[2]))[0]      # first "receive all"
                 k = (round(c[1] / 25), round(c[2] / 25))
-                seen[k] = 1                                 # «пропустить» - в этом разделе больше не спрашиваем
+                seen[k] = 1                                 # "skip" - not asked again in this section
                 if self.click(c[1], c[2], f"{where}: «{c[3]}»", g, h, where, c[3], "claim"):
                     got += 1
                     seen[k] = 0 if c[3] in ("получить все", "получить всё", "забрать все", "забрать всё") else 1
                 continue
-            # красные точки: вкладки/строки/дни, где ещё есть награда
+            # red dots: tabs/rows/days where a reward is still available
             a = self.ctx.grab().crop(x, y, w, hh)
             dots = reddots.find_dots(a, scale=w / 2560, game=g) if a is not None else []
             dots = [(x + d[0], y + d[1]) for d in dots
@@ -725,21 +725,21 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 break
             dx, dy = dots[0]
             seen[(round(dx / 25), round(dy / 25))] = 1
-            # точка - в правом верхнем углу кнопки: жмём чуть левее и ниже, в саму кнопку
+            # the dot is at the top right corner of the button: press a bit to the left and lower, onto the button itself
             self.click(dx - 18 * w / 2560, dy + 14 * w / 2560, f"{where}: красная точка", g, h, where, "", "dot")
         return got
 
-    # ---------- меню ----------
+    # ---------- menu ----------
     def menu_open(self, g, h):
         lines = self.words(g, h, MENU_REGION.get(g))
-        nm = self._plug(g).not_menu_words           # признаки открытого РАЗДЕЛА (не меню), см. плагин игры
+        nm = self._plug(g).not_menu_words           # signs of an open SECTION (not the menu), see the game plugin
         if nm and self.phrase(lines, nm):
             return None
         return lines if len(self.phrase(lines, MENU_WORDS[g], exact=True)) >= 2 else None
 
     def menu_settled(self, g, h):
-        """Меню выезжает: подписи, прочитанные в движении, не совпадут с красными точками (и нажатие уйдёт мимо).
-        Ждём, пока меню встанет на место, и читаем подписи заново."""
+        """The menu slides out: captions read while it moves will not match the red dots (and the press would miss).
+                Wait until the menu settles, and read the captions again."""
         p = getattr(self.ctx, "pace", None)
         if p:
             x, y, w, hh = self.rect(h)
@@ -749,16 +749,16 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         return self.menu_open(g, h)
 
     def close_menu(self, g, h):
-        """Меню открыли сами, а заходить некуда - закрываем тем же значком (≡ стал ×), иначе меню мешает дальше
-        (например, молнии экономии энергии)."""
+        """We opened the menu ourselves but there is nowhere to go - close it with the same icon (≡ became ×), otherwise the menu interferes later
+                (for example, the energy-saving lightning)."""
         if not getattr(self, "_menu_up", False):
             return
         self._menu_up = False
         plug = self._plug(g)
         if plug.close_menu_blind:
             self.click(*plug.menu_pos(self, h), f"{TITLE[g]}: закрываю меню (заходить некуда)")
-        elif g in MENU_BTN and self.menu_open(g, h):          # меню правда открыто (иначе ≡ открыл бы его заново)
-            # 30.11 20:06: меню RF осталось открытым (Esc его не закрывает, кнопка выхода мимо) - тем же значком, ≡ стал ×
+        elif g in MENU_BTN and self.menu_open(g, h):          # the menu is really open (otherwise ≡ would open it again)
+            # 30.11 20:06: the RF menu stayed open (Esc does not close it, the exit button missed) - with the same icon, ≡ became ×
             x, y, w, hh = self.rect(h)
             fx, fy = MENU_BTN[g]
             self.click(x + w * fx, y + hh * fy, f"{TITLE[g]}: закрываю меню (заходить некуда)")
@@ -766,34 +766,34 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
     def open_menu(self, g, h):
         x, y, w, hh = self.rect(h)
         if getattr(self, "_menu_up", False):
-            # 30.11: меню оставили открытым нарочно (карты/души не нужны, дальше алхимия). В L2M при открытом меню
-            # quick_world видит «мир» - ≡ нажимался второй раз и закрывал меню, затем открывал снова
+            # 30.11: the menu was left open on purpose (cards/souls are not needed, alchemy comes next). In L2M with the menu open
+            # quick_world sees the "world" - ≡ was pressed a second time and closed the menu, then opened it again
             lines = self.menu_open(g, h)
             if lines:
                 return lines
             self._menu_up = False
-        lines = None if self.quick_world(g, h) else self.menu_open(g, h)   # в мире меню точно закрыто
+        lines = None if self.quick_world(g, h) else self.menu_open(g, h)   # in the world the menu is definitely closed
         if lines:
             self._menu_up = True
             return lines
         for att in range(2):
-            if att == 1:                              # 29.11 22:36: поверх раздела висело окно «Энергия Эйнхасад... Продолжить?» -
-                try:                                  # ≡ под ним не нажимался; сначала закрываем окно по правилам
+            if att == 1:                              # 29.11 22:36: over the section hung the "Einhasad energy... Continue?" window -
+                try:                                  # ≡ could not be pressed under it; first close the window by the rules
                     self.handle_popup(g, h, self.words(g, h))
                 except Exception as e:
                     if isinstance(e, Stopped):
                         raise
             fx, fy = MENU_BTN[g]
             mx, my = x + w * fx, y + hh * fy
-            pos = self._plug(g).menu_pos(self, h)      # L2M: красный круг с ≡ справа сверху игровой области
+            pos = self._plug(g).menu_pos(self, h)      # L2M: the red circle with ≡ at the top right of the game area
             if pos:
                 mx, my = pos
             if not self.click(mx, my, f"{TITLE[g]}: открываю меню (≡)", g, h, "меню", "≡", "nav"):
                 return None
-            # «≡» - переключатель: повторять его, не проверив по подписям, что меню нет, нельзя (на бегущем фоне
-            # появление меню не всегда видно как «реакция» - повтор закрыл бы открытое меню)
+            # "≡" is a toggle: repeating it without checking by captions that the menu is absent is not allowed (on a running background
+            # the menu appearance is not always visible as a "reaction" - a repeat would close an open menu)
             t0 = time.time()
-            while time.time() - t0 < min(3.0, 1.5 * self.k(h)):  # меню выезжает не сразу
+            while time.time() - t0 < min(3.0, 1.5 * self.k(h)):  # the menu slides out not at once
                 self.log.sleep(0.6)
                 lines = self.menu_open(g, h)
                 if lines:
@@ -805,8 +805,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
     BTN_CASE_DAYS = 7
 
     def _btn_case_prepare(self, g, h, x, y, label, kind):
-        """Удачные нажатия - новые проверки для Тестировщика: область вокруг подписи кнопки (без сжатия) и
-        прочитанный там текст. Раз в 7 дней на кнопку; только если подпись реально видна в тексте экрана."""
+        """Successful presses - new checks for the Tester: the area around the button caption (uncompressed) and
+                the text read there. Once per 7 days per button; only if the caption is really visible in the screen text."""
         try:
             if not (g and h and label) or kind in ("safe", "dot") or "точка@" in label:
                 return None
@@ -854,8 +854,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.log(f"сборщик: проверка кнопки для Тестировщика не сохранена ({e!r})", level="warn")
 
     def menu_case(self, g, h, lines):
-        """Подписи меню, которые точно есть в этой игре, но не прочитались (или прочитались «почт а») - сохранить
-        снимок меню без сжатия как случай для Тестировщика (раз за прогон на подпись)."""
+        """Menu captions that certainly exist in this game but were not read (or were read as "почт а") - save
+                an uncompressed menu snapshot as a case for the Tester (once per run per caption)."""
         try:
             from . import ocrcases
             expect = sorted(set(MENU_WORDS[g]) | set(VISIT[g]) | set(PAID[g]))
@@ -877,11 +877,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.log(f"сборщик: случай распознавания не сохранён ({e!r})", level="warn")
 
     def dotted(self, g, h, lines):
-        """Разделы меню с красной точкой на значке: [подпись]. Без точки - там забирать нечего, не заходим."""
+        """Menu sections with a red dot on the icon: [caption]. Without a dot there is nothing to collect, we do not enter."""
         x, y, w, hh = self.rect(h)
         a = self.ctx.grab().crop(x, y, w, hh)
         dots = reddots.find_dots(a, scale=w / 2560, game=g) if a is not None else []
-        try:                                                 # 06.12 (1715, Thyone): точка мигает/ещё рисуется - второй кадр, объединяем
+        try:                                                 # 06.12 (one account): the dot blinks/is still being drawn - a second frame, merge
             self.log.sleep(1.0)
             a2 = self.ctx.grab().crop(x, y, w, hh)
             if a2 is not None:
@@ -894,14 +894,14 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         out = []
         hits = list(self.phrase(lines, want))
         mem = self._label_mem()
-        for c in hits:                                       # где подписи стоят сейчас - запоминаем (меню в игре на одном месте)
+        for c in hits:                                       # where the captions stand now - remember (the in-game menu stays in one place)
             mem[(g, c[3])] = ((c[1] - x) / w, (c[2] - ICON_DY[g] * hh - y) / hh)
         by_mem = set()
         for lb in want:
             if any(c[3] == lb for c in hits):
                 continue
-            # 07.12 (каждый прогон: «почта» читается как «пои“ та», строка «задания/магазин» - мусором): подпись не прочиталась -
-            # точка у её значка терялась. Сначала похожая подпись, иначе место, где пункт стоял раньше (меню не двигается)
+            # 07.12 (every run: "почта" is read as "пои“ та", the "tasks/shop" line as garbage): the caption was not read -
+            # the dot by its icon was lost. First a similar caption, otherwise the place where the item stood before (the menu does not move)
             fz = self.fuzzy_label(lines, lb)
             if fz:
                 hits += fz
@@ -913,7 +913,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         self._label_mem_save()
         for c in hits:
             lx, ly = c[1] - x, c[2] - y
-            # точка - у правого верхнего угла значка над подписью
+            # the dot is at the top right corner of the icon above the caption
             bx0, bx1, by0, by1 = DOT_BOX[g]
             if any(bx0 * w <= dx - lx <= bx1 * w and by0 * hh <= dy - ly <= by1 * hh for dx, dy, _ in dots):
                 if c[3] not in out:
@@ -927,7 +927,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         return os.path.join(os.path.dirname(self.mem_path), "menu_labels.json") if getattr(self, "mem_path", None) else None
 
     def _label_mem(self):
-        """Где стоят пункты меню (доли окна, значок): {(игра, подпись): (x, y)}. Помним между запусками агента."""
+        """Where the menu items stand (window fractions, icon): {(game, caption): (x, y)}. Remembered between agent launches."""
         mem = self.__dict__.get("_label_mem_d")
         if mem is None:
             mem = {}
@@ -954,8 +954,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
 
     @staticmethod
     def fuzzy_label(lines, label, ratio=0.75):
-        """Подпись меню, исковерканная фоном («Почта» -> «пои“ та», 29.11 16:51: из-за этого почту пропустили).
-        Склеиваем 1-3 соседних слова строки (только буквы) и сравниваем с нужной подписью по сходству."""
+        """A menu caption garbled by the background ("Почта" -> "пои“ та", 29.11 16:51: because of this the mail was skipped).
+                We glue 1-3 neighbouring words of the line (letters only) and compare with the needed caption by similarity."""
         import difflib
         if len(label) < 4:
             return []
@@ -975,7 +975,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         return [best[1]] if best else []
 
     def go(self, g, h, label, lines=None):
-        """Меню -> раздел: жмём ЗНАЧОК над подписью (подпись в Vampir не кнопка). True - зашли."""
+        """Menu -> section: press the ICON above the caption (in Vampir the caption is not a button). True - entered."""
         lines = lines or self.open_menu(g, h)
         if lines is None:
             return False
@@ -983,8 +983,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         _x, _y, _w, hh = self.rect(h)
         mem = self._label_mem()
         if not hit:
-            # 06.12 Lakemoredi: «почта» с красной точкой не прочиталась с первого раза - почту не собрали. Перечитываем меню,
-            # потом берём то место, где этот пункт стоял в прошлый раз (меню в игре на одном месте)
+            # 06.12: "mail" with a red dot was not read the first time - the mail was not collected. We re-read the menu,
+            # then take the place where this item stood last time (the in-game menu stays in one place)
             self.log.sleep(0.8)
             again = self.menu_open(g, h)
             if again:
@@ -1007,16 +1007,16 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                               f"{TITLE[g]}: раздел «{label}»" + (" (ещё раз: меню всё ещё открыто)" if att else ""),
                               g, h, "меню", label, "nav"):
                 return False
-            # убедиться, что раздел открылся: меню ушло с экрана (проверка по подписям меню, а не по «картинка
-            # изменилась» - персонаж бегает всегда). Не ушло - игра тормозит: значок раздела не переключатель,
-            # жмём его ещё раз (меню при этом не закроется)
+            # make sure the section opened: the menu left the screen (a check by menu captions, not by "the picture
+            # changed" - the character always runs). Did not leave - the game lags: the section icon is not a toggle,
+            # press it once more (the menu will not close)
             t0 = time.time()
             while time.time() - t0 < min(8.0, 4 * self.k(h)):
                 if not self.menu_open(g, h):
                     self._menu_up = False
                     return True
                 self.log.sleep(0.3)
-        self.trace(f"раздел_не_открылся_{label}", self.words(g, h), lossless=True)      # 30.11: что на экране - для разбора
+        self.trace(f"раздел_не_открылся_{label}", self.words(g, h), lossless=True)      # 30.11: what is on the screen - for analysis
         self.log(f"сборщик: {TITLE[g]} - раздел «{label}» не открылся за 2 нажатия (игра не отреагировала), иду дальше",
                  level="warn")
         return False
@@ -1027,8 +1027,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         return difflib.SequenceMatcher(None, a[:600], b[:600]).ratio() > 0.85
 
     def quick_world(self, g, h):
-        """Мир виден по картинке-якорю - быстро, без распознавания текста (2-3 с под нагрузкой).
-        Тёмный кадр L2M так не решаем (сон или тёмный раздел) - тогда False, дальше обычная проверка с текстом."""
+        """The world is seen by an anchor picture - fast, without text recognition (2-3 s under load).
+                We do not decide a dark L2M frame this way (sleep or a dark section) - then False, then the usual check with text."""
         from . import l2m_diamonds as L2
         scr = self.ctx.grab()
         x, y, w, hh = self.rect(h)
@@ -1041,8 +1041,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         return bool(n)
 
     def in_world(self, g, h, lines=None):
-        """В мире или спит (тёмный экран сна) - дальше Esc не нужен (он открыл бы «выйти из игры?»).
-        Тёмное ≠ сон: тёмные разделы (L2M «Ежедневная помощь») полны текста, а на экране сна - пара надписей."""
+        """In the world or asleep (dark sleep screen) - Esc is not needed further (it would open "exit the game?").
+                Dark ≠ sleep: dark sections (L2M "Daily help") are full of text, while the sleep screen has a couple of captions."""
         from . import l2m_diamonds as L2
         scr = self.ctx.grab()
         x, y, w, hh = self.rect(h)
@@ -1061,16 +1061,16 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
     DROP_KICK = ("не удалось переместиться", "сеанс будет завершен", "перезапустите клиент")
 
     def drop_reason(self, g, lines):
-        """Почему клиент выбило ('' - не выбило). Окно игры «Не удалось переместиться… перезапустите клиент» (2 из 3
-        фраз) или экран выбора персонажа Vampir (05.12: агент 2 минуты жал кнопку выхода по пустому экрану)."""
+        """Why the client was kicked ('' - it was not). The game window "Не удалось переместиться… перезапустите клиент" (2 of 3
+                phrases) or the Vampir character selection screen (05.12: the agent pressed the exit button for 2 minutes on an empty screen)."""
         txt = self.full_text(lines)
         if sum(1 for k in self.DROP_KICK if k in txt) >= 2:
             return "игра завершила сеанс («не удалось переместиться, перезапустите клиент»)"
         return self._plug(g).drop_reason(txt)
 
     def enter_from_charselect(self, g, nick):
-        """Vampir: клиент стоит на выборе персонажа - заходим в игру тем же путём, что и проверка окон (состояние
-        char_start: «Начать игру»), не дожидаясь отдельной проверки. True - дошли до мира/сна."""
+        """Vampir: the client stands at character selection - enter the game the same way as the window check (state
+                char_start: "Start game"), without waiting for a separate check. True - reached the world/sleep."""
         h = getattr(self, "cur_h", None)
         self.log(f"сборщик: {TITLE[g]} {nick} - выбор персонажа: захожу в игру сам", level="warn")
         try:
@@ -1093,7 +1093,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         if conf:
             self.click(conf[0][1], conf[0][2], f"{TITLE[g]}: сеанс завершён - «Подтвердить»")
         if not getattr(self, "_retried", False) and self._plug(g).recover_drop(self, why, nick):
-            self._recovered = True                   # вошли в игру - one() прогонит этот аккаунт ещё раз
+            self._recovered = True                   # entered the game - one() will run this account once more
             self._dropped_now = True
             raise ClientDropped(why)
         self.log(f"сборщик: {TITLE[g]} {nick} - вылет клиента: {why}; аккаунт пропускаю, окно подниму после прогона",
@@ -1105,13 +1105,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         raise ClientDropped(why)
 
     def back(self, g, h, n=3, to_menu=False):
-        """Закрыть окна раздела. Esc - по одному и с проверкой: в мире (или в меню, если to_menu) - стоп.
-        Так «выйти из игры?» больше не открывается; если всё же открылось - «Отмена» и стоп."""
+        """Close the section windows. Esc - one at a time and with a check: in the world (or in the menu, if to_menu) - stop.
+                This way "exit the game?" no longer opens; if it did open - "Cancel" and stop."""
         for _ in range(n):
             if not to_menu and not getattr(self, "_menu_up", False) and self.quick_world(g, h):
-                return                                      # уже в мире - текст не читаем
+                return                                      # already in the world - we do not read the text
             lines = self.words(g, h)
-            self.check_dropped(g, h, lines)                 # 05.12: клиент выбило - дальше навыки бессмысленны
+            self.check_dropped(g, h, lines)                 # 05.12: the client was kicked - skills are pointless further
             if self.phrase(lines, EXIT_Q):
                 c = self.phrase(lines, CANCEL, exact=True)
                 if c:
@@ -1120,12 +1120,12 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             if self.handle_popup(g, h, lines):
                 continue
             txt_b = self.full_text(lines)
-            if "купить все" in txt_b and "цена" in txt_b:    # 30.11: окно «Купить все» осталось после остановки прогона
+            if "купить все" in txt_b and "цена" in txt_b:    # 30.11: the "Buy all" window remained after the run was stopped
                 cc = self.phrase(lines, CANCEL, exact=True)
                 if cc:
                     self.click(cc[0][1], cc[0][2], f"{TITLE[g]}: осталось окно «Купить все» - «Отмена»")
                     continue
-            if self.close_news(g, h, lines):                # окно новостей магазина перекрывает и стрелку выхода
+            if self.close_news(g, h, lines):                # the shop news window covers the exit arrow too
                 continue
             if to_menu and len(self.phrase(lines, MENU_WORDS[g], exact=True)) >= 2:
                 return
@@ -1134,17 +1134,17 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 return
             plug = self._plug(g)
             if plug.exit_direct:
-                # L2M: как вы показали - стрелка выхода справа сверху (Esc в мире открывает «выйти из игры?»)
+                # L2M: as you showed - the exit arrow at the top right (Esc in the world opens "exit the game?")
                 self.click(*plug.exit_pos(self, h), f"{TITLE[g]}: закрываю раздел (стрелка выхода)")
                 continue
-            # Esc вслепую не жмём (в мире он открывает «выйти из игры?»): только кнопка выхода справа вверху
+            # We do not press Esc blindly (in the world it opens "exit the game?"): only the exit button at the top right
             lines2 = lines
             if self.in_world(g, h, lines2) or (to_menu and len(self.phrase(lines2, MENU_WORDS[g], exact=True)) >= 2):
                 return
             if self.phrase(lines2, EXIT_Q) or self.handle_popup(g, h, lines2):
                 continue
             if True:
-                # Esc не закрыл (полноэкранный раздел) - жмём кнопку выхода справа вверху
+                # Esc did not close it (a full-screen section) - press the exit button at the top right
                 _exit_clicks = getattr(self, "_exit_clicks", 0) + 1
                 self._exit_clicks = _exit_clicks
                 if _exit_clicks == 1:
@@ -1171,11 +1171,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 return True
         return False
 
-    # ---------- платные сценарии (разрешены вами) ----------
+    # ---------- paid scenarios (allowed by you) ----------
     def confirm_paid(self, g, h, what, min_price, button, price_words, need=()):
-        """Окно покупки: цена (число в строке с price_words: «цена», «комиссия»...) в игровой валюте >= порога
-        и нигде нет реальных денег -> кнопка; цену не нашли / мала / реальные деньги -> «Отмена».
-        (Баланс в шапке не считается: берём только строку цены.)"""
+        """Purchase window: the price (a number in the line with price_words: "price", "commission"...) in game currency >= the threshold
+                and no real money anywhere -> the button; price not found / small / real money -> "Cancel".
+                (The balance in the header does not count: only the price line is taken.)"""
         self._paid_why = ""
         lines = self.words(g, h)
         txt = self.full_text(lines)
@@ -1183,7 +1183,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 for m in re.findall(r"\d[\d\s.,]*", t)]
         price = max(nums) if nums else 0
         if not price and price_words:
-            # цифры цены бывают не распознаны (L2M: золото на тёмном) - читаем строку цены крупнее
+            # price digits are sometimes not recognised (L2M: gold on a dark background) - read the price line larger
             row = self.phrase(lines, price_words)
             if row:
                 x0, y0, x1, y1 = row[0][4]
@@ -1203,17 +1203,17 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             else:
                 self.esc()
             return False
-        # «Купить» в окне, а не «Купить все» на странице за ним (та ниже и тоже начинается с «купить»)
+        # "Buy" in the window, not "Buy all" on the page behind it (that one is lower and also starts with "buy")
         b = [c for c in self.phrase(lines, (button,), exact=True) if not re.search(button + r"\s+вс[её]", c[0])]
         if not b:
-            self._paid_why = "no_button"                       # окно есть, «Купить» не читается (серая): покупать нечего
+            self._paid_why = "no_button"                       # the window exists, "Buy" is not readable (grey): nothing to buy
             self.log(f"{what}: в окне нет кнопки «Купить»")
             if cancel:
                 self.click(cancel[0][1], cancel[0][2], f"{what}: «Купить» недоступна - «Отмена»")
             else:
                 self.esc()
             return False
-        b = sorted(b, key=lambda c: -c[2])[0]                  # кнопка внизу окна, а не заголовок
+        b = sorted(b, key=lambda c: -c[2])[0]                  # the button at the bottom of the window, not the title
         if not self.click(b[1], b[2], (f"{what}: подтверждаю ({price:,})".replace(",", " ") if price else f"{what}: подтверждаю"),
                           g, h, "платное", what.split(":")[-1].strip(), "paid"):
             if cancel:
@@ -1246,7 +1246,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
 
 
 
-    # ---------- инвентарь RF: ручной разбор (запись 30.11) ----------
+    # ---------- RF inventory: manual disassembly (recording 30.11) ----------
     RF_DIG = str.maketrans({"В": "8", "Б": "6", "О": "0", "З": "3", "о": "0", "в": "8", "б": "6", "з": "3", "Ь": "", "ь": "",
                             "l": "1", "I": "1", "|": "1", "O": "0", "S": "5", "B": "8"})
 
@@ -1259,7 +1259,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         return x + w * pt[0] / 1920, y + hh * pt[1] / 1080
 
     def dclick(self, x, y, why, g, h, where, label, kind):
-        """Двойной щелчок (использовать предмет) - с одобрением, как обычное нажатие."""
+        """Double click (use an item) - with approval, like an ordinary press."""
         if kind != "safe" and not self.gate(g, h, x, y, why, self.key(g, h, where, label, x, y), kind):
             return False
         self.log(f"сборщик: {why}")
@@ -1291,13 +1291,10 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
 
 
 
-    TIP_OK = re.compile(r"^(\+\d+ )?[а-яёa-z]", re.I)        # 29.11: «Плащ Святого Духа» - с заглавной
+    TIP_OK = re.compile(r"^(\+\d+ )?[а-яёa-z]", re.I)        # 29.11: "Плащ Святого Духа" - with a capital letter
 
 
-    RANK_OK = ("blue",)              # ваше правило 29.11: в алхимию - только синие; красные - НИКОГДА
-
-
-
+    RANK_OK = ("blue",)              # your rule 29.11: only blue ones go to alchemy; red ones - NEVER
 
 
 
@@ -1319,7 +1316,10 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
 
 
 
-    # ---------- прогон окна «за игровые сутки» (запуск окон из приложения: уже был - пропускаем) ----------
+
+
+
+    # ---------- window run "per game day" (launching windows from the app: already done - skip) ----------
     def _days_path(self):
         return os.path.join(os.path.dirname(self.mem_path), "collector_days.json")
 
@@ -1332,8 +1332,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             return NickMap()
 
     def day_done(self, g, nick):
-        """Время прогона окна в текущие игровые сутки (строка «ЧЧ:ММ») или None. Сутки - с обновления игры, как у магазина.
-        Ник - любым написанием («Мұха» = «Муха»): _days_load - NickMap."""
+        """Time of the window's run in the current game day (an "HH:MM" string) or None. A day starts at the game update, like the shop.
+                The nick in any spelling (the same name written with different letters): _days_load - NickMap."""
         t = (self._days_load().get(f"{g}|{nick}") or {}).get("done")
         if isinstance(t, (int, float)) and t >= self._shop_reset_ts():
             return time.strftime("%H:%M", time.localtime(t))
@@ -1349,7 +1349,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             pass
 
     def days_today(self):
-        """{'игра|ник': 'ЧЧ:ММ'} - окна, прогнанные в текущие игровые сутки (для приложения)."""
+        """{'game|nick': 'HH:MM'} - windows run in the current game day (for the app)."""
         out = {}
         try:
             for k in self._days_load():
@@ -1365,42 +1365,42 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
 
 
 
-    # ---------- одно окно ----------
+    # ---------- one window ----------
     def _sleep_names(self, g, gd):
-        """Якоря спящих (не тёмных) экранов игры - из плагина (sleep_anchors), только те, что есть у игры."""
+        """Anchors of the game's sleeping (not dark) screens - from the plugin (sleep_anchors), only those the game has."""
         return [n for n in self._plug(g).sleep_anchors if n in gd.anchors]
 
     def _plug(self, g):
-        """Плагин игры (общий реестр plugins/) - то, что у каждой игры своё."""
+        """Game plugin (the shared registry plugins/) - whatever is specific to each game."""
         from autonomo.plugins import get
         p = get(g, log=getattr(self, "log", None))
         if p is None:
             raise RuntimeError(f"нет плагина игры {g}")
         return p
-   # L2M спит тёмным экраном
+   # L2M sleeps with a dark screen
 
     def asleep_text(self, g, h):
         return is_sleep_text(self.full_text(self.words(g, h)))
 
     def wake(self, g, h):
-        """Общий wake (тёмный экран) + спящие экраны, которые не тёмные: узнаём по картинкам и по тексту «Проведите…»."""
+        """The common wake (dark screen) + sleeping screens that are not dark: recognised by pictures and by the text "Swipe…"."""
         for att in range(3):
             if self.r.wake(g, h):
                 continue
             gd = self.r.games[g]
             names = self._sleep_names(g, gd)
             n, _ = gd.detect(self.ctx.grab(), self.win, h, names) if names else (None, 0)
-            # 30.11: у Vampir экран «Проведите по центру…» (якорь economy) входит и в список «мир» - quick_world считал окно
-            # проснувшимся, меню не открывалось, разбор пропускался. Для Vampir сон проверяем раньше «мира».
+            # 30.11: Vampir's "Swipe across the centre…" screen (anchor economy) is also in the "world" list - quick_world counted the window as
+            # awake, the menu did not open, the analysis was skipped. For Vampir we check sleep before the "world".
             if not (self._plug(g).sleep_beats_world and n) and self.quick_world(g, h):
-                return                                      # проснулось и виден мир - дальше не проверяем
+                return                                      # woke up and the world is visible - we do not check further
             if n or self.asleep_text(g, h):
                 self.r.wake(g, h, force=True)
                 continue
             return
         if self.asleep_text(g, h):
             shot = self.log.shot(self.ctx.grab(), f"collector_wake_{g}")
-            try:                                            # для разбора: окно свёрнуто/не на переднем плане? (01.12 Отто после сворачивания)
+            try:                                            # for analysis: is the window minimised / not in the foreground? (01.12, an account after minimising)
                 st = (f"свёрнуто={self.win.is_min(h)}, на переднем плане={self.win.foreground() == h}, "
                       f"игра в списке сворачиваемых={g in self.r.park_games()}")
             except (OSError, AttributeError, TypeError, ValueError):
@@ -1408,12 +1408,12 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.log(f"сборщик: {TITLE[g]} окно не просыпается ({st}) - снимок", level="warn", shot=shot)
 
     def _diamonds_after(self, g, h, nick):
-        """Конец сбора по окну: прочитать алмазы и отправить число в приложение (как «Обновить алмазы»). Не вышло -
-        не сбой сбора: следующее чтение алмазов подхватит."""
+        """End of collection for a window: read the diamonds and send the number to the app (like "Update diamonds"). If it fails -
+                it is not a collection failure: the next diamond reading will pick it up."""
         try:
             line = self.r.read_diamond_for(g, h, nick)
             if line and ("не прочитано" in line or "НЕ РАСПОЗНАНО" in line):
-                # 29.11 18:08: после алхимии панель алмазов ещё не видна (анимация выхода) - выходим ещё раз и читаем снова
+                # 29.11 18:08: after alchemy the diamond panel is not visible yet (exit animation) - exit once more and read again
                 self.log("сборщик: панель алмазов не видна - выхожу в мир ещё раз и читаю снова")
                 self.back(g, h, 4)
                 self.log.sleep(3.0)
@@ -1427,29 +1427,29 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.log(f"сборщик: {TITLE[g]} {nick} - алмазы после сбора не прочитаны ({e!r})", level="warn")
 
     def _claim_section(self, g, h, nick, label, lines):
-        """Зайти в раздел меню и забрать (по виду раздела). 0 - не зашли / забирать нечего."""
+        """Enter a menu section and collect (by the section's look). 0 - did not enter / nothing to collect."""
         got = 0
-        if self.go(g, h, label, lines=lines):        # тот же снимок меню, где нашли точку
+        if self.go(g, h, label, lines=lines):        # the same menu snapshot where the dot was found
             before = got
             plug = self._plug(g)
-            r = plug.claim_section(self, g, h, nick, label)     # раздел по-своему (вкладки, кнопка «получить все»...)
+            r = plug.claim_section(self, g, h, nick, label)     # the section in its own way (tabs, the "receive all" button...)
             got += r if r is not None else self.crawl(g, h, f"{TITLE[g]} «{label}»")
             if got > before:
                 plug.after_claim(self, label)
-            if got == before and not getattr(self, "_bag_full", False):   # места нет - это не «игра изменилась»
+            if got == before and not getattr(self, "_bag_full", False):   # no room - this is not "the game changed"
                 self.zero_in_dotted(g, h, nick, label)
         return got
 
     def one(self, g, h, nick):
         self._retried, self._recovered = False, False
         self._one(g, h, nick)
-        if self._recovered:                            # вошли с выбора персонажа - собираем этот аккаунт заново
+        if self._recovered:                            # entered from character selection - collect this account again
             self._recovered, self._retried = False, True
             self.stats[g]["all"] -= 1
             self._one(g, h, nick)
             self._retried = False
 
-    # ---------- проверка итога (слой 2 журнала шагов): только наблюдает и записывает, ничего не перенажимает ----------
+    # ---------- result check (layer 2 of the step journal): only observes and records, presses nothing again ----------
     def _verify_on(self):
         try:
             base = getattr(self.log, "base", None)
@@ -1458,7 +1458,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             return False
 
     def _verify(self, g, h, nick, what, ok, detail=""):
-        """Вердикт по итогу шага/раздела: в журнал, в журнал шагов (с кадром окна при неудаче) и в stats["verify"]."""
+        """Verdict on a step/section result: into the journal, the step journal (with a window frame on failure) and stats["verify"]."""
         try:
             if not self._verify_on():
                 return
@@ -1476,8 +1476,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 raise
 
     def _verify_menu(self, g, h, nick, todo, done, starved):
-        """После разделов: меню заново - у пройденных разделов точка должна погаснуть. Открываем меню только если
-        разделы были (иначе лишние секунды на каждом окне)."""
+        """After the sections: the menu again - the dot of the completed sections must go out. We open the menu only if
+                there were sections (otherwise extra seconds on every window)."""
         if not (todo and self._verify_on()):
             return
         try:
@@ -1489,7 +1489,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             still = self.dotted(g, h, lines)
             for label in todo:
                 if label in PAID[g]:
-                    continue                                 # платные (магазин/аукцион) - точка может остаться законно
+                    continue                                 # paid (shop/auction) - the dot may legitimately remain
                 if label in starved:
                     self._verify(g, h, nick, f"«{label}»", False, "отложено: сумка полна")
                 elif label not in done:
@@ -1498,18 +1498,18 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                     self._verify(g, h, nick, f"«{label}»", label not in still,
                                  "точка погасла" if label not in still else "точка осталась после сбора")
                     if label == self._plug(g).retry_section and label in still and not getattr(self, "_mail_second", False):
-                        self._mail_retry = True               # ваше решение 06.12: вернуться к почте в конце окна
+                        self._mail_retry = True               # your decision 06.12: return to the mail at the end of the window
             for label in still:
                 if label not in todo:
                     self._verify(g, h, nick, f"«{label}»", False, "точка появилась после сбора (в начале не видели)")
                     if label == self._plug(g).retry_section and not getattr(self, "_mail_second", False):
-                        self._mail_retry = True               # 07.12 Thyone: письмо пришло во время сбора - заберём в конце окна
+                        self._mail_retry = True               # 07.12 (one account): a letter arrived during collection - we will collect it at the end of the window
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
             self.log(f"проверка итога: меню не проверено ({e!r})", level="warn")
         finally:
-            try:                                             # дальше шаги ждут мир (инвентарь RF жмётся сразу по значку)
+            try:                                             # the following steps wait for the world (RF inventory is pressed at once by the icon)
                 self.close_menu(g, h)
                 self.back(g, h, 3)
                 self._menu_up = False
@@ -1518,18 +1518,18 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                     raise
 
     def _verify_sleep(self, g, h, nick):
-        """Окно после укладки должно спать: L2M - тёмный экран; RF/Vampir - спящий якорь или текст «Проведите…».
-        06.12: движок RF после укладки сам сворачивает окно - кадр чёрный, это не «не спит»: тогда верим итогу укладки
-        (движок дошёл до rf_done/rf_sleep), окно ради проверки не разворачиваем."""
+        """After putting to sleep the window must sleep: L2M - a dark screen; RF/Vampir - a sleeping anchor or the text "Swipe…".
+                06.12: the RF engine minimises the window itself after putting to sleep - the frame is black, this is not "not asleep": then we trust the sleep result
+                (the engine reached rf_done/rf_sleep), we do not restore the window for the check."""
         if not self._verify_on():
             return
         try:
-            # 06.12 15:52 RF Hanniba: движок сворачивает окно асинхронно - is_min ещё False, а окно уже за экраном (кадр
-            # чёрный, вырезка пустая). Свёрнутым считаем и окно, которое уже ушло за экран.
+            # 06.12 15:52 an RF window: the engine minimises the window asynchronously - is_min is still False while the window is already off screen (the frame
+            # is black, the crop is empty). We also count as minimised a window that has already gone off screen.
             x0, y0, w0, h0 = self.rect(h)
             gone = x0 <= -30000 or y0 <= -30000 or self.ctx.grab().crop(x0, y0, w0, h0) is None
             if not gone and not self.win.is_min(h):
-                self.log.sleep(0.6)                          # сворачивание могло только начаться
+                self.log.sleep(0.6)                          # minimising may have only just started
                 x0, y0, w0, h0 = self.rect(h)
                 gone = x0 <= -30000 or y0 <= -30000
             if gone or self.win.is_min(h):
@@ -1557,8 +1557,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.log(f"проверка итога: сон окна не проверен ({e!r})", level="warn")
 
     def _hooks_for(self, g):
-        """Autonomo: крючки прогона окна - плагин игры (plugins/<игра>/plugin.py). 07.12: старый _one удалён, плагин
-        обязателен; [autonomo] в config.ini больше не читается. Нет плагина / сломан - None (окно пропускаем с ошибкой)."""
+        """Autonomo: window-run hooks - the game plugin (plugins/<game>/plugin.py). 07.12: the old _one is removed, the plugin
+                is mandatory; [autonomo] in config.ini is no longer read. No plugin / broken - None (the window is skipped with an error)."""
         cache = self.__dict__.setdefault("_hooks_cache", {})
         if g in cache:
             return cache[g]
@@ -1584,12 +1584,12 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         from .routine import run_window
         return run_window(self, hooks, g, h, nick)
 
-    # ---------- Офлайн-кач: отправить окна в офлайн самому (кнопки - по вашим скриншотам) ----------
-    # RF: меню ≡ -> «Вне сети» -> окно «Выйти из игры?» (время «Время режима вне игры 12:56:24») -> «Режим вне игры»
-    # Vampir: кнопка «Автономный режим» -> окно («Осталось 4 ч. 54 мин.») -> «Включить автономный режим»
-    # L2M: экран экономии энергии («Осталось 9 ч. 18 мин.») -> «Игра без подключения к сети» (+ подтверждение)
-    # НИКОГДА не жмём «Да»/«Выход»/«Выйти» - только эти точные надписи; пока навык учится - каждое нажатие на ваше одобрение.
-    # слова и шаги офлайна у каждой игры свои - в плагине (off_open, off_go, off_dialog, off_confirm, off_need)
+    # ---------- Offline farming: send windows offline yourself (buttons - from your screenshots) ----------
+    # RF: menu ≡ -> "Offline" -> the "Exit the game?" window (time "Offline mode time 12:56:24") -> "Offline mode"
+    # Vampir: the "Offline mode" button -> window ("Remaining 4 h. 54 min.") -> "Enable offline mode"
+    # L2M: the energy-saving screen ("Remaining 9 h. 18 min.") -> "Play without a network connection" (+ confirmation)
+    # NEVER press "Yes"/"Exit"/"Leave" - only these exact captions; while the skill is learning - every press needs your approval.
+    # the offline words and steps are each game's own - in the plugin (off_open, off_go, off_dialog, off_confirm, off_need)
 
     def _left_from(self, lines):
         from .offline import OfflineWatch
@@ -1599,11 +1599,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         pace = getattr(self.ctx, "pace", None)
         return pace.factor(h) if pace else 1.0
 
-    # ---------- настоящий остаток офлайна: читаем раз в утро (RF и Vampir, у L2M его читает укладка в экономию) ----------
+    # ---------- real offline reserve: read once a morning (RF and Vampir; for L2M it is read when putting into saving mode) ----------
     def read_left_all(self, accounts, save):
-        """Утренний цикл закончен: по каждому окну RF и Vampir читаем остаток офлайна и сохраняем (приложение вместо «≈8 ч»
-        покажет настоящую цифру). Vampir: остаток на экране экономии (из сна не будим). RF: остаток только в окне «Выйти из
-        игры?» - открываем крестиком, читаем и закрываем «Отмена» (ничего не подтверждаем). accounts: g -> [(ник, окно)]."""
+        """The morning cycle is finished: for each RF and Vampir window we read the offline reserve and save it (the app shows the real number
+                instead of "≈8 h"). Vampir: the reserve on the saving screen (we do not wake it from sleep). RF: the reserve only in the "Exit the
+                game?" window - open it with the cross, read, and close with "Cancel" (we confirm nothing). accounts: g -> [(nick, window)]."""
         self.mode, self.tracing, self.stats = "auto", False, {}
         got = 0
         for g in GAMES_ORDER:
@@ -1627,18 +1627,18 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         return got
 
     def send_offline(self, g, h, nick, offline_set):
-        """Одно окно - в офлайн. True - окно закрылось (игра ушла фармить без окна), офлайн записан с точным временем."""
+        """One window - to offline. True - the window closed (the game went farming without a window), offline is recorded with the exact time."""
         where = f"{TITLE[g]} офлайн"
         self.cur_h = h
-        # из сна НЕ будим (так показано в записях): кнопки офлайна есть прямо на экране сна.
-        # Но окно - на передний план (без пробуждения): иначе читаем то, что лежит поверх игры
+        # we do NOT wake from sleep (as shown in the recordings): the offline buttons are right on the sleep screen.
+        # But the window goes to the foreground (without waking): otherwise we read what lies over the game
         if not self.win.activate(h):
             self.log(f"сборщик: {TITLE[g]} {nick} - окно не вышло на передний план, офлайн пропускаю", level="warn")
             return False
         self.log.sleep(0.4)
         x, y, w, hh = self.rect(h)
         plug = self._plug(g)
-        lines = plug.offline_prepare(self, h, nick, where)      # экран с кнопкой офлайна (RF: окно-вопрос после крестика)
+        lines = plug.offline_prepare(self, h, nick, where)      # screen with the offline button (RF: the question window after the cross)
         if lines is None:
             return False
         hit = [] if plug.off_by_cross else self.phrase(lines, plug.off_open, exact=True)
@@ -1651,9 +1651,9 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.back(g, h, 3)
             return False
         left, dlg = None, None
-        for i in range(6):                                 # окно офлайна (и время в нём)
+        for i in range(6):                                 # the offline window (and the time in it)
             if plug.off_by_cross and i == 0:
-                dlg = lines                                # у RF окно уже открыто крестиком
+                dlg = lines                                # in RF the window is already open via the cross
             else:
                 self.log.sleep(0.8)
                 dlg = self.words(g, h)
@@ -1663,17 +1663,17 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 if left:
                     break
         if plug.off_left_on_screen and left is None:
-            left = self._left_from(lines)                  # у L2M время - на самом экране экономии
-        # L2M: кнопка одна и та же (уже нажата) - дальше только возможное подтверждение
+            left = self._left_from(lines)                  # in L2M the time is on the saving screen itself
+        # L2M: the button is the same one (already pressed) - afterwards only a possible confirmation
         go = None if plug.off_single_button else self.phrase(dlg or [], plug.off_go, exact=True)
         if go:
-            go = sorted(go, key=lambda c: -c[2])[0]        # кнопка внизу окна, а не текст в описании
+            go = sorted(go, key=lambda c: -c[2])[0]        # the button at the bottom of the window, not text in the description
             if not self.click(go[1], go[2], f"{TITLE[g]} {nick}: «{plug.off_go[0]}»"
                               + (f" (запас {left // 60} ч {left % 60} мин)" if left else ""), g, h, where,
                               plug.off_go[0], "offline"):
                 self.back(g, h, 3)
                 return False
-        # подтверждение (если игра спросит): только «Подтвердить/ОК», и только в окне про офлайн
+        # confirmation (if the game asks): only "Confirm/OK", and only in the offline window
         for _ in range(int(4 * self._k(h)) + 2):
             self.log.sleep(1.0)
             if not self.win.exists(h):
@@ -1682,7 +1682,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             t2 = self.full_text(l2)
             conf = self.phrase(l2, plug.off_confirm, exact=True)
             if conf and any(k in t2 for k in tuple(plug.off_dialog) + ("вне игры", "офлайн", "автономн")):
-                c = sorted(conf, key=lambda c: -c[2])[0]  # кнопка внизу окна
+                c = sorted(conf, key=lambda c: -c[2])[0]  # the button at the bottom of the window
                 self.click(c[1], c[2], f"{TITLE[g]} {nick}: «{plug.off_confirm[0]}» - подтверждаю уход в офлайн",
                            g, h, where, "подтвердить офлайн", "offline")
         t0 = time.time()
@@ -1696,20 +1696,20 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         self.log(f"сборщик: {TITLE[g]} {nick} - ушёл в офлайн" + (f" на {left // 60} ч {left % 60} мин" if left else ""))
         return True
 
-    # шаги, без которых окно не уйдёт в офлайн (подтверждение у Vampir - не всегда): по расписанию ночью
-    # отвечать некому - если хоть один не выучен (2 ваших «да»), окно не трогаем вовсе, а не бросаем на полпути
+    # steps without which the window will not go offline (Vampir's confirmation - not always): on schedule at night
+    # nobody to answer - if even one is not learned (2 of your "yes"), we do not touch the window at all rather than leave it halfway
     def offline_unlearned(self, g):
         m = self.mem()
         return [lb for lb in self._plug(g).off_need if not self.learned(m.get(f"{g}|{TITLE[g]} офлайн|{lb}"))]
 
     def send_offline_all(self, offline_set, accounts, only=None, pick=None, unattended=False):
-        """Все открытые окна - в офлайн по очереди (RF, Vampir, L2M в порядке очереди). accounts: g -> [(ник, окно)]."""
+        """All open windows - to offline in turn (RF, Vampir, L2M in queue order). accounts: g -> [(nick, window)]."""
         lv = self.level()
-        self.mode = "auto" if lv == "auto" or unattended else "learn"   # по расписанию - без вопросов
+        self.mode = "auto" if lv == "auto" or unattended else "learn"   # on schedule - without questions
         self.tracing = lv != "auto"
         self.stats = {}
         done, fail, notopen, unlearned = [], [], [], []
-        if pick:                                          # выбранные аккаунты (кнопка в строке / правило расписания)
+        if pick:                                          # selected accounts (the button in a row / a schedule rule)
             want = {(g, n) for g, n in pick}
             have = {(g, n) for g in accounts for n, _ in accounts[g]}
             notopen = [f"{TITLE.get(g, g)} {n}" for g, n in pick if (g, n) not in have]
@@ -1720,7 +1720,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.notify("💤 Офлайн-кач: открытых окон нет - отправлять нечего")
             return 0, 0, "открытых окон нет"
         self.log("=== ОФЛАЙН-КАЧ: отправляю окна в офлайн ===")
-        if only:                                          # проверка на одном окне (трей), с плёнкой
+        if only:                                          # check on one window (tray), with a film
             og, onick = only
             accounts = {og: [(n, h) for n, h in accounts.get(og, []) if onick in (n, self.r.acc_name(og, h))]}
             if not accounts[og]:
@@ -1729,7 +1729,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         for g in GAMES_ORDER:
             for nick, h in accounts.get(g, []):
                 self.log.check_stop()
-                lg = self.level(g)                       # уровень доверия именно этой игры (а не общий)
+                lg = self.level(g)                       # the trust level of this very game (not the general one)
                 if lg == "off" and not only:
                     self.log(f"сборщик: {TITLE[g]} {nick} - игра выключена в приложении, офлайн пропускаю")
                     continue
@@ -1769,13 +1769,13 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         return len(done), alln, text.replace("\n", "; ")
 
     def run(self, only=None, picks=None, force=False):
-        """only = (игра, навык, ник) - проверить один навык на одном окне (трей «Проверить навык на одном окне»).
-        picks = [(игра, ник), ...] - прогон выбранных окон из приложения, по порядку «Очереди»; окно, уже прогнанное в эти
-        игровые сутки, пропускается, если не force («Всё равно» в приложении)."""
+        """only = (game, skill, nick) - check one skill on one window (tray "Check a skill on one window").
+                picks = [(game, nick), ...] - run the selected windows from the app, in "Queue" order; a window already run in this
+                game day is skipped unless force ("Anyway" in the app)."""
         t0 = time.time()
         try:
             if self._steps():
-                self._steps().reset()                # новая папка журнала шагов на каждый прогон
+                self._steps().reset()                # a new step-journal folder for each run
         except Exception:
             pass
         try:
@@ -1786,7 +1786,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             self.sampler = None
         self.log.tm = {}
         self.stats = {}
-        self.dropped = []                            # вылетевшие за прогон окна: [(игра, ник)] - поднимет проверка
+        self.dropped = []                            # windows that crashed during the run: [(game, nick)] - the check will bring them up
         self.only = only
         pick_set = {(g_, n_) for g_, n_ in picks} if picks else None
         skipped = []
@@ -1798,7 +1798,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         self.game_lv = lvls
         self.mode = "learn" if any(v not in ("off", "auto") for v in lvls.values()) else "auto"
         self.load_skills()
-        self.tracing = self.mode == "learn"          # пока учится - подробный след каждого шага (снимок + текст)
+        self.tracing = self.mode == "learn"          # while learning - a detailed trace of every step (snapshot + text)
         self.log(f"=== СБОРЩИК НАГРАД начат ({'сам' if self.mode == 'auto' else 'обучение: каждое новое действие - вопрос в приложении'})"
                  + (f", {'утренний прогон' if only[1] == 'morning' else 'проверка навыка «' + only[1] + '»'} на окне {only[2]}" if only else "") + " ===")
         if self.mode == "learn":
@@ -1812,7 +1812,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             if lg == "off":
                 self.log(f"сборщик: {TITLE[g]} - выключен в приложении (ИИ-агенты → Сборщик: {TITLE[g]}), пропускаю")
                 continue
-            self.mode = "auto" if lg == "auto" else "learn"          # у каждой игры свой режим
+            self.mode = "auto" if lg == "auto" else "learn"          # each game has its own mode
             self.tracing = self.mode == "learn"
             ws = list(self.r.raw_clients(g))
             if self._plug(g).ordered_by_nick:
@@ -1833,7 +1833,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                         skipped.append(f"{nm} (уже был в {when})")
                         continue
                 film = None
-                if only:                                  # проверка навыка: плёнка прогона для разбора
+                if only:                                  # skill check: a run film for analysis
                     from .film import Film
                     film = Film(self.ctx, self.log, os.path.dirname(self.mem_path), lambda h=h: self.rect(h),
                                 only[2]).start()
@@ -1845,14 +1845,14 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                     if film:
                         film.stop()
         self.only = None
-        if pick_set:                                         # выбрали, а окна нет (закрыто / ник не совпал)
+        if pick_set:                                         # selected but the window is absent (closed / the nick did not match)
             for g_, n_ in sorted(pick_set):
                 self.log(f"сборщик: {TITLE.get(g_, g_)} {n_} - окно не найдено среди открытых, пропускаю", level="warn")
                 skipped.append(f"{n_} (окно не открыто)")
         if skipped:
             self.stats.setdefault("notes", []).append("⏭ пропущено: " + ", ".join(skipped))
         secs = int(time.time() - t0)
-        try:                                                 # куда ушло время прогона (для ускорения)
+        try:                                                 # where the run time went (for speed-up)
             tm = self.log.tm
             parts = [f"{k} {v[0]:.0f} с ({v[1]})" for k, v in sorted(tm.items(), key=lambda kv: -kv[1][0])]
             other = max(0.0, (time.time() - t0) - sum(v[0] for v in tm.values()))
@@ -1863,10 +1863,10 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 self.log("сборщик: профиль прогона, функции (доля времени внутри): " + rep[1])
         except Exception:
             pass
-        try:                                                 # сравнение с прошлыми прогонами: стало хуже после правки?
+        try:                                                 # comparison with previous runs: did it get worse after an edit?
             from . import runwatch
             accounts = sum(s_["all"] for g_, s_ in self.stats.items() if g_ in GAMES_ORDER)
-            warns = 0                                        # предупреждения считает журнал; здесь - только «не отреагировала»
+            warns = 0                                        # warnings are counted by the journal; here - only "did not react"
             kind = "picks" if picks else ("only" if only else "full")
             notes_w = runwatch.record(os.path.join(os.path.dirname(self.mem_path), "run_history.json"),
                                       {"secs": secs, "accounts": accounts, "noreact": self.stats.get("noreact", 0),
@@ -1882,7 +1882,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             if s:
                 lines.append(f"{'✅' if s['ok'] == s['all'] else '❌'} {TITLE[g]} {s['ok']}/{s['all']} · забрано {s['got']}")
         paid = [re.sub(r"\s*\(цена не прочитана\)", "", x) for x in self.stats.get("paid", [])
-                if "алхимия (предметы исчезнут)" not in x]      # алхимия - в своём блоке ниже
+                if "алхимия (предметы исчезнут)" not in x]      # alchemy - in its own block below
         alch = self.stats.get("alch", {})
         alch_lines = []
         for nk, d in alch.items():
@@ -1894,7 +1894,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         ansc = self.stats.get("answers", {})
         if ansc:
             notes = [", ".join(f"{self.ANS_TEXT.get(k, k)} {v}" for k, v in ansc.items()) + " - ваши ответы"] + notes
-        try:                                                  # алмазы, которые не ушли (приложение молчало) - досылаем до отчёта
+        try:                                                  # diamonds that did not go out (the app was silent) - resend before the report
             sent_, left_ = self.r.flush_pending_diamonds()
             if left_:
                 self.stats.setdefault("notes", []).append(f"алмазы: {left_} окон не отправлено - приложение не отвечает")
@@ -1902,7 +1902,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             if isinstance(e, Stopped):
                 raise
         sus_block = ""
-        try:                                                  # слой 3: что требует внимания (по журналу шагов и проверкам)
+        try:                                                  # layer 3: what needs attention (by the step journal and the checks)
             from . import steplog as _sl
             sus, sus_path = _sl.summarize(self._steps()) if self._verify_on() else ([], None)
             sus_block = ("\n\n🔎 Требует внимания:\n• " + "\n• ".join(sus)) if sus else ""
@@ -1915,7 +1915,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 + ("\n\n" + "\n".join(alch_lines) if alch_lines else "")
                 + ("\n\n💰 Покупки за адены:\n💰 " + "\n💰 ".join(paid) if paid else "") + ("\n\n⚠️ " + "\n⚠️ ".join(notes) if notes else "") + sus_block)
         if picks and getattr(self, "unattended", False) and not lines and not paid and not ansc:
-            self.log("сборщик: ничего не прогонялось - в Telegram не пишу")      # без спама от умной очереди
+            self.log("сборщик: ничего не прогонялось - в Telegram не пишу")      # without spam from the smart queue
         else:
             self.notify(text)
         self.log(f"=== СБОРЩИК НАГРАД закончен за {secs} с ===")
@@ -1925,7 +1925,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         except Exception:
             pass
         if getattr(self, "crew", None):
-            self.crew.after_run(t0)                          # разборщик логов: отчёт по прогону
+            self.crew.after_run(t0)                          # log analyst: the run report
         ok = sum(s["ok"] for g, s in self.stats.items() if g in GAMES_ORDER)
         tot = sum(s["all"] for g, s in self.stats.items() if g in GAMES_ORDER)
         return ok, tot, text.replace("\n", "; ")

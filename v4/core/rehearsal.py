@@ -1,9 +1,9 @@
-"""Репетиция навыка по записи показом: настоящий код Сборщика играет против кадров вашей записи, без игры.
+"""Skill rehearsal from a recording by demonstration: the real Collector code plays against the frames of your recording, without the game.
 
-Мир репетиции: текущий кадр = снимок «до» очередного шага записи. Нажатие рядом с тем местом, где нажимали вы,
-переводит мир на следующий кадр (как игра). Нажатие не туда - «лишнее нажатие» (мир не меняется). Протяжка и Esc -
-так же. Текст экрана берётся из записи (распознан при разборе), красные точки и картинки-якоря - по самим кадрам.
-Итог: какие ваши шаги агент повторил, где сделал лишнее, дошёл ли до конца. Ловит ошибки логики до живого прогона."""
+The rehearsal world: the current frame = the "before" snapshot of the recording's next step. A press near the place where you pressed
+moves the world to the next frame (like the game). A press elsewhere - an "extra press" (the world does not change). A drag and Esc -
+likewise. The screen text comes from the recording (recognised during parsing), red dots and anchor pictures - from the frames themselves.
+Result: which of your steps the agent repeated, where it did extra, whether it reached the end. Catches logic errors before a live run."""
 import json
 import os
 import time
@@ -16,7 +16,7 @@ from .collector import Collector, _n
 from .engine import GameDef
 from .pace import Pace
 
-TOL = 0.035                     # нажатие засчитано, если ближе 3,5% ширины окна к вашему
+TOL = 0.035                     # a press is counted if it is closer than 3.5% of the window width to yours
 
 
 class Log:
@@ -44,12 +44,12 @@ class Log:
 
 
 def group_lines(words):
-    """Слова записи [[текст, x, y, w, h]] -> строки как у OCR: [(текст, [слова])]. Сначала ряды по высоте,
-    внутри ряда - слева направо, разрыв больше трёх высот букв - новая строка (как отдельные кнопки)."""
+    """Recording words [[text, x, y, w, h]] -> lines as in OCR: [(text, [words])]. First rows by height,
+        within a row - left to right, a gap larger than three letter heights - a new line (like separate buttons)."""
     rows = []
     for t, x, y, w, h in sorted(words, key=lambda q: q[2] + q[4] / 2):
         cy = y + h / 2
-        r = rows[-1] if rows else None              # слова идут по высоте: соседний по высоте ряд - последний
+        r = rows[-1] if rows else None              # words go by height: the row neighbouring by height - the last one
         if r and abs(r["cy"] - cy) <= max(6, 0.45 * max(h, r["h"])):
             r["ws"].append(dict(t=_n(t), x=x, y=y, w=w, h=h))
             r["cy"] = sum(q["y"] + q["h"] / 2 for q in r["ws"]) / len(r["ws"])
@@ -81,7 +81,7 @@ class World:
         self.frames = [np.asarray(Image.open(os.path.join(rec_dir, n)).convert("RGB")).astype(np.int16) for n in names]
         self.ocr = [group_lines(s.get("ocr") or []) for s in self.steps] + ([[]] if d.get("final") else [])
         self.h, self.w = self.frames[0].shape[:2]
-        if self.skill == "offline":                    # повторное нажатие той же кнопки из-за лага - это один шаг
+        if self.skill == "offline":                    # a repeated press of the same button because of lag is one step
             keep = [0]
             for i in range(1, len(self.steps)):
                 a, b = self.steps[keep[-1]], self.steps[i]
@@ -89,7 +89,7 @@ class World:
                         and abs(a["px"][1] - b["px"][1]) <= TOL * self.w and b["t"] - a["t"] < 2.5):
                     continue
                 keep.append(i)
-            tail = len(self.frames) - len(self.steps)  # итоговый кадр
+            tail = len(self.frames) - len(self.steps)  # final frame
             self.steps = [self.steps[i] for i in keep]
             self.frames = [self.frames[i] for i in keep] + self.frames[len(self.frames) - tail:] if tail else \
                 [self.frames[i] for i in keep]
@@ -132,7 +132,7 @@ class World:
             self.extra.append((self.cur + 1, "протяжка"))
 
     def keys(self, text):
-        """Набор текста: в записи - подряд шаги «key» (буквы в раскладке)."""
+        """Text input: in a recording - consecutive "key" steps (letters in the layout)."""
         n = 0
         while self._ok(("key",)):
             self.cur += 1
@@ -151,8 +151,8 @@ class World:
 
 
 def rehearse(rec_dir, base, skill=None, nick="репетиция", autonomo=False):
-    """Прогнать навык по записи. Возвращает (отчёт-строки, world). autonomo=True - прогон окна по плагину игры
-    (для сверки: тот же результат, что по-старому)."""
+    """Run a skill by a recording. Returns (report lines, world). autonomo=True - run the window through the game plugin
+        (for comparison: the same result as the old way)."""
     world = World(rec_dir)
     g = world.game
     skill = skill or world.skill
@@ -168,8 +168,8 @@ def rehearse(rec_dir, base, skill=None, nick="репетиция", autonomo=Fals
         def move(self, *a): pass
         def restore(self, h): pass
         def title(self, h): return nick
-        def exists(self, h): return skill != "offline" or world.cur < len(world.steps)   # ушло в офлайн - окна нет
-        def close(self, h):                            # крестик окна (RF офлайн)
+        def exists(self, h): return skill != "offline" or world.cur < len(world.steps)   # went offline - no window
+        def close(self, h):                            # the window's cross (RF offline)
             e = world.expected()
             if e and e.get("px") and e["px"][0] > W * 0.95 and e["px"][1] < H * 0.05:
                 world.click(e["px"][0], e["px"][1], "крестик окна")
@@ -179,7 +179,7 @@ def rehearse(rec_dir, base, skill=None, nick="репетиция", autonomo=Fals
     class Inp:
         def click(self, x, y, **k): world.click(x, y, cur_why[0])
         def swipe(self, x1, y1, x2, y2, **k): world.swipe(x1, y1, x2, y2)
-        def dclick(self, x, y): world.click(x, y, cur_why[0]); world.click(x, y, cur_why[0])   # в записи - 2 нажатия
+        def dclick(self, x, y): world.click(x, y, cur_why[0]); world.click(x, y, cur_why[0])   # 2 presses in the recording
         def type_text(self, text): world.keys(text)
         def key_vk(self, vk, times=1): world.extra.append((world.cur + 1, f"клавиша {vk:#x} ×{times}"))
 
@@ -204,33 +204,33 @@ def rehearse(rec_dir, base, skill=None, nick="репетиция", autonomo=Fals
         cfg = _cfg
         def __init__(self): self.ctx, self.win = ctx, ctx.win
         def wake(self, g, h, force=False):
-            e = world.expected()                      # запись началась с пробуждения (протяжка по спящему экрану) - агент будит сам
+            e = world.expected()                      # the recording started with a wake-up (a drag across the sleeping screen) - the agent wakes by itself
             if e and e.get("kind") == "swipe":
                 world.swipe(*e["px"], *e.get("px2", e["px"]))
                 return True
             return False
         def l2m_sleep_if_awake(self, h):
-            e = world.expected()                      # в записи вы сами нажали молнию (сон) - агент делает это сам
+            e = world.expected()                      # in the recording you pressed the lightning (sleep) yourself - the agent does it itself
             if e and e.get("px") and abs(e["px"][0] - 54 * W / 1920) < TOL * W and abs(e["px"][1] - 484 * H / 1080) < TOL * W:
                 world.click(e["px"][0], e["px"][1], "сон: молния (агент)")
-                e = world.expected()                  # и кнопка режима экономии в «Быстрых настройках» (центр экрана)
+                e = world.expected()                  # and the saving-mode button in "Quick settings" (screen centre)
                 if e and e.get("px") and 0.4 * W < e["px"][0] < 0.6 * W and 0.4 * H < e["px"][1] < 0.75 * H:
                     world.click(e["px"][0], e["px"][1], "сон: режим экономии (агент)")
             return True
         def settle_window(self, g, h): return True
-        def read_diamond_for(self, g, h, nick): return None     # чтение алмазов в репетиции не нужно
+        def read_diamond_for(self, g, h, nick): return None     # reading diamonds is not needed in a rehearsal
         def acc_name(self, g, h): return nick
         def order_key(self, g, n): return 0
 
     c = Collector(Runner(), log, lambda *a, **k: None, allow={"buy", "market", "chests", "dismantle"}, base=base)
     c.mode, c.tracing, c.stats, c.enabled = "auto", False, {}, {}
-    c._steps = lambda: None                          # репетиция (Тестировщик) не пишет в журнал шагов настоящих прогонов
+    c._steps = lambda: None                          # a rehearsal (Tester) does not write to the step journal of real runs
     c.only = (g, skill, nick)
-    c.shop_done = lambda *a, **k: False             # репетиция не трогает настоящую память магазина
+    c.shop_done = lambda *a, **k: False             # a rehearsal does not touch the real shop memory
     c.shop_mark = lambda *a, **k: None
-    c.day_mark = lambda *a, **k: None               # и отметки «окно прогнано сегодня»
-    c._bag_state_put = lambda *a, **k: None         # и состояние сумки
-    c._label_mem_d, c._label_mem_save = {}, (lambda: None)   # и запомненные места пунктов меню
+    c.day_mark = lambda *a, **k: None               # and the "window run today" marks
+    c._bag_state_put = lambda *a, **k: None         # and the bag state
+    c._label_mem_d, c._label_mem_save = {}, (lambda: None)   # and the remembered menu item places
     c.gate = lambda *a, **k: True
     def words(g_, h_, region=None, scale=None, fast=False):
         ls = world.lines()
@@ -238,7 +238,7 @@ def rehearse(rec_dir, base, skill=None, nick="репетиция", autonomo=Fals
             return ls
         x0, y0, x1, y1 = region[0] * W, region[1] * H, region[2] * W, region[3] * H
         out = []
-        for t, ws in ls:                               # как настоящее чтение части окна: только слова внутри
+        for t, ws in ls:                               # like a real read of part of the window: only the words inside
             ws2 = [q for q in ws if x0 <= q["x"] + q["w"] / 2 <= x1 and y0 <= q["y"] + q["h"] / 2 <= y1]
             if ws2:
                 out.append((" ".join(q["t"] for q in ws2), ws2))
@@ -270,9 +270,9 @@ def rehearse(rec_dir, base, skill=None, nick="репетиция", autonomo=Fals
     return rep, world
 
 
-# Известные расхождения с записями (разобраны 30.11, LESSONS.md): НЕ поломки навыков - живые прогоны проходят.
-# Причина: (старт) запись начата внутри раздела/с открытым меню, навык начинает с чистого мира; (хвост) последний шаг
-# записи - закрытие окна своим способом. Тестировщик их не считает и не шлёт в Telegram; пересняли запись - уберите отсюда.
+# Known discrepancies with the recordings (analysed 30.11, LESSONS.md): NOT skill breakages - live runs pass.
+# Cause: (start) the recording began inside a section/with the menu open, the skill starts from a clean world; (tail) the last step
+# of the recording is closing the window its own way. The Tester does not count them and does not send them to Telegram; re-record - remove from here.
 KNOWN_DIVERGENT = {
     "l2m_cards_20261129_103513": "хвост: последний клик закрытия",
     "l2m_mail_20261128_135353": "хвост: последний клик закрытия",

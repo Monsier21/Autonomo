@@ -1,4 +1,4 @@
-"""Журнал: человекочитаемый текст + JSONL-события + отправка событий в приложение. Снимки экрана - JPEG."""
+"""Journal: human-readable text + JSONL events + sending events to the app. Screenshots are JPEG."""
 import datetime as dt
 import json
 import os
@@ -6,7 +6,7 @@ import threading
 import time
 
 from . import safedel
-from .errors import Stopped  # noqa: F401  (реэкспорт: agent.py импортирует отсюда)
+from .errors import Stopped  # noqa: F401  (re-export: agent.py imports from here)
 
 
 class Log:
@@ -22,14 +22,14 @@ class Log:
         self.last_msg = ""
         self.last_tick = time.time()
         self.stop_flag = threading.Event()
-        self.ctx = {}            # game / client для событий
-        self.cat = "паузы"       # на что сейчас ждём (для замера времени прогона)
-        self.tm = {}             # категория -> [секунд ожидания, сколько раз]
-        self.last_thread = None  # поток, писавший в журнал последним (его и разглядывает сторож тишины)
+        self.ctx = {}            # game / client for events
+        self.cat = "паузы"       # what we are waiting for now (for measuring run time)
+        self.tm = {}             # category -> [seconds waited, how many times]
+        self.last_thread = None  # the thread that wrote to the journal last (the silence watchdog looks at it)
         self._silence_started = False
 
-    # --- остановка
-    deadline = None          # unix-время: игра в полном цикле должна закончить до него (core/cycle.py), иначе GameTimeout
+    # --- stop
+    deadline = None          # unix time: a game in the full cycle must finish before it (core/cycle.py), otherwise GameTimeout
 
     def check_stop(self):
         if self.stop_flag.is_set():
@@ -49,7 +49,7 @@ class Log:
         rec[1] += 1
 
     def phase(self, cat):
-        """with log.phase('ocr'): ... - всё ожидание внутри считается в эту категорию (для замера, куда уходит время)."""
+        """with log.phase('ocr'): ... - all waiting inside is counted into this category (to measure where the time goes)."""
         import contextlib
 
         @contextlib.contextmanager
@@ -61,7 +61,7 @@ class Log:
                 self.cat = old
         return cm()
 
-    # --- записи
+    # --- records
     def __call__(self, msg, level="info", shot=None, **extra):
         now = dt.datetime.now()
         line = now.strftime("%Y-%m-%d %H:%M:%S") + "  " + msg
@@ -75,7 +75,7 @@ class Log:
                 f.write(json.dumps(ev, ensure_ascii=False) + "\n")
             self.last_msg, self.last_tick = msg, time.time()
             self.last_thread = threading.get_ident()
-        try:                                       # единая хронология прогона: строки журнала идут в steps.jsonl рядом с шагами
+        try:                                       # single run timeline: journal lines go into steps.jsonl next to the steps
             from . import journal as steplog
             if steplog.INSTANCE is not None:
                 steplog.INSTANCE.event(msg, level)
@@ -85,11 +85,11 @@ class Log:
         if self.api and self.run_id:
             self.api.event(self.run_id, {**ev, "ts": now.astimezone().isoformat(timespec="seconds")}, shot)
 
-    # --- сторож тишины: прогон идёт, а в журнале долго пусто - пишем, где именно застряли (05.12: «огромные задержки»
-    # без единой строки в журнале, причину приходилось гадать)
+    # --- silence watchdog: the run is going but the journal has been empty for long - write where exactly it is stuck (05.12: "huge delays"
+    # with not one line in the journal, the cause had to be guessed)
     SILENCE_STEPS = (30, 60, 120, 240, 480, 900)
     SILENCE_POLL = 5
-    STOP_GRACE = 90               # «Стоп» нажат, прогон молчит дольше - перезапуск агента
+    STOP_GRACE = 90               # "Stop" pressed, the run is silent for longer - restart the agent
 
     def start_silence_watch(self):
         if self._silence_started:
@@ -108,8 +108,8 @@ class Log:
         return " <- ".join(f"{os.path.basename(f.filename)}:{f.lineno} {f.name}" for f in reversed(keep[-3:])) or "?"
 
     def _all_threads(self):
-        """Что делают ВСЕ потоки агента (кроме сторожа): помощники (Разведчик, Тестировщик, Аналитик) в фоне забирают
-        распознавание текста у сборщика - по этой строке видно, кто именно работал в тишину."""
+        """What ALL agent threads are doing (except the watchdog): the helpers (Scout, Tester, Analyst) take text recognition
+                from the Collector in the background - this line shows who was working during the silence."""
         import sys
         import traceback
         names = {t.ident: t.name for t in threading.enumerate()}
@@ -123,8 +123,8 @@ class Log:
             if st:
                 out.append(f"{names.get(tid, tid)}: " + " <- ".join(f"{os.path.basename(f.filename)}:{f.lineno} {f.name}"
                                                                for f in reversed(st[-3:])))
-        # 06.12: поток прогона - первым, и потоков не 6, а все: утром 2 ч зависания список обрезался на помощниках,
-        # и где стоял сам прогон, видно не было
+        # 06.12: the run thread first, and not 6 threads but all: in the morning's 2 h hang the list was cut off at the helpers,
+        # and where the run itself stood could not be seen
         lt = self.last_thread
         out.sort(key=lambda x: 0 if lt and x.startswith(f"{names.get(lt, lt)}:") else 1)
         return " | ".join(out[:12])
@@ -142,8 +142,8 @@ class Log:
                 gap = time.time() - self.last_tick
                 if self.stop_flag.is_set() and gap >= self.STOP_GRACE and getattr(self, "hang_cb", None) \
                         and getattr(self, "_stop_escalated", None) != self.run_id:
-                    # 06.12 (вы: «после Стопа всё равно идёт процесс»): «Стоп» нажат, а прогон 90 с молчит и не закончился -
-                    # поток застрял там, где флаг «Стоп» не проверяется (системный вызов). Не ждём 15 мин - перезапуск
+                    # 06.12 (you: "after Stop the process still goes on"): "Stop" pressed, the run is silent for 90 s and has not ended -
+                    # the thread is stuck where the "Stop" flag is not checked (a system call). We do not wait 15 min - restart
                     self._stop_escalated = self.run_id
                     self.hang_cb(gap)
                     continue
@@ -151,7 +151,7 @@ class Log:
                     told += 1
                     where = self._all_threads() or self._where(self.last_thread)
                     if gap >= 120 and not getattr(self, "_hang_dumped", None) == tick:
-                        # 06.12: полный стек ВСЕХ потоков (в т.ч. застрявших в системном вызове) - в файл: по нему видно, где встало
+                        # 06.12: the full stack of ALL threads (including those stuck in a system call) to a file: it shows where it stopped
                         self._hang_dumped = tick
                         try:
                             import faulthandler
@@ -172,12 +172,12 @@ class Log:
                     if self.api and self.run_id:
                         self.api.event(self.run_id, ev, None)
                     if gap >= self.SILENCE_STEPS[-1] and getattr(self, "hang_cb", None):
-                        self.hang_cb(gap)         # 15 мин полной тишины в прогоне = поток завис в системном вызове, «Стоп» его не достанет
+                        self.hang_cb(gap)         # 15 min of complete silence in the run = the thread hung in a system call, "Stop" cannot reach it
             except Exception:
                 pass
 
     def shot(self, scr, tag, quality=70, crop=None):
-        """Сохраняет снимок (весь экран или crop=(x,y,w,h)) в JPEG и возвращает путь."""
+        """Saves a snapshot (whole screen or crop=(x,y,w,h)) as JPEG and returns the path."""
         lossless = "unknown" in tag or "fail" in tag
         name = dt.datetime.now().strftime("%Y%m%d-%H%M%S") + "_" + tag + (".png" if lossless else ".jpg")
         path = os.path.join(self.shotdir, name)
@@ -199,7 +199,7 @@ class Log:
                 p = os.path.join(d, f)
                 try:
                     if os.path.getmtime(p) < lim:
-                        if os.path.isdir(p):              # плёнки прогонов - папками
+                        if os.path.isdir(p):              # run films - as folders
                             safedel.remove_tree(p, d, "плёнка прогона старше срока", ignore_errors=True)
                         else:
                             safedel.remove_file(p, d, "снимок/журнал старше срока", audit=False)

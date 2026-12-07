@@ -1,4 +1,4 @@
-"""Совместимость: модуль переехал в plugins/rf/rf_calendar.py (Autonomo, этап RF). Старое имя - тот же объект модуля."""
+"""Compatibility: the module moved to plugins/rf/rf_calendar.py (Autonomo, RF stage). The old name is the same module object."""
 import sys
 
 from plugins.rf import rf_calendar as _m

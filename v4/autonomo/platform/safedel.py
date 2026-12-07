@@ -1,16 +1,16 @@
-"""Единственное место, где агент что-либо удаляет.
+"""The only place where the agent deletes anything.
 
-Правила (LESSONS R14):
-  1. Удалять можно только то, что агент сам создал и что пересоздаётся: снимки, временные файлы, старые версии
-     кода для отката. Файлы пользователя (настройки, обучение, состояние) не удаляются никогда.
-  2. Каждый вызов обязан назвать папку within: цель должна лежать СТРОГО внутри неё (после realpath).
-     Выход за папку (.., ссылки, пустая строка вместо пути) - отказ, а не удаление.
-  3. within не может быть корнем диска, домашней папкой или слишком «высокой» папкой (меньше 3 уровней).
-  4. Цель не может быть защищённым путём или его родителем (папка агента, приложение, домашняя папка).
-  5. Символические ссылки на папки не удаляются рекурсивно.
-  6. Каждое удаление пишется в deleted_log.txt (кто, что, сколько, зачем); временные файлы/замки - без записи.
-  7. В config.ini [safety] delete = off - ничего не удаляется (только запись «пропущено» в журнал).
-Прямые os.remove / os.unlink / shutil.rmtree вне этого модуля запрещены линтером (tests/test_lessons.py).
+Rules (LESSONS R14):
+  1. Only what the agent created itself and what is recreated may be deleted: snapshots, temporary files, old versions
+     of the code for rollback. User files (settings, training, state) are never deleted.
+  2. Every call must name a within folder: the target must lie STRICTLY inside it (after realpath).
+     Leaving the folder (.., links, an empty string instead of a path) - a refusal, not a deletion.
+  3. within cannot be a drive root, a home folder or too "high" a folder (fewer than 3 levels).
+  4. The target cannot be a protected path or its parent (agent folder, app, home folder).
+  5. Symbolic links to folders are not deleted recursively.
+  6. Every deletion is written to deleted_log.txt (who, what, how much, why); temporary files/locks - without a record.
+  7. In config.ini [safety] delete = off - nothing is deleted (only a "skipped" record in the journal).
+Direct os.remove / os.unlink / shutil.rmtree outside this module are forbidden by the linter (tests/test_lessons.py).
 """
 import os
 import shutil
@@ -45,7 +45,7 @@ def _parts(p):
 
 
 def inside(path, root):
-    """path строго внутри root (сам root не считается)."""
+    """path strictly inside root (root itself does not count)."""
     try:
         rp, rr = _norm(path), _norm(root)
         return rp != rr and os.path.commonpath([rp, rr]) == rr
@@ -74,7 +74,7 @@ def _audit(kind, path, size, why):
 
 
 def _check(path, within):
-    """None - можно; иначе строка с причиной отказа."""
+    """None - allowed; otherwise a string with the reason for refusal."""
     if not path or not within:
         return "пустой путь"
     if len(_parts(within)) < MIN_DEPTH:
@@ -96,7 +96,7 @@ def _same_drive(a, b):
 
 
 def remove_file(path, within, why="", audit=True):
-    """Удалить файл (или ссылку) внутри within. True - удалён. Ошибку ОС пробрасывает, как os.remove."""
+    """Delete a file (or link) inside within. True - deleted. An OS error is propagated, like os.remove."""
     r = _check(path, within)
     if r:
         return _refuse(r, path)
@@ -115,7 +115,7 @@ def remove_file(path, within, why="", audit=True):
 
 
 def remove_tree(path, within, why="", ignore_errors=False):
-    """Удалить папку целиком внутри within. Ссылки на папки - отказ."""
+    """Delete a whole folder inside within. Links to folders - refused."""
     r = _check(path, within)
     if r:
         return _refuse(r, path)
@@ -138,7 +138,7 @@ def remove_tree(path, within, why="", ignore_errors=False):
 
 
 def remove_empty_dir(path, within, why=""):
-    """Удалить пустую папку внутри within (непустая - OSError, как os.rmdir)."""
+    """Delete an empty folder inside within (a non-empty one - OSError, like os.rmdir)."""
     r = _check(path, within)
     if r:
         return _refuse(r, path)

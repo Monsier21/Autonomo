@@ -1,4 +1,4 @@
-"""Окна Windows: поиск, положение, активация, перемещение, закрытие (через ctypes, без лишних зависимостей)."""
+"""Windows windows: search, position, activation, moving, closing (via ctypes, no extra dependencies)."""
 import ctypes
 import ctypes.wintypes as wt
 import time
@@ -12,7 +12,7 @@ WM_CLOSE = 0x0010
 
 
 def set_dpi_aware():
-    """Координаты в физических пикселях (как у AutoHotkey). Вызывать один раз при старте."""
+    """Coordinates in physical pixels (like AutoHotkey). Call once at start."""
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except Exception:
@@ -83,17 +83,17 @@ def is_max(h):
 
 
 def restore(h):
-    user32.ShowWindowAsync(h, SW_RESTORE)      # 06.12: синхронный ShowWindow виснет навсегда на окне, которое грузится/не отвечает
+    user32.ShowWindowAsync(h, SW_RESTORE)      # 06.12: synchronous ShowWindow hangs forever on a window that is loading/not responding
 
 
 def minimize(h):
-    """Свернуть, не делая окно активным (SW_SHOWMINNOACTIVE) - фокус пользователя не прыгает."""
+    """Minimise without activating the window (SW_SHOWMINNOACTIVE) - the user's focus does not jump."""
     user32.ShowWindowAsync(h, 7)
 
 
 def move(h, x, y, w, hh):
-    # 06.12: MoveWindow ждёт ответа окна - у грузящегося Vampir висел часами (прогон встал на 2 ч). SWP_ASYNCWINDOWPOS
-    # (0x4000) возвращается сразу; NOZORDER|NOACTIVATE - фокус и порядок окон не трогаем
+    # 06.12: MoveWindow waits for the window's answer - on a loading Vampir it hung for hours (the run stood for 2 h). SWP_ASYNCWINDOWPOS
+    # (0x4000) returns at once; NOZORDER|NOACTIVATE - we do not touch focus or window order
     user32.SetWindowPos(h, 0, int(x), int(y), int(w), int(hh), 0x4000 | 0x0004 | 0x0010)
 
 
@@ -102,16 +102,16 @@ def foreground():
 
 
 def activate(h):
-    """Вывести окно на передний план (с обходом запрета Windows, как делает AutoHotkey)."""
+    """Bring the window to the foreground (bypassing the Windows restriction, as AutoHotkey does)."""
     if not exists(h):
         return False
     if is_min(h):
         restore(h)
-        time.sleep(1.2)          # свёрнутая игра после разворачивания пару кадров рисует старое/чёрное
+        time.sleep(1.2)          # a minimised game draws the old/black frame for a couple of frames after restoring
     if foreground() == h:
         return True
     for _ in range(3):
-        user32.keybd_event(0x12, 0, 0, 0)        # Alt вниз-вверх снимает блокировку смены активного окна
+        user32.keybd_event(0x12, 0, 0, 0)        # Alt down-up lifts the lock on changing the active window
         user32.keybd_event(0x12, 0, 2, 0)
         user32.ShowWindowAsync(h, 5)
         user32.BringWindowToTop(h)
@@ -127,7 +127,7 @@ def close(h):
 
 
 def kill_process_of(h, wait=8.0):
-    """Закрыть окно, а если не закрылось - завершить процесс."""
+    """Close the window, and if it did not close - end the process."""
     p = pid(h)
     close(h)
     t0 = time.time()
@@ -143,7 +143,7 @@ def kill_process_of(h, wait=8.0):
 
 
 def windows_of(exe_name=None, title_prefix=None, min_w=800, min_h=500, skip_exes=(), only_exe=None):
-    """Окна клиентов: по exe или по началу заголовка; свёрнутые тоже считаются."""
+    """Client windows: by exe or by the start of the title; minimised ones count too."""
     out = []
     for h in list_windows():
         try:
@@ -154,8 +154,8 @@ def windows_of(exe_name=None, title_prefix=None, min_w=800, min_h=500, skip_exes
                 ex = exe(h)
                 if ex in skip_exes:
                     continue
-                # окно чужой программы с похожим заголовком (эмулятор, браузер): exe прочитан и это не игра.
-                # Пустой exe - процесс игры защищён античитом и не читается: такое окно считаем игрой
+                # a window of someone else's program with a similar title (emulator, browser): the exe was read and it is not the game.
+                # An empty exe - the game process is protected by an anti-cheat and cannot be read: such a window is counted as the game
                 if only_exe and ex and ex != only_exe.lower():
                     continue
             elif exe_name is not None and exe(h) != exe_name.lower():
@@ -173,7 +173,7 @@ def windows_of(exe_name=None, title_prefix=None, min_w=800, min_h=500, skip_exes
 
 
 def idle_seconds():
-    """Сколько секунд не было ввода с клавиатуры/мыши (чтобы не мешать человеку за ПК)."""
+    """How many seconds there has been no keyboard/mouse input (so as not to disturb a person at the PC)."""
     class LASTINPUTINFO(ctypes.Structure):
         _fields_ = [("cbSize", wt.UINT), ("dwTime", wt.DWORD)]
     li = LASTINPUTINFO()

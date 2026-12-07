@@ -1,6 +1,6 @@
-"""Журнал шагов прогона: что жали, где, отреагировала ли игра + кадры окна ДО и ПОСЛЕ (960x540).
-Только записывает и ничего не решает. Любая ошибка здесь глотается (кроме «Стоп» - его тут не бывает: поток фоновый).
-Выключить: создать файл steplog.off рядом с agent.py. Папка прогона: shots/steps_ГГГГММДД_ЧЧММСС/ (steps.jsonl + jpg)."""
+"""Run step journal: what was pressed, where, whether the game reacted + window frames BEFORE and AFTER (960x540).
+Only records and decides nothing. Any error here is swallowed (except "Stop" - it cannot occur here: the thread is a background one).
+Turn off: create a steplog.off file next to agent.py. Run folder: shots/steps_YYYYMMDD_HHMMSS/ (steps.jsonl + jpg)."""
 import io
 import json
 import os
@@ -14,7 +14,7 @@ SIZE = (960, 540)
 
 
 def _small(img):
-    """PIL-кадр окна -> JPEG-байты 960x540 (память очереди ограничена: в очереди только маленькие байты)."""
+    """PIL window frame -> 960x540 JPEG bytes (the queue memory is limited: only small bytes go into the queue)"""
     im = img.convert("RGB").resize(SIZE)
     b = io.BytesIO()
     im.save(b, "JPEG", quality=62)
@@ -32,9 +32,9 @@ class StepLog:
         self.lost = 0
         self.last_any = time.time()
         self.stopped = False
-        self.notable = []          # для итога прогона: нет реакции / «НЕ подтверждено» / предупреждения
-        self.ok_after = {}         # (ник, что) -> номер шага последнего «подтверждено»: позже исправилось само
-        self.noreact = 0           # нажатий без видимой реакции на кадре (не «требует внимания»)
+        self.notable = []          # for the run summary: no reaction / "NOT confirmed" / warnings
+        self.ok_after = {}         # (nick, what) -> step number of the last "confirmed": it fixed itself later
+        self.noreact = 0           # presses with no visible reaction on the frame (not "needs attention")
         self.t = None
         self._lock = threading.Lock()
 
@@ -45,7 +45,7 @@ class StepLog:
         self._prune(root)
         self.dir = os.path.join(root, "steps_" + time.strftime("%Y%m%d_%H%M%S"))
         os.makedirs(self.dir, exist_ok=True)
-        if self.t is None or not self.t.is_alive():     # поток записи один на всё время агента (не по одному на прогон)
+        if self.t is None or not self.t.is_alive():     # one writer thread for the whole life of the agent (not one per run)
             self.t = threading.Thread(target=self._loop, daemon=True, name="steplog")
             self.t.start()
 
@@ -61,7 +61,7 @@ class StepLog:
             pass
 
     def grab_small(self, ctx, rect):
-        """Кадр окна для журнала (байты) или None. rect = (x, y, w, h)."""
+        """Window frame for the journal (bytes) or None. rect = (x, y, w, h)."""
         if not self.enabled:
             return None
         try:
@@ -71,7 +71,7 @@ class StepLog:
             return None
 
     def step(self, rec, before=None, after=None):
-        """rec - словарь шага; before/after - байты из grab_small. Не блокирует: очередь полна - шаг пишется без кадров."""
+        """rec - step dict; before/after - bytes from grab_small. Does not block: queue full - the step is written without frames."""
         if not self.enabled:
             return
         try:
@@ -82,7 +82,7 @@ class StepLog:
             self.last_any = time.time()
             rec = dict(rec, n=n, t=time.strftime("%H:%M:%S"))
             if rec.get("react") is False:
-                self.noreact += 1                  # справка: нажатие без видимой реакции (итог проверяют следующие шаги)
+                self.noreact += 1                  # reference: a press with no visible reaction (the following steps verify the result)
             elif rec.get("src") == "verify" and not rec.get("ok"):
                 self.notable.append(dict(rec, frames=[f"{n:04d}_a.jpg" if before else None, f"{n:04d}_b.jpg" if after else None]))
             elif rec.get("src") == "verify" and rec.get("ok"):
@@ -97,14 +97,14 @@ class StepLog:
             pass
 
     def event(self, msg, level="info"):
-        """Строка журнала агента в хронологию прогона (без кадров). Пишется только когда прогон уже начался (есть папка)."""
+        """Agent log line into the run timeline (without frames). Written only once the run has started (the folder exists)."""
         if not (self.enabled and self.dir):
             return
-        # 07.12: «нет реакции на кадре» больше не warn (справка); «раздел не открылся (игра не отреагировала)» - настоящий
-        # промах следующего шага, его не прячем
+        # 07.12: "no reaction on the frame" is no longer a warn (reference); "section did not open (game did not react)" - a real
+        # miss of the next step, we do not hide it
         if level in ("warn", "error") and not msg.startswith(("проверка итога", "Тестировщик")):
             self.notable.append({"src": "log", "level": level, "msg": msg[:300], "t": time.strftime("%H:%M:%S"),
-                                 "near": self.n})       # кадры - у ближайшего шага (near)
+                                 "near": self.n})       # frames - at the nearest step (near)
         try:
             self.q.put_nowait(({"src": "log", "level": level, "msg": msg[:300], "n": 0, "t": time.strftime("%H:%M:%S")}, None, None))
         except Exception:
@@ -113,8 +113,8 @@ class StepLog:
     KEYFRAME_EVERY = 15
 
     def _keyframe(self):
-        """Тишина без нажатий дольше KEYFRAME_EVERY с - кадр экрана (ожидание, зависание, анимация): видно, что было на экране.
-        Только пока идёт прогон (после stop() не пишем - иначе кадры копятся круглые сутки)."""
+        """Silence with no presses longer than KEYFRAME_EVERY s - a screen frame (waiting, freeze, animation): shows what was on the screen.
+                Only while a run is going (nothing is written after stop() - otherwise frames pile up round the clock)."""
         if not self.dir or self.stopped or time.time() - self.last_any < self.KEYFRAME_EVERY:
             return
         self.last_any = time.time()
@@ -147,11 +147,11 @@ class StepLog:
                 pass
 
     def stop(self):
-        """Прогон закончен: кадры ожидания больше не пишем (нажатия вне прогона - пишутся, если были)."""
+        """The run is over: no more waiting frames are written (presses outside a run are written if there were any)."""
         self.stopped = True
 
     def reset(self):
-        """Новый прогон - новая папка."""
+        """A new run - a new folder."""
         with self._lock:
             self.stopped = False
             self.notable = []
@@ -171,7 +171,7 @@ def get():
 
 
 def install(base, log=None):
-    """Один журнал на агента + перехват ВСЕХ нажатий на уровне модуля ввода (запуск клиентов, укладка, движок, сборщик)."""
+    """One journal per agent + interception of ALL presses at the input module level (client launches, putting to sleep, engine, Collector)."""
     global INSTANCE
     try:
         from . import input as inputs
@@ -183,8 +183,8 @@ def install(base, log=None):
 
 
 def quiet(on):
-    """Сборщик пишет свой шаг сам (с проверкой реакции) - на это время низкоуровневую запись в этом потоке гасим.
-    Само истекает через 30 с, если «снять» забыли."""
+    """The Collector writes its own step itself (with a reaction check) - the low-level recording in this thread is muted meanwhile.
+        Expires on its own after 30 s if "release" was forgotten."""
     _tl.until = time.time() + 30 if on else 0
 
 
@@ -198,7 +198,7 @@ def _screen_small():
 
 
 def _caller():
-    """Кто нажал: модуль.функция:строка первого кадра стека вне inputs/steplog."""
+    """Who pressed: module.function:line of the first stack frame outside inputs/steplog."""
     import sys
     try:
         f = sys._getframe(3)
@@ -210,7 +210,7 @@ def _caller():
 
 
 def _raw_hook(self, kind, info, run):
-    """Обёртка вокруг низкоуровневого ввода: кадр экрана до/после (только для мыши), запись, сам ввод всегда выполняется."""
+    """Wrapper around low-level input: screen frame before/after (mouse only), the record; the input itself is always performed."""
     if not self.enabled or time.time() < getattr(_tl, "until", 0):
         return run()
     mouse = kind in ("click", "dclick", "swipe")
@@ -229,20 +229,20 @@ def _raw_hook(self, kind, info, run):
 StepLog.raw_hook = _raw_hook
 
 
-# ---------- слой 3: итог прогона - список подозрительного с кадрами ----------
+# ---------- layer 3: run summary - a list of suspicious things with frames ----------
 NOISE = ("тишина ", "сравнение с прошлыми прогонами", "профиль прогона", "эйнхасад", "не прочитаны подписи",
-         "материалов алхимии не хватает", "разбор меню - ищу")   # шум: ни на что в прогоне не влияет (подписи - для Тестировщика)
+         "материалов алхимии не хватает", "разбор меню - ищу")   # noise: affects nothing in the run (captions are for the Tester)
 
 
 def summarize(sl, max_tg=6):
-    """(строки для Telegram, путь summary.md) по notable журнала шагов. Ничего не решает - только собирает."""
+    """(lines for Telegram, path of summary.md) from the step journal's notable items. Decides nothing - only collects."""
     if not (sl and sl.enabled and sl.dir):
         return [], None
     items, seen, fixed = [], {}, []
     ok_after = getattr(sl, "ok_after", {}) or {}
     for r in sl.notable:
         if r.get("src") == "verify" and ok_after.get((r.get("nick"), r.get("what")), 0) > (r.get("n") or 0):
-            # 07.12: «почта» НЕ подтверждена, агент зашёл ещё раз и потом подтвердил - это не «требует внимания»
+            # 07.12: "mail" NOT confirmed, the agent went in once more and then confirmed - this is not "needs attention"
             fixed.append(f"{r.get('t')} {r.get('nick')}: {r.get('what')} - сначала НЕ подтверждено "
                          f"({r.get('detail')}), потом исправлено повторным заходом")
             continue
@@ -265,7 +265,7 @@ def summarize(sl, max_tg=6):
         seen[key] = it
         items.append(it)
     path = os.path.join(sl.dir, "summary.md")
-    order = {"v": 0, "l": 1, "r": 2}                   # сначала невыполненное, потом сбои, потом «нет реакции»
+    order = {"v": 0, "l": 1, "r": 2}                   # unfinished things first, then failures, then "no reaction"
     items.sort(key=lambda i: (order[i["kind"]], i["t"] or ""))
     try:
         with open(path, "w", encoding="utf-8") as f:

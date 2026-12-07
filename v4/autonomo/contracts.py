@@ -85,7 +85,7 @@ class GamePlugin(ABC):
 
     # --- transitional runner facade (the agent's current Runner calls these instead of `if game == ...`) ---
     # Read the premium currency of one window and report it to the app. Returns the agent's log line
-    # ("... отправлено: N ..." / "... НЕ РАСПОЗНАНО ..."). inline=True: the window has just reached farming.
+    # ("... sent: N ..." / "... NOT RECOGNISED ..."). inline=True: the window has just reached farming.
     diamonds_defer_unseen_inline = False     # "not recognised" during the launch cycle -> retry at the end, quietly
     diamonds_settle_after_inline = True      # after an inline read put the window back to power-saving
 

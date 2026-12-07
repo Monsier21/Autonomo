@@ -1,18 +1,18 @@
-"""Vampir: чтение алмазов (строка «Обычный алмаз» в раскрытом списке, запасные вырезки и эталоны цифр). Перенесено из
-core/cycle.py (общий read_rv_diamond разделён по играм дословно: остались только ветки Vampir). Runner - через
+"""Vampir: reading diamonds (the "Ordinary diamond" row in the expanded list, fallback crops and digit references). Moved from
+core/cycle.py (the common read_rv_diamond split by game verbatim: only the Vampir branches stayed). Runner - through
 VampirDiamondsMixin."""
 
 
 class VampirDiamondsMixin:
-    # области чтения - как в первой версии (координаты окна при размере ww x wh)
+    # reading areas - as in the first version (window coordinates at size ww x wh)
     VAMPIR_DIAMOND = {'ww': 2576, 'wh': 1408, 'rect': [1060, 288, 520, 60], 'rect_val': [1380, 288, 200, 60], 'open': [1486, 80], 'opts': [[4, 190], [3, 190], [2, 160]]}
 
     def read_vampir_diamond(self, idx, game, nick, h):
-        """Vampir: тот же способ, что в первой версии (OCR строки «Обычный алмаз»), внутри агента: окно на место ->
-        разбудить если спит -> прочитать -> отправить. Перенесено из общего read_rv_diamond (ветки kind == "vampir")."""
+        """Vampir: the same method as in the first version (OCR of the "Ordinary diamond" row), inside the agent: window into place ->
+                wake if asleep -> read -> send. Moved from the common read_rv_diamond (branches kind == "vampir")."""
         kind = "vampir"
         from core import diamond_ocr as DO
-        from core import l2m_diamonds as L2      # asleep(): общий признак тёмного экрана
+        from core import l2m_diamonds as L2      # asleep(): the common dark screen sign
         K = self.VAMPIR_DIAMOND
         tag = f"алмазы {game} / {nick}: "
         gd = self.games[kind]
@@ -61,12 +61,12 @@ class VampirDiamondsMixin:
                 raws.append(txt.replace("\n", " ")[:40] or "-")
                 d = DO.parse_digits_row(txt)
                 if not d and DO.row_has_label(txt):
-                    # 01.12 13:57 Hanniba (1 871): подпись читается, число - нет (большой разрыв, тысячи с пробелом): читаем
-                    # правую часть строки отдельно и склеиваем цифры. Дальше действует та же сверка двух проходов
+                    # 01.12 13:57 (1 871): the caption is read, the number is not (a big gap, thousands with a space): we read
+                    # the right part of the line separately and glue the digits. Then the same cross-check of two passes applies
                     b = crop(K["rect_val"])
                     if b is not None:
-                        # 01.12 15:01: русский OCR на узкой вырезке с числом отдаёт пустоту (на кадре число отлично читается
-                        # другим движком) - пробуем английский распознаватель цифр и большие поля вокруг числа
+                        # 01.12 15:01: Russian OCR on a narrow crop with the number returns empty (on the frame the number is read perfectly
+                        # by another engine) - we try the English digit recogniser and large fields around the number
                         for lg, pd in ((None, 12), ("en", 12), ("en", 50), (None, 50)):
                             txt2 = self._ocr_text(DO.binarize(b, thr=thr, scale=sc, pad=pd), lg)
                             raws.append(f"v{lg or 'ru'}{pd}:" + (txt2.replace("\n", " ")[:20] or "-"))
@@ -74,7 +74,7 @@ class VampirDiamondsMixin:
                             if d:
                                 break
                         if not d:
-                            # OCR движка число не отдаёт совсем - читаем цифры по эталонам шрифта (core/vdigits.py)
+                            # the OCR engine does not return the number at all - we read digits by the font references (core/vdigits.py)
                             from plugins.vampir import vdigits
                             t_ = vdigits.read(b)
                             raws.append("tpl:" + (t_ or "-"))
@@ -85,7 +85,7 @@ class VampirDiamondsMixin:
                     first = d
                     continue
                 if d != first:
-                    return ""          # проходы не совпали - не угадываем
+                    return ""          # the passes did not match - we do not guess
                 break
             return first if DO.valid(first) else ""
 
@@ -108,12 +108,12 @@ class VampirDiamondsMixin:
             woke = True
             val = read()
         if not val and not st["clicked"]:
-            self.ctx.inp.click(*P(*K["open"]))           # список сочли раскрытым, а числа нет - кликаем принудительно
+            self.ctx.inp.click(*P(*K["open"]))           # the list was deemed expanded, but there is no number - we click forcibly
             st["clicked"] = True
             self.log.sleep(0.35)
             val = read_vampir(False)
         tries = 0
-        while not val and tries < 4:                    # цифры могли закрыть всплывающим сообщением - ждём и читаем снова
+        while not val and tries < 4:                    # the digits could have been covered by a popup message - we wait and read again
             tries += 1
             self.log.sleep(1.0)
             val = read() or ""

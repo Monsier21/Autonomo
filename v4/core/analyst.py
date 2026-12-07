@@ -1,12 +1,12 @@
-"""ИИ-агенты «Разбор сбоев» и «Предсказатель» - читают журнал агента (logs/*.jsonl).
+"""AI agents "Failure Analysis" and "Predictor" - read the agent journal (logs/*.jsonl).
 
-Разбор сбоев: после каждого прогона группирует предупреждения/ошибки (без номеров окон и времени), берёт 3 самых
-важных и присылает: что сломалось, почему и что поправить. Причины - из известных шаблонов; для незнакомых
-спрашивает локальную нейросеть. Отчёт также в analyst_last.json (его удобно смотреть при отладке).
+Failure Analysis: after each run it groups warnings/errors (without window numbers and times), takes the 3 most
+important and sends: what broke, why and what to fix. Causes come from known patterns; for unfamiliar ones it
+asks the local neural network. The report is also in analyst_last.json (handy for debugging).
 
-Предсказатель: раз в сутки (вместе со сводкой) смотрит 14 дней истории: когда и в какой игре чаще всего сбои,
-какие окна чаще умирают/зависают, повторяются ли техработы в один и тот же день недели. Предупреждает заранее
-и предлагает часы дополнительной проверки окон (агент делает их сам).
+Predictor: once a day (together with the summary) it looks at 14 days of history: when and in which game failures are most frequent,
+which windows die/freeze more often, whether maintenance repeats on the same weekday. It warns in advance
+and proposes hours for extra window checks (the agent runs them itself).
 """
 import collections
 import datetime as dt
@@ -17,7 +17,7 @@ import re
 
 from .layout import NAME_RX
 
-KNOWN = [  # (шаблон, причина, что поправить)
+KNOWN = [  # (pattern, cause, what to fix)
     (r"экран не узнан", "незнакомый экран (новое окно/событие игры)",
      "Оператор спросит вас в приложении (уровень «Предлагает»); после ответа запомнит"),
     (r"окно экономии не открылось|экономию энергии включить не удалось",
@@ -46,7 +46,7 @@ def _norm(msg):
 
 
 def read_log(base, since, until=None):
-    """Строки журнала (dict) с since по until (datetime)."""
+    """Journal lines (dict) from since to until (datetime)."""
     out = []
     d = since.date()
     while d <= (until or dt.datetime.now()).date():
@@ -121,7 +121,7 @@ class Analyst:
                     lines.append(f"  → {it['cause'][:110]}")
             if len(items) > 3:
                 lines.append(f"…ещё {len(items) - 3}, подробности в журнале прогона")
-            # срочно (сразу в Telegram) - только если были ошибки; одни предупреждения - в утреннюю сводку
+            # urgent (straight to Telegram) - only if there were errors; warnings alone - into the morning summary
             has_err = any(e.get("level") == "error" for e in events)
             self.say("analyst:" + title + ":" + _norm(items[0]["problem"])[:60], "\n".join(lines), has_err and not ok)
         except Exception as e:
@@ -170,7 +170,7 @@ class Predictor:
         return res
 
     def extra_checks(self):
-        """Часы:минуты дополнительных проверок окон (через 20 мин после «горячих» часов), максимум 2 в сутки."""
+        """Hour:minute of the extra window checks (20 min after the "hot" hours), at most 2 per day."""
         try:
             with open(self.path, encoding="utf-8") as f:
                 hot = json.load(f).get("hot_hours", [])

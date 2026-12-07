@@ -1,5 +1,5 @@
-"""Лаунчер Netmarble для RF Online и Vampir: навигация, выбор аккаунта, запуск и проверка загрузки.
-Перенесено из core/launchers.py дословно (этап «лаунчер Netmarble»); Launchers получает эти методы через NetmarbleMixin."""
+"""Netmarble launcher for RF Online and Vampir: navigation, account choice, launch and load check.
+Moved from core/launchers.py verbatim (the "Netmarble launcher" stage); Launchers gets these methods through NetmarbleMixin."""
 import os  # noqa: F401
 import re  # noqa: F401
 import subprocess  # noqa: F401
@@ -10,7 +10,7 @@ import psutil  # noqa: F401
 from core.errors import Stopped  # noqa: F401
 
 NETMARBLE_EXE = "netmarble launcher.exe"
-NETMARBLE_PROCS = ("netmarble launcher.exe",)            # процессы лаунчера (закрыть после запуска игр)
+NETMARBLE_PROCS = ("netmarble launcher.exe",)            # launcher processes (close after launching the games)
 NETMARBLE_PATH = r"C:\Program Files\Netmarble\Netmarble Launcher\Netmarble Launcher.exe"
 
 
@@ -43,15 +43,15 @@ class NetmarbleMixin:
         return ""
 
     def other_clients(self, g):
-        """Окна другой игры того же лаунчера (Netmarble: RF и Vampir)."""
+        """Windows of another game of the same launcher (Netmarble: RF and Vampir)."""
         try:
             return set(self.win.windows_of(exe_name=self.games[g].d["exe"]))
         except Exception:
             return set()
 
     def settle_launcher(self, lh, min_age=15):
-        """Только что запущенный лаунчер ещё грузит список игр - клики по нему попадают не туда.
-        Ждём, пока процессу лаунчера будет хотя бы min_age секунд."""
+        """A just-launched launcher is still loading the game list - clicks on it land in the wrong place.
+                We wait until the launcher process is at least min_age seconds old."""
         st = self.win.proc_start(lh)
         age = time.time() - st if st else 999
         if age < min_age:
@@ -93,7 +93,7 @@ class NetmarbleMixin:
 
     # ---------- Netmarble: RF Online ----------
     def launch_rf(self, clients, save_map, want=(1, 2), need=None):
-        need = need or len(want)   # need больше len(want) - дозапуск одного аккаунта при уже открытых других
+        need = need or len(want)   # need is greater than len(want) - topping up one account while others are already open
         if len(clients()) >= need:
             self.log("запуск RF: нужные клиенты уже открыты")
             return True
@@ -113,7 +113,7 @@ class NetmarbleMixin:
             if key not in done and idx in want:
                 r = self.rf_launch_checked(lh, key, clients, save_map, quick=(idx == 2))
                 if r == "wrong":
-                    # лаунчер стоял на странице другой игры: заходим на страницу RF заново и повторяем этот аккаунт
+                    # the launcher stood on another game's page: we go to the RF page again and repeat this account
                     self.log.sleep(3)
                     self.rf_nav(lh)
                     cur = self.rf_acc(lh)
@@ -133,7 +133,7 @@ class NetmarbleMixin:
         return len(clients()) >= need
 
     def rf_launch_checked(self, lh, key, clients, save_map, quick=False):
-        """Запуск аккаунта RF с проверкой «патча другого приложения» (кнопка «Проверка» закрывает окно - запускаем снова)."""
+        """Launching an RF account with a check for "another application patch" (the "Check" button closes the window - we launch again)."""
         g = self.games["rf"]
         no_win = 0
         vprev = self.other_clients("vampir")
@@ -159,7 +159,7 @@ class NetmarbleMixin:
                              "окно Vampir оставляю, возвращаюсь на страницу RF", level="warn")
                     return "wrong"
                 if dlg and time.time() - t1 > 8:
-                    # «Игра запущена» и нового окна нет: этот аккаунт RF уже был открыт
+                    # "Game launched" and no new window: this RF account was already open
                     self.log(f"запуск RF: '{key}' уже запущен")
                     return True
                 self.dismiss_dialog("ожидание окна RF " + key)
@@ -274,9 +274,9 @@ class NetmarbleMixin:
         return len(clients()) >= need
 
     def _launch_vampir_named(self, lh, clients, save_map, want, need, names):
-        """05.12: запуск Vampir по НИКУ профиля. Раньше профиль определялся порядком (первый/второй), и когда якорь ника в
-        лаунчере не опознавался, агент переключался «вслепую» и запускал не тот аккаунт (Brinisbar вместо Hanniba).
-        Здесь «Запустить игру» жмём, только когда в лаунчере опознан именно нужный ник; не вышло - не запускаем."""
+        """05.12: launching Vampir by the profile NICK. Before, the profile was determined by order (first/second), and when the nick anchor in
+                the launcher was not recognised, the agent switched "blindly" and launched the wrong account (one profile instead of the other).
+                Here "Launch game" is pressed only when exactly the needed nick is recognised in the launcher; failed - we do not launch."""
         from core.cycle import nick_key
         for slot in sorted(want):
             nick = names.get(slot) or ""
@@ -290,9 +290,9 @@ class NetmarbleMixin:
                 self.log(f"запуск: в лаунчере '{cur or 'не опознан'}', нужен '{nick}' - переключаю профиль (попытка {att})")
                 self.dismiss_dialog("перед переключением")
                 self.win.activate(lh)
-                # значки профилей в лаунчере: выбранный раскрыт в строку с ником, второй - значок рядом. Профиль 1 слева (58,799),
-                # профиль 2 справа (383,799); клик по раскрытой строке выбранного профиля безвреден (05.12: прежний клик
-                # всегда по (383,799) из состояния «выбран профиль 2» попадал в его же строку и ничего не менял)
+                # profile icons in the launcher: the selected one is expanded into a row with the nick, the second is an icon beside it. Profile 1 on the left (58,799),
+                # profile 2 on the right (383,799); a click on the expanded row of the selected profile is harmless (05.12: the former click
+                # always at (383,799) from the "profile 2 selected" state landed on its own row and changed nothing)
                 self.lclick(lh, *((58, 799) if slot == 1 else (383, 799)))
                 t5 = time.time()
                 while time.time() - t5 < 7:

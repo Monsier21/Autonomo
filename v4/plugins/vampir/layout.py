@@ -1,4 +1,4 @@
-"""Vampir: своя раскладка экрана (plugins/vampir/layout.yaml) - сумка."""
+"""Vampir: its own screen layout (plugins/vampir/layout.yaml) - the bag."""
 from core.layout import _tup, game
 
 _G = game("vampir")

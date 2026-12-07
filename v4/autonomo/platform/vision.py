@@ -1,18 +1,18 @@
-"""Распознавание: снимок экрана, якоря-картинки (точно как ImageSearch в AutoHotkey) и текст (OCR Windows)."""
+"""Recognition: screen snapshot, picture anchors (exactly like ImageSearch in AutoHotkey) and text (Windows OCR)."""
 import os
 import re
 
 import numpy as np
 from PIL import Image
 
-# Якоря, которые ищутся только по ярким пикселям (чёрное в картинке - «любой фон»). Остальные - всей картинкой.
+# Anchors that are searched only by bright pixels (black in the picture means "any background"). The rest - by the whole picture.
 TRANSBLACK_PREFIX = ("rf_", "l2m_", "pu_", "rfl_", "nl_")
 TRANSBLACK_NAMES = {"world_menu", "popup_title_b", "v_sleep", "v_curlist", "v_support_on", "v_support_toast"}
-DARK_CHECK = {"rf_sleep", "rf_done", "v_sleep", "v_curlist", "v_support_toast"}   # серые надписи «спящих» экранов: вокруг должен быть тёмный фон. rf_done (06.12 16:06): «В режиме ожидания» узнавалось на светлом снегу мира RF - окно сочли спящим и бросили бодрствующим
+DARK_CHECK = {"rf_sleep", "rf_done", "v_sleep", "v_curlist", "v_support_toast"}   # grey captions of "sleeping" screens: the background around must be dark. rf_done (06.12 16:06): "In standby mode" was recognised on the light snow of the RF world - the window was taken as asleep and left awake
 
 
 class Screen:
-    """Снимок всего рабочего стола. Координаты - экранные (как у мыши)."""
+    """Snapshot of the whole desktop. Coordinates are screen ones (like the mouse)."""
 
     def __init__(self, arr, left=0, top=0):
         self.a = arr            # H x W x 3, int16, RGB
@@ -43,7 +43,7 @@ class Screen:
 
     def pil(self, x=None, y=None, w=None, h=None):
         a = self.a if x is None else self.crop(x, y, w, h)
-        if a is None:                       # окно вне экрана/свёрнуто - пустой кадр вместо падения
+        if a is None:                       # window off screen/minimised - an empty frame instead of a crash
             a = np.zeros((8, 8, 3), dtype=np.int16)
         return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
@@ -51,7 +51,7 @@ class Screen:
 def grab():
     import mss
     with mss.mss() as sct:
-        mon = sct.monitors[0]   # весь виртуальный экран
+        mon = sct.monitors[0]   # the whole virtual screen
         shot = sct.grab(mon)
         arr = np.asarray(shot)[:, :, :3][:, :, ::-1].astype(np.int16)   # BGRA -> RGB
         return Screen(arr, mon["left"], mon["top"])
@@ -77,7 +77,7 @@ class Anchor:
         self.dark = name in DARK_CHECK
 
     def find(self, scr, ex, ey, margin=40):
-        """Ищет картинку, левый верх которой около (ex, ey) +- margin. Возвращает (x, y) левого верха или None."""
+        """Looks for a picture whose top-left is near (ex, ey) +- margin. Returns (x, y) of the top-left or None."""
         x0 = int(ex - margin - scr.left)
         y0 = int(ey - margin - scr.top)
         x1 = int(ex + margin - scr.left)
@@ -103,9 +103,9 @@ class Anchor:
         return None
 
     def find_ncc(self, scr, ex, ey, margin=30, thr=0.72):
-        """Узнавание по форме, а не по точным цветам: нормированная корреляция серой картинки (как TM_CCOEFF_NORMED).
-        Точный поиск find() капризен на значках поверх живого 3D-мира (фон меняется) - тут яркость и фон не важны.
-        Мир RF: 0.80-0.90, меню/разделы: не выше 0.57 (замер по всем снимкам 27-30.11)."""
+        """Recognition by shape, not by exact colours: normalised correlation of the grey picture (like TM_CCOEFF_NORMED).
+                The exact find() is capricious on icons over the live 3D world (the background changes) - here brightness and background do not matter.
+                RF world: 0.80-0.90, menus/sections: no higher than 0.57 (measured on all snapshots of 27-30.11)."""
         if not hasattr(self, "_gray"):
             im = np.array(Image.open(self.path).convert("L")).astype(np.float32)
             self._gray = im - im.mean()
@@ -157,9 +157,9 @@ def load_anchors(folder):
     return out
 
 
-# ---------------- текст: встроенный OCR Windows ----------------
+# ---------------- text: built-in Windows OCR ----------------
 class Ocr:
-    """Обёртка над Windows.Media.Ocr (пакет winocr). Если недоступен - available=False, работают только картинки."""
+    """Wrapper over Windows.Media.Ocr (the winocr package). If unavailable - available=False, only pictures work."""
 
     def __init__(self, lang="ru"):
         self.lang = lang
@@ -180,7 +180,7 @@ class Ocr:
             self.error = str(e)
 
     def read(self, pil_img, scale=1):
-        """Возвращает список строк: [{'text':..., 'x','y','w','h'}] в координатах картинки."""
+        """Returns a list of lines: [{'text':..., 'x','y','w','h'}] in picture coordinates."""
         if not self.available:
             return []
         import asyncio
@@ -208,7 +208,7 @@ class Ocr:
             ye = [w.bounding_rect.y + w.bounding_rect.height for w in words]
             lines.append({"text": ln.text, "x": min(xs) / scale, "y": min(ys) / scale,
                           "w": (max(xe) - min(xs)) / scale, "h": (max(ye) - min(ys)) / scale,
-                          # отдельные слова: подписи меню в одной строке («Событие Акция Магазин») кликаются по слову
+                          # separate words: menu captions on one line ("Event Promo Shop") are clicked by word
                           "words": [{"text": w.text, "x": w.bounding_rect.x / scale, "y": w.bounding_rect.y / scale,
                                      "w": w.bounding_rect.width / scale, "h": w.bounding_rect.height / scale}
                                     for w in words]})

@@ -1,5 +1,5 @@
-"""Официальный справочник предметов L2M (dataset/l2m_guide.json): вид (бижутерия/броня/символ/оружие) и ранг по названию.
-Справочник НЕПОЛНЫЙ (нет новых вещей) - незнакомое название даёт None, и решает прежняя логика (регулярки, подсказка)."""
+"""The official L2M item catalogue (dataset/l2m_guide.json): kind (jewellery/armour/symbol/weapon) and rank by name.
+The catalogue is INCOMPLETE (no new items) - an unfamiliar name gives None, and the previous logic decides (regexes, the tooltip)."""
 import difflib
 import json
 import os
@@ -33,7 +33,7 @@ def _load():
 
 
 def lookup(name):
-    """(вид, ранг) или None. Вид: j бижутерия, a броня, s символ, w оружие. Точное совпадение; иначе очень близкое (>=0.93)."""
+    """(kind, rank) or None. Kind: j jewellery, a armour, s symbol, w weapon. Exact match; otherwise a very close one (>=0.93)."""
     idx = _load()
     n = _norm(name)
     if not n:

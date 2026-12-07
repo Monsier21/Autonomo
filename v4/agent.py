@@ -1,8 +1,8 @@
-"""Агент v3: значок в трее, команды из приложения (мгновенно), утренний цикл, сторож, Telegram.
+"""Agent v3: tray icon, commands from the app (instant), morning cycle, watchdog, Telegram.
 
-Запуск: pythonw agent.py [--morning]
-  --morning  - сразу после входа в Windows: дождаться сети и прогнать полный цикл.
-Остановка текущего прогона: F12 или пункт меню «Остановить».
+Run: pythonw agent.py [--morning]
+  --morning  - right after Windows login: wait for the network and run the full cycle.
+Stop the current run: F12 or the "Stop" menu item.
 """
 import queue as _queue
 import configparser
@@ -25,7 +25,7 @@ from core import inputs, vision, win  # noqa: E402
 from core.api import AppApi, Telegram  # noqa: E402
 from core.cycle import GAMES, Context, Runner  # noqa: E402
 from core.layout import TITLE  # noqa: E402
-from autonomo.plugins import get as plug  # noqa: E402  (плагин игры: то, что у каждой игры своё)
+from autonomo.plugins import get as plug  # noqa: E402  (game plugin: whatever is specific to each game)
 from core.log import Log, Stopped  # noqa: E402
 from core.ai import LocalAI  # noqa: E402
 from core.backup import Backup  # noqa: E402
@@ -39,9 +39,9 @@ from core.deploy import Deployer  # noqa: E402
 from core.team import PcGuard, Secretary, digest_lines, pc_snapshot  # noqa: E402
 
 CFG_PATH = os.path.join(BASE, "config.ini")
-GAME_KINDS = {"full", "check", "diamonds", "collect", "collect_pick", "offline_send"} | set(GAMES)     # задачи, которые трогают окна игр
-PAUSE_KINDS = {"pause1": 1, "pause2": 2, "pause4": 4, "resume": 0}   # «я играю» из приложения
-TITLES_G = TITLE                       # короткие имена игр - из plugins/<игра>/layout.yaml
+GAME_KINDS = {"full", "check", "diamonds", "collect", "collect_pick", "offline_send"} | set(GAMES)     # jobs that touch the game windows
+PAUSE_KINDS = {"pause1": 1, "pause2": 2, "pause4": 4, "resume": 0}   # "I'm playing" from the app
+TITLES_G = TITLE                       # short game names - from plugins/<game>/layout.yaml
 KIND_TITLES = {"offline_send": "окна в офлайн", "collect": "сбор наград", "collect_pick": "прогон выбранных окон", "diamonds": "алмазы", "full": "полный цикл", "check": "проверка", **{g: "только " + plug(g).title for g in GAMES}}
 
 
@@ -70,7 +70,7 @@ def single_instance(name="GameLauncherV3Agent"):
 class Agent:
     def __init__(self):
         win.set_dpi_aware()
-        # переходный период Autonomo: одна память с v3 (берём свежее при старте, отдаём обратно каждые 30 с и при выходе)
+        # Autonomo transition period: one shared memory with v3 (take the fresher one at start, hand it back every 30 s and on exit)
         self.statesync = None
         try:
             from autonomo.platform.statesync import StateSync
@@ -81,11 +81,11 @@ class Agent:
         self.cfg = load_cfg()
         try:
             from core import shared as _shared
-            _shared.configure(self.cfg)            # [speed] в config.ini - темп без правок кода
+            _shared.configure(self.cfg)            # [speed] in config.ini - pace without code changes
         except Exception:
             pass
         try:
-            # единственное место удаления файлов - core/safedel.py: только внутри своих папок, с журналом deleted_log.txt
+            # the only place that deletes files - core/safedel.py: only inside its own folders, with a deleted_log.txt journal
             from core import safedel as _sd
             _sd.configure(audit_path=os.path.join(BASE, "deleted_log.txt"),
                           protected=[BASE, os.path.expanduser("~"),
@@ -97,31 +97,31 @@ class Agent:
         self.log = Log(BASE, self.api)
         try:
             from core import steplog
-            steplog.install(BASE, self.log)       # журнал шагов: весь ввод агента (кадры до/после)
+            steplog.install(BASE, self.log)       # step journal: all agent input (frames before/after)
         except Exception:
             pass
         self.log.hang_cb = self._hang_restart
         self.tg = Telegram(self.cfg.get("telegram", "token", fallback=""), self.cfg.get("telegram", "chat", fallback=""),
                            lambda chat: save_cfg_value("telegram", "chat", chat))
-        # человечный ритм: разброс клика и пауз, плавный курсор (выключить: [human] enabled = off)
+        # human-like rhythm: click and pause jitter, smooth cursor (turn off: [human] enabled = off)
         hc = self.cfg["human"]
         inputs.HUMAN.update(enabled=hc.get("enabled", "on") != "off", jitter=hc.getint("jitter_px", 3),
                             delay=hc.getint("delay_pct", 20) / 100, glide=hc.get("glide", "on") != "off")
         self.ocr = vision.Ocr("ru")
         self.ocr.on_error = lambda m: self.log(m, level="warn")
         self.ctx = Context(win, inputs, self.log, self.ocr, self.notify)
-        # авторазметка кадров для будущего своего детектора (выключить: [ai] dataset = off)
+        # auto-labelling of frames for a future own detector (turn off: [ai] dataset = off)
         self.ctx.dataset = Dataset(BASE, self.log) if self.cfg.get("ai", "dataset", fallback="on") != "off" else None
         self.runner = Runner(BASE, self.ctx, self.cfg)
         self.q = queue.Queue()
         self.busy = ""
-        self._hold_until = self._queue_hold = self._load_hold()      # Pause/F12 переживает перезапуск агента (деплой, трей)
+        self._hold_until = self._queue_hold = self._load_hold()      # Pause/F12 survives an agent restart (deploy, tray)
         self.last_check = time.time()
         self.last_full = 0.0
         self.dseen = ""
         self.wd_rand = random.random()
         self.icon = None
-        # команда агентов без доступа к играм: Сторож ПК и Секретарь
+        # team of agents with no access to the games: PC Watchdog and Secretary
         self.secretary = Secretary(BASE, self.notify)
         self.deployer = Deployer(BASE, self.cfg.get("deploy", "app_dir",
                                                     fallback=os.path.join(os.path.expanduser("~"), "Desktop", "game-tracker")),
@@ -130,8 +130,8 @@ class Agent:
                                  token=self.cfg.get("app", "token", fallback=""))
         self.guard = PcGuard()
         self.health = None
-        self.last_state = None           # (готово, всего, время) последней проверки или полного цикла
-        try:                             # переживает перезапуск агента (обновление): иначе сводка «проверок не было»
+        self.last_state = None           # (ready, total, time) of the last check or full cycle
+        try:                             # survives an agent restart (update): otherwise the summary says "no checks yet"
             with open(os.path.join(BASE, "last_state.json"), encoding="utf-8") as f:
                 ls = json.load(f)
             if time.time() - ls[2] < 86400:
@@ -139,7 +139,7 @@ class Agent:
         except (OSError, ValueError, IndexError, TypeError):
             pass
         self.started = time.time()
-        # режим «я играю»: до этого времени агенты не трогают игры, их задачи откладываются
+        # "I'm playing" mode: until this time the agents do not touch the games, their jobs are postponed
         self.pause_path = os.path.join(BASE, "pause.json")
         self.pause_until, self.deferred = 0.0, []
         try:
@@ -148,23 +148,23 @@ class Agent:
             self.pause_until, self.deferred = float(d.get("until", 0)), list(d.get("deferred", []))
         except (OSError, ValueError):
             pass
-        # локальная нейросеть для ИИ-агентов (Ollama на этом ПК); модель грузится только на время вопроса
+        # local neural network for the AI agents (Ollama on this PC); the model is loaded only for the duration of a question
         self.ai = LocalAI(self.cfg.get("ai", "url", fallback="http://localhost:11434"),
                           self.cfg.get("ai", "model", fallback="qwen3-vl:8b-instruct"))
-        # ИИ-агент «Разведчик»: техработы по официальным объявлениям; пока они идут - окна этой игры не чиним
-        # ИИ-агент «Оператор»: что нажать на незнакомом экране игры (выученные правила, потом нейросеть)
+        # AI agent "Scout": maintenance windows from official announcements; while they last, windows of that game are not repaired
+        # AI agent "Operator": what to press on an unfamiliar game screen (learned rules first, then the neural network)
         from core.ai_operator import Operator
         self.operator = Operator(BASE, self.ai, self.api, self.log, self.ctx, self.notify, quiet=self.quiet_now)
         self.ctx.ai_unknown = self.operator.handle
         self.ctx.ai_seen = self.operator.seen
         self.ctx.ai_failed = self.operator.failed
-        # Тестировщик (настоящие экраны -> проверка после изменений), Ремонтник якорей, Разбор сбоев, Предсказатель
+        # Tester (real screens -> check after changes), Anchor Fixer, Failure Analysis, Predictor
         from core.tester import ReplayStore, Tester
         from core.anchor_fixer import AnchorFixer
         from core.analyst import Analyst, Predictor
         self.ctx.replay = ReplayStore(BASE, self.log)
         self.tester = Tester(BASE, self.runner.games, self.log, self.notify)
-        self.tester.ocr = self.ocr                    # проверка снимков распознавания текста
+        self.tester.ocr = self.ocr                    # check of text-recognition snapshots
         from core.tester import check_samples
         self.fixer = AnchorFixer(BASE, self.runner.games, self.api, self.log, self.notify, win,
                                  verify=lambda: check_samples(self.runner.games, os.path.join(BASE, "replay")))
@@ -177,33 +177,33 @@ class Agent:
         self.scout = Scout(BASE, self.ai, self.api, self.log,
                            lambda text: self.secretary.say("scout:" + text[:80], text, True))
         self.runner.maintenance = self.scout.active
-        # реестр аккаунтов (страница «ПК» в приложении): какие профили лаунчера запускать и проверять
+        # account registry (the "PC" page in the app): which launcher profiles to launch and check
         self.registry = Registry(self.api, BASE, self.log)
         reg = self.registry
-        # офлайн-кач: закрытые намеренно аккаунты агент не открывает, не читает и не считает сбоем
+        # offline farming: accounts closed on purpose are not opened, not read and not counted as a failure
         self.runner.slots = lambda g: [c for c in reg.slots(g) if not reg.is_off(g, reg.name(g, c))]
         self.runner.slot_name = reg.name
         self.runner.watch = lambda g: [n for n in reg.watch(g) if not reg.is_off(g, n)]
         self.runner.watch_all = reg.watch
         self.runner.is_off = reg.is_off
         for g in GAMES:
-            plug(g).on_registry(self.runner, reg)        # L2M: основной аккаунт Purple в офлайне - лаунчер его не открывает
+            plug(g).on_registry(self.runner, reg)        # L2M: the main Purple account is offline - the launcher does not open it
         hours = {g: self.cfg.getfloat("offline", g, fallback=plug(g).offline_hours_default) for g in GAMES}
         self.offline = OfflineWatch(self.runner, reg, self.api, self.log, self.notify, self.submit,
                                     lambda: self.busy, hours)
         self.runner.offline_lines = self.offline.lines
         self.runner.on_offline_left = lambda g, nick, mins: reg.set_offline_left(g, nick, mins)
-        # Сборщик наград: что из платного/необратимого вы разрешили ([collector] allow в config.ini)
+        # Collector: which paid/irreversible actions you allowed ([collector] allow in config.ini)
         allow = {a.strip() for a in self.cfg.get("collector", "allow", fallback="").split(",") if a.strip()}
         self.collector = Collector(self.runner, self.log, self.notify, allow, self.api, BASE)
-        from core.crew import Crew                  # Разборщик логов, Кладовщик, Сверщик времени (только файлы, без нагрузки)
+        from core.crew import Crew                  # Log Analyst, Storekeeper, Timekeeper (files only, no load)
         self.crew = Crew(BASE, self.log, say)
         self.collector.crew = self.crew
-        self.offline_jobs = __import__('collections').deque()   # задания «в офлайн» по порядку очереди
-        self.pick_jobs = __import__('collections').deque()      # задания «прогнать выбранные окна» (из приложения)
+        self.offline_jobs = __import__('collections').deque()   # "go offline" jobs in queue order
+        self.pick_jobs = __import__('collections').deque()      # "run selected windows" jobs (from the app)
         self.recorder = Recorder(self.runner, self.ctx, self.log, self.notify, BASE)
-        # очередь окон (игра, где окна идут по порядку) - из приложения (номера 1..9 у аккаунтов); пока номеров нет - из
-        # config.ini [l2m] order. Пока такая игра одна - один список (runner.l2m_order, его же видит лаунчер)
+        # window queue (a game whose windows go in order) - from the app (numbers 1..9 on accounts); while there are no numbers - from
+        # config.ini [l2m] order. While there is only one such game - one list (runner.l2m_order, the launcher sees the same one)
         cfg_order = list(self.runner.l2m_order)
         ordered = [g for g in GAMES if plug(g).ordered_by_nick]
 
@@ -214,19 +214,19 @@ class Agent:
                     reg.seed_order(g, cfg_order)
                     continue
                 if names and names != self.runner.l2m_order:
-                    self.runner.l2m_order[:] = names            # тот же список у запуска (launch.l2m_order)
+                    self.runner.l2m_order[:] = names            # the same list for launching (launch.l2m_order)
                     self.log(f"очередь {TITLE[g]} из приложения: " + ", ".join(names))
         reg.on_rows = _order
         self.runner.registry_rows = lambda: self.registry.rows
         self.runner.diamonds_app = self.diamonds_app
-        # бэкап базы приложения: раз в сутки зашифрованный архив в Telegram
+        # app database backup: once a day, an encrypted archive to Telegram
         self.backup = Backup(self.cfg, BASE, self.tg, self.log, lambda key, text, urgent: self.secretary.say(key, text, urgent))
         if not self.ocr.available:
             self.log(f"OCR Windows недоступен ({self.ocr.error}) - работаю только по картинкам", level="warn")
 
-    # ---------- уведомления ----------
+    # ---------- notifications ----------
     def quiet_now(self):
-        """Тихие часы ([team] quiet = 00:30-07:00): вы спите - вопросы и некритичные сообщения ждут утра."""
+        """Quiet hours ([team] quiet = 00:30-07:00): you are asleep - questions and non-critical messages wait until morning."""
         q = self.cfg.get("team", "quiet", fallback="00:30-07:00").strip()
         if not q or q == "off" or "-" not in q:
             return False
@@ -237,7 +237,7 @@ class Agent:
     URGENT_MARKS = ("⚠️", "❌", "🛑")
 
     def notify(self, text, photo=None):
-        # тихие часы: некритичное (не ⚠️/❌) - в утреннюю сводку, а не будить телефоном
+        # quiet hours: non-critical (not ⚠️/❌) goes to the morning summary instead of waking you by phone
         if self.quiet_now() and not text.lstrip().startswith(self.URGENT_MARKS) and getattr(self, "secretary", None):
             q = self.secretary.st["queue"]
             short = text if len(text) < 600 else text[:600] + "…"
@@ -249,14 +249,14 @@ class Agent:
             if self.tg.token:
                 self.log(f"Telegram: не отправлено - {self.tg.last_error}", level="warn")
 
-    # ---------- выполнение задач по одной ----------
-    # проверки, которые вы запускаете сами, - сразу; автоматические (сторож, конец паузы/офлайна/техработ...) ждут,
-    # пока вы отойдёте от ПК: проверка по очереди выводит все окна игр на передний план и мешает работать
+    # ---------- running jobs one at a time ----------
+    # checks you start yourself run at once; automatic ones (watchdog, end of pause/offline/maintenance...) wait
+    # until you step away from the PC: a queued check brings all game windows to the foreground and gets in the way of work
     USER_CHECKS = ("вручную", "вы ответили: это вылет")
     AWAY_SEC = 180
 
     AUTO_SRC = ("сторож", "после техработ", "предсказатель", "после закрытия лаунчера", "(вы отошли)", "после паузы",
-                "умная очередь", "утренний автозапуск", "вылет окна")        # запуски без вас: после Pause/F12 30 минут не стартуют
+                "умная очередь", "утренний автозапуск", "вылет окна")        # launches without you: do not start for 30 minutes after Pause/F12
 
     HOLD_FILE = os.path.join(BASE, "stop_hold.json")
 
@@ -276,7 +276,7 @@ class Agent:
             pass
 
     def stop_all(self):
-        """Pause/Break и F12: останавливает текущий прогон, чистит очередь и не пускает автозапуски 30 минут."""
+        """Pause/Break and F12: stop the current run, clear the queue and block auto-launches for 30 minutes."""
         self._set_hold()
         n = 0
         try:
@@ -308,14 +308,14 @@ class Agent:
         self.q.put((kind, source, cid))
 
     def offline_submit(self, job, source, cid=None):
-        """Отправка в офлайн: job = {pick: [(игра, ник)] | None - все, only: (игра, ник) - проверка с плёнкой,
-        unattended: True - по расписанию (никто не ответит: невыученное окно пропускаем)}."""
+        """Sending to offline: job = {pick: [(game, nick)] | None - all, only: (game, nick) - check with a film,
+                unattended: True - on schedule (nobody will answer: an unlearned window is skipped)}."""
         self.offline_jobs.append(job)
         self.submit("offline_send", source, cid)
 
     def offline_schedule_loop(self):
-        """Офлайн по расписанию из приложения: правило = время + дни недели + все окна или выбранные аккаунты.
-        Срабатывает один раз в день в течение 30 мин после времени (ПК мог быть занят); в паузе «я играю» - пропуск."""
+        """Scheduled offline from the app: rule = time + weekdays + all windows or selected accounts.
+                Fires once a day within 30 min after the time (the PC may have been busy); skipped during an "I'm playing" pause."""
         from core.offsched import due
         state_path = os.path.join(BASE, "offline_schedule_state.json")
         rules, t_rules = [], 0.0
@@ -350,7 +350,7 @@ class Agent:
                 self.log(f"офлайн по расписанию: ошибка {e!r}", level="warn")
 
     def check_wait_loop(self):
-        """Отложенная автоматическая проверка: вы 3 мин не трогаете ПК - запускаем (сколько бы ни ждали)."""
+        """Deferred automatic check: you have not touched the PC for 3 min - run it (however long we waited)."""
         while True:
             time.sleep(15)
             src = getattr(self, "waiting_check", None)
@@ -361,14 +361,14 @@ class Agent:
                 self.submit("check", f"{src} (вы отошли)")
 
     def _finish(self, rid, t_run, ok, summary, ready=None, total=None):
-        """Итог прогона в приложение + метрики табло качества (считаются по журналу этого прогона)."""
-        try:                                           # журнал шагов: прогон кончился - кадры ожидания больше не пишем
+        """Run result to the app + quality-board metrics (computed from this run's journal)."""
+        try:                                           # step journal: the run is over - no more waiting frames are written
             from core import steplog
             if steplog.INSTANCE is not None:
                 steplog.INSTANCE.stop()
         except Exception:
             pass
-        try:                                           # списки окон в меню трея кэшируются - после прогона обновляем
+        try:                                           # window lists in the tray menu are cached - refresh after a run
             if self.icon:
                 self.icon.update_menu()
         except Exception:
@@ -377,7 +377,7 @@ class Agent:
         try:
             from core import metrics
             m = metrics.for_run(self.log.logdir, t_run)
-            if m and self.busy == "full":            # для схемы команды: последний полный цикл
+            if m and self.busy == "full":            # for the team diagram: the last full cycle
                 self.last_score = {"at": time.strftime("%H:%M"), "secs": m.get("secs", 0),
                                    "guesses": sum((m.get("guess") or {}).values())}
         except Exception as e:
@@ -394,18 +394,18 @@ class Agent:
             for t in tot:
                 head.append(f"{t['game']}: {fmt(t['gross'])} → {fmt(t['net'])}")
                 sv = t.get("servers") or []
-                if len(sv) > 1:                       # у игры несколько серверов - итог каждого отдельно
+                if len(sv) > 1:                       # a game with several servers - each server's result separately
                     head += [f"   {x['server']}: {fmt(x['gross'])} → {fmt(x['net'])}" for x in sv]
         self.notify("\n".join(head))
 
     def diamonds_app(self, what, sent=0, total=0):
-        """Кнопка «Обновить алмазы» в приложении: «выполняется» в начале и итог в конце (раньше это делала v1)."""
+        """"Update diamonds" button in the app: "in progress" at the start and the result at the end (v1 used to do this)."""
         if what == "pending":
             self.api._req("GET", "/api/diamonds/pending")
         else:
             self.api._req("POST", "/api/diamonds/done", {"ok": sent > 0, "sent": sent, "total": total})
 
-    # ---------- режим «я играю» ----------
+    # ---------- "I'm playing" mode ----------
     def paused(self):
         return time.time() < self.pause_until
 
@@ -417,10 +417,10 @@ class Agent:
             pass
 
     def set_pause(self, hours, source="трей"):
-        """hours > 0 - пауза на столько часов (от текущего момента); 0 - снять паузу."""
+        """hours > 0 - pause for that many hours (from now); 0 - lift the pause."""
         if hours <= 0:
             if self.pause_until:
-                self.pause_until = time.time() - 1     # конец паузы обработает team_loop
+                self.pause_until = time.time() - 1     # the end of the pause is handled by team_loop
                 self._save_pause()
                 self.log(f"«я играю»: пауза снята ({source})")
             return
@@ -429,12 +429,12 @@ class Agent:
         until = time.strftime("%H:%M", time.localtime(self.pause_until))
         self.log(f"«я играю»: пауза до {until} ({source})")
         if self.busy in GAME_KINDS:
-            self.log.stop_flag.set()                 # вы сели за игры - текущий прогон останавливаем, повторим после паузы
+            self.log.stop_flag.set()                 # you sat down to play - stop the current run, repeat it after the pause
         self.notify(f"⏸ Режим «я играю» до {until}: агент не трогает игры. Сторож ПК, Разведчик и сводка работают.")
         self.update_icon()
 
     def pause_tick(self):
-        """Пауза кончилась: выполнить отложенное (полный цикл важнее проверки) или просто проверить окна."""
+        """The pause is over: do the postponed job (a full cycle beats a check) or just check the windows."""
         if not self.pause_until or self.paused():
             return
         self.pause_until = 0.0
@@ -471,7 +471,7 @@ class Agent:
             ok, summary = False, ""
             rid = self.api.run_start(kind, source)
             self.log.run_id = rid
-            try:                                       # журнал шагов: своя папка на каждый прогон (и на полный цикл)
+            try:                                       # step journal: its own folder for each run (and for the full cycle)
                 from core import steplog
                 if steplog.INSTANCE is not None:
                     steplog.INSTANCE.reset()
@@ -483,7 +483,7 @@ class Agent:
                 if kind == "diamonds":
                     ready, total, summary = self.runner.read_diamonds(from_app=(cid == "app"))
                     cid = None
-                    # окна уже усыплены по одному сразу после чтения - второй проход проверки не нужен
+                    # windows were already put to sleep one by one right after reading - a second check pass is not needed
                     self._notify_diamonds(ready, total)
                 elif kind == "offline_send":
                     job = self.offline_jobs.popleft() if self.offline_jobs else {}
@@ -493,7 +493,7 @@ class Agent:
                 elif kind == "collect_pick":
                     job = self.pick_jobs.popleft() if self.pick_jobs else {}
                     self._launch_closed_picks(job.get("picks") or [], bool(job.get("force")))
-                    self.collector.unattended = bool(job.get("unattended"))      # умная очередь - без вас, только «Сам»
+                    self.collector.unattended = bool(job.get("unattended"))      # smart queue - without you, only "Self"
                     try:
                         ready, total, summary = self.collector.run(picks=job.get("picks") or [], force=bool(job.get("force")))
                     finally:
@@ -510,21 +510,21 @@ class Agent:
                     finally:
                         self.collector.unattended = False
                         self._after_drops()
-                    if not only and not simulated:        # имитация не отмечает день как собранный
+                    if not only and not simulated:        # the simulation does not mark the day as collected
                         self._collect_mark()
                     if not only and not simulated:
-                        self._read_left_missing()          # 06.12: «сбор наград» из приложения тоже читает остаток офлайна
+                        self._read_left_missing()          # 06.12: "collect rewards" from the app also reads the offline reserve
                 elif kind == "check":
                     ready, total, summary = self.runner.check_all(source)
                     self.last_check = time.time()
                     self._set_state(ready, total)
                 else:
-                    # алмазы после полного цикла - тем же путём, что кнопка «Обновить алмазы»: числа и итоги в Telegram,
-                    # а разбуженные чтением окна возвращаются в энергосбережение (раньше первая версия запускалась «вслепую»)
+                    # diamonds after a full cycle - the same way as the "Update diamonds" button: numbers and results to Telegram,
+                    # windows woken by reading go back to power saving (the first version used to launch "blind")
                     self.runner.skip_games = set()
                     self.runner.order_games = []
                     if kind == "full" and source.startswith("утренний"):
-                        try:                                # конструктор сценариев: игры, выключенные для утра
+                        try:                                # scenario builder: games switched off for the morning
                             self.collector.load_scenarios()
                             self.runner.skip_games = set(((getattr(self.collector, "scen", {}) or {}).get("morning") or {})
                                                          .get("games_off") or [])
@@ -539,12 +539,12 @@ class Agent:
                     if kind == "full":
                         self.restore_unopened_offline()
                         self._set_state(ready, total)
-                        # алмазы уже прочитаны во время цикла (окно бодрствовало) - здесь только недочитанные
+                        # diamonds were already read during the cycle (the window was awake) - only the unread ones here
                         dr, dt, _ = self.runner.read_diamonds(from_app=False, pre=getattr(self.runner, "_dia_done", {}))
                         self._notify_diamonds(dr, dt)
-                        # раз в сутки: настоящий остаток офлайна RF/Vampir. 06.12: читали ТОЛЬКО в утреннем цикле - утро
-                        # зависло и было остановлено, а дозапуски из приложения не читали, и весь день висело «≈8 ч».
-                        # Теперь - утром и в любом полном цикле, если сегодня ещё не прочитано.
+                        # once a day: the real offline reserve of RF/Vampir. 06.12: it was read ONLY in the morning cycle - the morning
+                        # hung and was stopped, app-triggered launches did not read it, and "≈8 h" stayed all day.
+                        # Now - in the morning and in any full cycle, if it has not been read yet today.
                         self._read_left_missing(force=source.startswith("утренний"))
                 ok = ready == total
                 summary = f"в порядке {ready} из {total}. " + summary.replace("\n", "; ")
@@ -562,7 +562,7 @@ class Agent:
                 self.log("ОШИБКА агента: " + traceback.format_exc(), level="error")
                 self._finish(rid, t_run, False, summary)
             finally:
-                if getattr(self.runner, "launch_lost", False):     # закрытие лаунчера уронило окна - поднимаем
+                if getattr(self.runner, "launch_lost", False):     # closing the launcher took the windows down - bring them back up
                     self.runner.launch_lost = False
                     self.submit("check", "после закрытия лаунчера")
                 if kind == "full":
@@ -572,17 +572,17 @@ class Agent:
                     self.api.command_done(cid, ok, summary)
                 self.busy = ""
                 self.update_icon()
-                if not self.paused() and self.q.empty():         # между прогонами окна игр свёрнуты ([windows])
+                if not self.paused() and self.q.empty():         # between runs the game windows are minimised ([windows])
                     try:
                         self.runner.park_all()
                     except Exception as e:
                         self.log(f"окна: не свернул ({e!r})", level="warn")
                 threading.Thread(target=self._push_team, daemon=True).start()
-                # Разбор сбоев - в фоне, не задерживая следующие команды
+                # failure analysis runs in the background, without delaying the next commands
                 threading.Thread(target=self.analyst.after_run, args=(KIND_TITLES.get(kind, kind), t_run, ok),
                                  daemon=True).start()
 
-    # ---------- команды из приложения (long-poll) ----------
+    # ---------- commands from the app (long-poll) ----------
     def poll_loop(self):
         while True:
             if not self.api.enabled:
@@ -592,11 +592,11 @@ class Agent:
             state = ("busy:" + self.busy if self.busy else
                      "pause:" + time.strftime("%H:%M", time.localtime(self.pause_until)) if self.paused() else "idle")
             r = self.api.next_command(state, self.dseen)
-            # защита от «пулемёта»: если сервер ответил мгновенно и без команды - не долбим его снова сразу
+            # "machine gun" guard: if the server answered instantly with no command - do not hammer it again right away
             if r is not None and not r.get("command") and not r.get("diamonds") and time.time() - t0 < 2:
                 time.sleep(3)
             if r and r.get("diamonds"):
-                # «Обновить алмазы» в приложении: запрос заберёт и выполнит первая версия, которую запускаем
+                # "Update diamonds" in the app: the request is picked up and executed by the first version that we launch
                 self.dseen = r["diamonds"]
                 self.log("приложение: «Обновить алмазы»")
                 self.submit("diamonds", "по кнопке из приложения", "app")
@@ -604,13 +604,13 @@ class Agent:
                 c = r["command"]
                 kind = c.get("kind")
                 if kind == "stop":
-                    # «Стоп» в приложении: останавливает текущий прогон сразу (опрос идёт в своём потоке)
+                    # "Stop" in the app: stops the current run at once (polling runs in its own thread)
                     if self.busy:
                         self.log("приложение: «Стоп» - останавливаю прогон")
                         self.log.stop_flag.set()
                     self.api.command_done(c.get("id"), True, "остановлено" if self.busy else "агент ничего не делал")
                 elif kind == "offline_closed":
-                    # «Закрытые окна → в офлайн» в приложении: окна не трогаем, только помечаем
+                    # "Closed windows -> offline" in the app: the windows are not touched, only marked
                     self.log("приложение: «Закрытые окна → в офлайн»")
                     out = self.offline.mark_closed("приложение")
                     self.api.command_done(c.get("id"), True, f"в офлайн: {len(out)}")
@@ -623,8 +623,8 @@ class Agent:
                     self.log("приложение: «в офлайн» - " + (", ".join(f"{g} {n}" for g, n in pick) if pick else "все окна"))
                     self.offline_submit({"pick": pick or None}, "по кнопке из приложения", c.get("id"))
                 elif kind == "collect" and ((c.get("args") or {}).get("accounts")):
-                    # «Прогнать» выбранные окна из приложения: по порядку «Очереди», уже прогнанные в эти игровые сутки
-                    # пропускаем (если не «Всё равно»)
+                    # "Run" selected windows from the app: in "Queue" order, those already run in this game day
+                    # are skipped (unless "Anyway")
                     a = c.get("args") or {}
                     picks = [(x.get("game"), x.get("nick")) for x in a["accounts"] if x.get("game") and x.get("nick")]
                     self.log("приложение: прогон окон - " + ", ".join(f"{g} {n}" for g, n in picks)
@@ -635,32 +635,32 @@ class Agent:
                     self.log(f"приложение: команда «{KIND_TITLES[kind]}»")
                     self.submit(kind, "по кнопке из приложения", c.get("id"))
             elif r is None:
-                time.sleep(10)          # сервер недоступен - повторим позже
+                time.sleep(10)          # server unavailable - try again later
 
-    # ---------- сторож ----------
+    # ---------- watchdog ----------
     def watchdog_loop(self):
         while True:
             time.sleep(60)
             every = self.cfg.getint("watchdog", "every_min", fallback=120)
-            if inputs.HUMAN["enabled"]:          # сторож приходит не строго по часам: ±15% к интервалу
+            if inputs.HUMAN["enabled"]:          # the watchdog does not come strictly on the clock: ±15% on the interval
                 every = every * (0.85 + 0.3 * self.wd_rand)
             if every <= 0 or self.busy or not self.q.empty() or self.paused():
                 continue
             if time.time() - self.last_check < every * 60 or time.time() - self.last_full < 20 * 60:
                 continue
-            if win.idle_seconds() < 300:     # за ПК работают - проверим позже
+            if win.idle_seconds() < 300:     # someone is working at the PC - check later
                 continue
             self.last_check = time.time()
             self.wd_rand = random.random()
             self.submit("check", "сторож")
 
-    # ---------- Сторож ПК и Секретарь (не трогают игры) ----------
+    # ---------- PC Watchdog and Secretary (do not touch the games) ----------
     HEALTH_KEYS = {"gpu_hot": "Температура видеокарты", "gpu_stuck": "Видеокарта", "vram": "Видеопамять",
                    "ram": "Оперативная память", "disk": "Системный диск"}
 
     def _after_drops(self):
-        """Сборщик нашёл вылетевшие клиенты (окно «не удалось переместиться», выбор персонажа) - проверка поднимет окна.
-        Офлайн-кач, который вы поставили сами, проверка не открывает."""
+        """The Collector found crashed clients (the "Не удалось переместиться" window, character selection) - the check will bring the windows up.
+                Offline farming that you set yourself is not opened by the check."""
         d = list(getattr(self.collector, "dropped", None) or [])
         if not d:
             return
@@ -727,7 +727,7 @@ class Agent:
             t["backup"] = ""
         t["collector"] = {"last": jl("collector_state.json").get("last"), "running": self.busy in ("collect", "collect_pick")}
         try:
-            t["collector"]["days"] = self.collector.days_today()      # {'игра|ник': 'ЧЧ:ММ'} - прогнано в эти игровые сутки
+            t["collector"]["days"] = self.collector.days_today()      # {'game|nick': 'HH:MM'} - run in this game day
         except Exception:
             pass
         try:
@@ -755,7 +755,7 @@ class Agent:
         return t
 
     def _junk_lines(self):
-        """Мусорные папки «_мусор_*» в корне: агент их не удаляет, только раз в неделю (после 14 дней) напоминает."""
+        """"_мусор_*" junk folders in the root: the agent does not delete them, it only reminds once a week (after 14 days)."""
         root, out = os.path.dirname(BASE), []
         try:
             for n in sorted(os.listdir(root)):
@@ -772,7 +772,7 @@ class Agent:
         return ([""] + out) if out else []
 
     def _pulse_lines(self):
-        """Пульс команды: кто что проверил - видно, что агенты работают, даже когда нового нет."""
+        """Team pulse: who checked what - shows the agents are working even when there is nothing new."""
         try:
             t = self.team_status()
             out = ["", "🫀 команда"]
@@ -819,24 +819,24 @@ class Agent:
         lines += self._junk_lines()
         lines += self._pulse_lines()
         self.secretary.send_digest(lines)
-        try:                                     # копия сводки на ПК - чтобы её можно было разобрать без Telegram
+        try:                                     # copy of the summary on the PC - so it can be reviewed without Telegram
             with open(os.path.join(BASE, "digest_last.txt"), "w", encoding="utf-8") as f:
                 f.write(time.strftime("%Y-%m-%d %H:%M") + "\n" + "\n".join(str(x) for x in lines))
         except OSError:
             pass
         self.log("секретарь: дайджест отправлен")
 
-    # ---------- Сборщик наград: раз в день ----------
+    # ---------- Collector: once a day ----------
     def _collect_path(self):
         return os.path.join(BASE, "collector_state.json")
 
     def _launch_closed_picks(self, picks, force):
-        """Выбранные в приложении L2M-окна, которые закрыты: запускаем из Purple по очереди (если им ещё нужен прогон
-        и они не в офлайне). Остальные игры не запускаем - только уже открытые."""
+        """L2M windows selected in the app that are closed: launch them from Purple one by one (if they still need a run
+                and are not offline). Other games are not launched - only the already open ones."""
         try:
             from core.cycle import nick_key
             r = self.runner
-            for pg in [g for g in GAMES if plug(g).launch_picks_by_nick]:      # L2M: из шестерёнки Purple по нику
+            for pg in [g for g in GAMES if plug(g).launch_picks_by_nick]:      # L2M: from the Purple gear by nick
                 have = {nick_key(r.win_nick(pg, h)) for h in r.raw_clients(pg)}
                 miss = []
                 for g, n in picks:
@@ -846,13 +846,13 @@ class Agent:
                         continue
                     miss.append(n)
                 if miss:
-                    for n in miss:                              # вы выбрали окно сами - оно в игре снова онлайн, офлайн-метка снимается
+                    for n in miss:                              # you picked the window yourself - it is online in the game again, the offline mark is removed
                         if self.registry.is_off(pg, n):
                             self.log(f"запуск окон: {n} был в офлайне - запускаю по вашей кнопке, офлайн снимаю")
                             self.registry.set_offline(pg, n, None)
                     plug(pg).launch_picked(r, miss)
-            # RF / Vampir: закрытое окно выбранного аккаунта - запускаем из лаунчера (даже если прогон за сутки был: окно
-            # закрыто, значит запускать нужно; сам сбор наград потом пропустит «уже прогнанных», если нет «Всё равно»)
+            # RF / Vampir: a closed window of a selected account - launch it from the launcher (even if the day's run was done: the window
+            # is closed, so it must be launched; the reward collection itself will later skip "already run" ones unless "Anyway")
             for g in [g for g in GAMES if plug(g).launch_by_profile_slots]:
                 open_names = {nick_key(r.acc_name(g, h)) for h in r.raw_clients(g)}
                 want = {}
@@ -882,17 +882,17 @@ class Agent:
             json.dump({"last": time.strftime("%Y-%m-%d")}, f)
 
     def collect_tick(self):
-        """Умная очередь сбора: у каждого открытого окна - «долг» на игровые сутки. Как только агент свободен, цикл
-        завершён и окно открыто, оно собирается (только навыки в «Сам»). Неудача - повтор через 2 мин, всего 3 попытки,
-        потом уведомление в Telegram. Времени «после ЧЧ:ММ» нет: закрывает долг не по часам, а по готовности."""
-        if not self.cfg.get("collector", "time", fallback="").strip():      # пусто в config.ini - автосбор выключен
+        """Smart collection queue: every open window has a "debt" per game day. As soon as the agent is free, the cycle
+                is finished and the window is open, it is collected (only skills in "Self"). A failure is retried after 2 min, 3 attempts in total,
+                then a Telegram notification. There is no "after HH:MM" time: the debt is closed by readiness, not by the clock."""
+        if not self.cfg.get("collector", "time", fallback="").strip():      # empty in config.ini - auto-collection is off
             return
         if self.busy or not self.q.empty() or self.paused() or self.quiet_now():
             return
         if time.time() < getattr(self, "_queue_hold", 0):
-            return                              # вы остановили прогон (Pause/F12) - автосбор не лезет снова 30 минут
+            return                              # you stopped the run (Pause/F12) - auto-collection stays away for 30 minutes
         if getattr(self, "morning_pending", False) and win.uptime_seconds() < 3600:
-            return                              # ПК только включили: сначала утренний цикл заведёт окна, потом сбор
+            return                              # the PC was just switched on: the morning cycle brings up the windows first, then collection
         now = time.time()
         if now - getattr(self, "_debt_at", 0) < 30:
             return
@@ -932,11 +932,11 @@ class Agent:
 
     def team_loop(self):
         last_snap = 0.0
-        last_scout = time.time() - 6900       # первый просмотр объявлений через ~5 минут после запуска
+        last_scout = time.time() - 6900       # first look at announcements ~5 minutes after start
         while True:
             try:
                 self.pause_tick()
-                if time.time() - last_snap >= 60:          # раз в минуту - живая схема в приложении
+                if time.time() - last_snap >= 60:          # once a minute - live diagram in the app
                     last_snap = time.time()
                     gw = sum(len(self.runner.clients(g)) for g in GAMES)
                     self.health = pc_snapshot(gw)
@@ -952,7 +952,7 @@ class Agent:
                     for key, name in self.HEALTH_KEYS.items():
                         if key not in now_keys and key in self.secretary.st["sent"]:
                             self.secretary.resolved(key, f"{name}: снова в норме")
-                # Разведчик: объявления раз в N минут; после конца техработ - проверка окон
+                # Scout: announcements every N minutes; after maintenance ends - a window check
                 every = self.cfg.getint("team", "scout_every_min", fallback=120)
                 if every > 0 and time.time() - last_scout >= every * 60:
                     last_scout = time.time()
@@ -965,9 +965,9 @@ class Agent:
                         self.scout._save()
                         self.log(f"Разведчик: техработы {w['game']} закончились - запускаю проверку окон")
                         self.submit("check", "после техработ")
-                self.collect_tick()                      # Сборщик наград - раз в день после сброса
-                self.fixer.poll()                        # ваши ответы «Принять/Не менять» по картинкам-якорям
-                # приоритеты игр: в фоне - ниже обычного (система и агент не тормозят); «я играю» - обычный
+                self.collect_tick()                      # Collector - once a day after the reset
+                self.fixer.poll()                        # your "Accept/Keep" answers about anchor pictures
+                # game priorities: in the background - below normal (the system and the agent do not lag); "I'm playing" - normal
                 if self.cfg.get("resources", "priorities", fallback="on") != "off":
                     self.prio.apply(low=not self.paused())
                 hm = time.strftime("%H:%M")
@@ -989,7 +989,7 @@ class Agent:
     def hotkey_loop(self):
         user32 = ctypes.windll.user32
         if not user32.RegisterHotKey(None, 1, 0x4000, 0x7B):     # MOD_NOREPEAT, VK_F12
-            # F12 занята (например, Steam) - запасная клавиша Pause/Break, ею никто не пользуется
+            # F12 is taken (e.g. by Steam) - fallback key Pause/Break, nobody uses it
             if not user32.RegisterHotKey(None, 1, 0x4000, 0x13):
                 self.log("F12 и Pause заняты другими программами - останавливайте кнопкой «Стоп» в приложении", level="warn")
                 return
@@ -999,7 +999,7 @@ class Agent:
             if msg.message == 0x0312:
                 self.stop_all()
 
-    # ---------- утренний старт ----------
+    # ---------- morning start ----------
     def morning(self):
         up = win.uptime_seconds()
         if up < 150:
@@ -1014,13 +1014,13 @@ class Agent:
             if time.time() - t0 < 6:
                 self.log("подготовка: интернета нет, жду (до 10 минут)", level="warn")
             time.sleep(5)
-        if inputs.HUMAN["enabled"]:              # утренний старт не в одну и ту же секунду
+        if inputs.HUMAN["enabled"]:              # the morning start is not at the same second every day
             time.sleep(random.uniform(0, self.cfg.getint("human", "morning_max_sec", fallback=120)))
         self.wake_offline("утренний запуск")
         self.submit("full", "утренний автозапуск")
 
     def _simulate_collect(self):
-        """Тот же сбор, что идёт по расписанию в 08:05: без вас, только навыки в режиме «Сам»; день не отмечается."""
+        """The same collection that runs on schedule at 08:05: without you, only skills in "Self" mode; the day is not marked."""
         if not self.collector.has_auto():
             self.notify("🌅 Имитация утреннего сбора: нет навыков в режиме «Сам» - по расписанию сейчас ничего бы не запустилось "
                         "(переключите готовые навыки в «Сам» в приложении)")
@@ -1032,12 +1032,12 @@ class Agent:
         self.submit("collect", "имитация утреннего сбора")
 
     def wake_offline(self, why):
-        """Снять офлайн-кач со всех аккаунтов: полный цикл откроет их окна и доведёт до фарма. -> сколько снято."""
+        """Take all accounts out of offline farming: the full cycle opens their windows and brings them to farming. -> how many were released."""
         n, names = 0, []
         try:
             for g, nick, _slot in list(self.offline.accounts()):
                 if self.registry.is_off(g, nick):
-                    until = self.registry.offline(g).get(nick) or 0       # запомнить срок: не откроется окно - вернём офлайн
+                    until = self.registry.offline(g).get(nick) or 0       # remember the deadline: if the window does not open - put offline back
                     self.__dict__.setdefault("_woken", {})[(g, nick)] = until
                     self.registry.set_offline(g, nick, None)
                     self.offline.seen.pop((g, nick), None)
@@ -1051,8 +1051,8 @@ class Agent:
         return n
 
     def windows_state(self):
-        """{'игра|ник': открыто ли окно} по аккаунтам реестра (где это известно) - приложение показывает «окно закрыто»
-        вместо «фармит» (01.12: три L2M без окон выглядели как «все фармят»)."""
+        """{'game|nick': is the window open} per registry account (where known) - the app shows "window closed"
+                instead of "farming" (01.12: three L2M with no windows looked like "all farming")."""
         out = {}
         for g, nick, slot in list(self.offline.accounts()):
             p = self.offline.present(g, nick, slot)
@@ -1061,9 +1061,9 @@ class Agent:
         return out
 
     def restore_unopened_offline(self):
-        """После полного цикла: у кого окно так и не открылось (например, не хватило видеопамяти), игровой офлайн продолжает
-        идти - возвращаем отметку в приложении на остаток срока, а не оставляем «офлайн кончился». 01.12 утром так потерялись
-        L2M Thyone, Hanniba, Brinisbar."""
+        """After the full cycle: whoever's window never opened (e.g. not enough video memory), the in-game offline keeps
+                running - restore the mark in the app for the rest of the term instead of leaving "offline ended". On 01.12 morning
+                Several L2M accounts were lost this way."""
         woken = self.__dict__.pop("_woken", {})
         now = time.time()
         slots = {(g, n): sl for g, n, sl in self.offline.accounts()}
@@ -1078,7 +1078,7 @@ class Agent:
             self.notify("💤 Окна не открылись (не хватило ресурсов), они остались в офлайне до конца срока:\n" + "\n".join(back))
         return back
 
-    # ---------- трей ----------
+    # ---------- tray ----------
     def make_image(self):
         from PIL import Image, ImageDraw
         img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
@@ -1121,7 +1121,7 @@ class Agent:
               for g, title in games],
             it("⏹ Остановить запись", lambda: self.record_stop()))
         menu = pystray.Menu(
-            # --- запуск ---
+            # --- launch ---
             it("Полный цикл (3 игры)", lambda: self.submit("full", "вручную")),
             it("☀️ Вывести из офлайна и запустить полный цикл", lambda: threading.Thread(
                 target=lambda: (self.wake_offline("вручную"), self.submit("full", "вывод из офлайна")), daemon=True).start()),
@@ -1132,7 +1132,7 @@ class Agent:
             it("Только одна игра", pystray.Menu(
                 *[it(title, (lambda g: lambda: self.submit(g, "вручную"))(g)) for g, title in games])),
             pystray.Menu.SEPARATOR,
-            # --- навыки, офлайн, пауза ---
+            # --- skills, offline, pause ---
             it("🌅 Утренний прогон на одном окне (все навыки)", morning),
             it("Навыки", pystray.Menu(
                 it("Проверить навык на одном окне", check_skill),
@@ -1146,7 +1146,7 @@ class Agent:
                 it("на 4 часа", lambda: self.set_pause(4)),
                 it("снять паузу", lambda: self.set_pause(0)))),
             pystray.Menu.SEPARATOR,
-            # --- сервис ---
+            # --- service ---
             it("Telegram", pystray.Menu(
                 it("Прислать сводку сейчас", bg(self.send_digest)),
                 it("Отправить бэкап базы сейчас", bg(self.backup.run)))),
@@ -1157,7 +1157,7 @@ class Agent:
                 it("Открыть журнал", lambda: os.startfile(os.path.join(BASE, "v3_log.txt"))),
                 it("Открыть папку снимков", lambda: os.startfile(os.path.join(BASE, "shots"))))),
             pystray.Menu.SEPARATOR,
-            # --- управление ---
+            # --- control ---
             it("Остановить текущий прогон (F12)", lambda: self.log.stop_flag.set()),
             it("Применить обновления (сервер, приложение, агент)",
                lambda: (self.deployer.request(reason="из трея"), self.notify("🔄 Обновление: применю, как только агент освободится"))),
@@ -1169,8 +1169,8 @@ class Agent:
         self.icon.run()
 
     def _tray_menu_loop(self):
-        """Списки окон в подменю трея pystray строит один раз и кэширует. Окна, которые вы открыли сами, в них не попадали
-        (01.12). Раз в 5 с сверяем набор окон игр и, если он изменился, пересобираем меню."""
+        """pystray builds the window lists in the tray submenu once and caches them. Windows you opened yourself were not in them
+                (01.12). Every 5 s we compare the set of game windows and rebuild the menu if it changed."""
         last = None
         while True:
             time.sleep(5)
@@ -1183,14 +1183,14 @@ class Agent:
             except Exception:
                 pass
 
-    # ---------- офлайн-кач: отправить окна в офлайн ----------
+    # ---------- offline farming: send windows offline ----------
     def _read_left_missing(self, force=False, games=None):
-        """Настоящий остаток офлайна RF/Vampir - для аккаунтов, у которых его нет или он старше 20 ч.
-        06.12: читали ТОЛЬКО в утреннем цикле; утро зависло, дозапуски из приложения не читали - весь день «≈8 ч»."""
+        """The real offline reserve of RF/Vampir - for accounts that have none or whose value is older than 20 h.
+                06.12: it was read ONLY in the morning cycle; the morning hung, app-triggered launches did not read it - "≈8 h" all day."""
         try:
             acc = self._open_accounts()
             want = {}
-            for g in [g for g in GAMES if plug(g).reads_offline_left]:       # RF, Vampir: остаток виден только в окне игры
+            for g in [g for g in GAMES if plug(g).reads_offline_left]:       # RF, Vampir: the reserve is visible only in the game window
                 if games is not None and g not in games:
                     continue
 
@@ -1208,7 +1208,7 @@ class Agent:
             self.log(f"запас офлайна: чтение не вышло ({e!r})", level="warn")
 
     def _open_accounts(self):
-        """Открытые окна включённых аккаунтов: g -> [(ник приложения, окно)], L2M - в порядке очереди."""
+        """Open windows of enabled accounts: g -> [(app nick, window)], L2M in queue order."""
         out = {}
         for g in GAMES:
             lst = []
@@ -1216,10 +1216,10 @@ class Agent:
                 if self.registry.is_off(g, nick):
                     continue
                 h = None
-                if not plug(g).title_has_nick:                # RF: ника в заголовке нет
+                if not plug(g).title_has_nick:                # RF: there is no nick in the title
                     ws_ = self.runner.raw_clients(g)
                     from core.cycle import nick_key as nk_
-                    # карта запуска знает только окна, открытые агентом; окно, открытое вами, опознаётся как в сборщике
+                    # the launch map knows only windows opened by the agent; a window you opened is recognised as in the Collector
                     h = self.runner.map_window(g, nick, ws_) or next(
                         (w for w in ws_ if nk_(self.runner.acc_name(g, w)) == nk_(nick)), None)
                 else:
@@ -1239,12 +1239,12 @@ class Agent:
             self.registry.set_offline_left(g, nick, left_min)
         self.registry.set_offline(g, nick, hours, "отправлено агентом" + (f", запас {left_min // 60} ч {left_min % 60} мин" if left_min else ""))
 
-    # ---------- запись показом ----------
+    # ---------- recording by demonstration ----------
     def record_start(self, game, skill=None):
         if self.recorder.active:
             self.notify("🎬 Запись уже идёт - сначала «Остановить запись».")
             return
-        self.set_pause(1, "запись показом")        # агент не трогает игры, пока вы показываете (текущий прогон - стоп)
+        self.set_pause(1, "запись показом")        # the agent does not touch the games while you demonstrate (current run - stop)
         threading.Thread(target=self.recorder.start, args=(game, skill), daemon=True).start()
 
     def record_stop(self):
@@ -1252,14 +1252,14 @@ class Agent:
                          daemon=True).start()
 
     def _skill_windows(self, g, skill):
-        """Подменю трея: открытые окна игры по нику - выбрать, на каком проверить навык."""
+        """Tray submenu: open game windows by nick - pick the one to test a skill on."""
         import pystray
         try:
             names = [self.runner.acc_name(g, h) for h in self.runner.raw_clients(g)]
         except Exception:
             names = []
         closed = []
-        if plug(g).launch_picks_by_nick and skill == "morning":   # утренний прогон умеет сам запустить закрытое окно
+        if plug(g).launch_picks_by_nick and skill == "morning":   # the morning run can launch a closed window by itself
             try:
                 for r in self.registry._game_rows0(g):
                     n = r.get("nickname")
@@ -1278,7 +1278,7 @@ class Agent:
 
     def _test_skill(self, g, skill, nick, closed=False):
         if closed and skill == "morning":
-            # закрытое окно: запуск лаунчером игры + полный прогон (как кнопка в приложении, «всё равно»)
+            # closed window: launch via the game launcher + full run (like the button in the app, "anyway")
             self.notify(f"🌅 Утренний прогон на окне {nick}: окно закрыто - запускаю его, потом награды")
             self.pick_jobs.append({"picks": [(g, nick)], "force": True})
             self.submit("collect_pick", f"утренний прогон (запуск окна) · {nick}")
@@ -1298,7 +1298,7 @@ class Agent:
         self.submit("collect", f"проверка навыка {skill} · {nick}")
 
     def _exit_now(self, icon=None):
-        """«Выход» из трея: гасим значок и точно завершаем процесс (фоновые потоки иначе держат его живым)."""
+        """"Exit" from the tray: remove the icon and end the process for sure (background threads would otherwise keep it alive)."""
         self.log("выход из трея")
         try:
             self.log.stop_flag.set()
@@ -1312,10 +1312,10 @@ class Agent:
         threading.Timer(2.0, lambda: os._exit(0)).start()
 
     def _quit(self):
-        """Выход для перезапуска деплоером (новый агент запускает restart.py)."""
+        """Exit for a restart by the deployer (the new agent runs restart.py)."""
         self.log.stop_flag.set()
         if self.statesync:
-            self.statesync.stop()                   # память - обратно в v3
+            self.statesync.stop()                   # memory - back to v3
         if self.icon:
             self.icon.stop()
         else:
@@ -1330,7 +1330,7 @@ class Agent:
                 self.log(f"деплой: ошибка {e!r}", level="error")
 
     def _hang_restart(self, gap):
-        """Прогон молчит 15 мин: поток завис (так 06.12 Vampir висел 2 ч) - перезапускаем агента, раньше это делал только человек."""
+        """The run is silent for 15 min: the thread hung (that is how Vampir hung for 2 h on 06.12) - restart the agent, before only a human did that."""
         if getattr(self, "_hang_restarting", False):
             return
         self._hang_restarting = True
@@ -1338,30 +1338,30 @@ class Agent:
         self.restart_self()
 
     def restart_self(self):
-        """Перезапуск через задачу «GameLauncher v3 RESTART» (создаётся setup_quick_start.bat): закроет этого агента
-        и запустит нового, без окон и подтверждений."""
+        """Restart through the "GameLauncher v3 RESTART" task (created by setup_quick_start.bat): closes this agent
+                and starts a new one, with no windows and no confirmations."""
         self.log("перезапуск агента из трея")
         self.log.stop_flag.set()
         if self.statesync:
-            self.statesync.push()                   # память - в v3 до перезапуска
+            self.statesync.push()                   # memory - into v3 before the restart
         try:
             subprocess.Popen(["schtasks", "/run", "/tn", "GameLauncher v4 RESTART"], creationflags=0x08000000)
         except Exception as e:
             self.log(f"перезапуск не удался ({e!r}) - запустите setup_quick_start.bat один раз", level="error")
 
     def start(self, morning):
-        self.morning_pending = bool(morning)       # утренний цикл ещё не прошёл - сбор наград ждёт его конца
+        self.morning_pending = bool(morning)       # the morning cycle has not finished yet - reward collection waits for its end
         def _ollama():
             try:
                 self.ai.ensure_running(self.log)
             except Exception as e:
                 self.log(f"ИИ: не удалось запустить Ollama ({e!r})", level="warn")
-        # в фоне: после включения ПК ждём автозагрузку Ollama до 3 минут - агент при этом уже работает
+        # in the background: after the PC is switched on we wait up to 3 minutes for Ollama to autostart - the agent is already working meanwhile
         threading.Thread(target=_ollama, daemon=True).start()
         self.log(f"=== агент v3 запущен (OCR: {'есть' if self.ocr.available else 'нет'}, приложение: "
                  f"{'подключено' if self.api.enabled else 'нет токена'}, Telegram: {'есть' if self.tg.token else 'нет'}, "
                  f"ИИ: {self.ai.status()[1]}) ===")
-        def _skills():                      # список навыков - в приложение при старте (раньше - только при прогоне сборщика)
+        def _skills():                      # skill list - to the app at start (before - only during a Collector run)
             try:
                 time.sleep(6)
                 self.collector.load_skills()
@@ -1379,7 +1379,7 @@ class Agent:
         for fn in (self.worker, self.poll_loop, self.watchdog_loop, self.hotkey_loop, self.team_loop, self.offline.loop,
                    self.deploy_loop, self.check_wait_loop, self.offline_schedule_loop):
             threading.Thread(target=fn, daemon=True).start()
-        # агент обновили (код/картинки поменялись) - Тестировщик проверяет сохранённые экраны
+        # the agent was updated (code/pictures changed) - the Tester checks the saved screens
         threading.Thread(target=lambda: (time.sleep(60), self.tester.check_on_start()), daemon=True).start()
         def _backfill():
             time.sleep(90)
@@ -1401,7 +1401,7 @@ if __name__ == "__main__":
     try:
         Agent().start("--morning" in sys.argv)
     except Exception:
-        # pythonw без консоли: ошибку запуска пишем в файл, иначе её не увидеть
+        # pythonw has no console: write the startup error to a file, otherwise it cannot be seen
         with open(os.path.join(BASE, "v3_crash.txt"), "a", encoding="utf-8") as f:
             f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n" + traceback.format_exc() + "\n")
         ctypes.windll.user32.MessageBoxW(None, "Агент v4 не запустился. Подробности: v4\\v3_crash.txt", "Игры v4", 0x10)

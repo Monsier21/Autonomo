@@ -1,7 +1,7 @@
-"""Плёнка проверочного прогона: пока навык проверяется на одном окне, агент раз в секунду сохраняет уменьшенный
-кадр окна и отмечает каждое нажатие (где и почему). Claude видит весь прогон как видео - что всплыло, куда ушло
-нажатие, когда игра отреагировала, - а не только снимок «до» каждого шага.
-Папка: shots/film_<время>_<ник>/ (кадры 0001.jpg..., index.json с отметками и журналом). Хранится 7 дней, как снимки."""
+"""Check-run film: while a skill is being checked on one window, the agent saves a shrunken window
+frame once a second and marks every press (where and why). Claude sees the whole run as a video - what popped up, where the
+press went, when the game reacted - and not only the "before" snapshot of each step.
+Folder: shots/film_<time>_<nick>/ (frames 0001.jpg..., index.json with marks and the journal). Kept 7 days, like snapshots."""
 import datetime as dt
 import json
 import os
@@ -10,8 +10,8 @@ import time
 
 
 def analyze(d):
-    """Разбор плёнки по скорости: [(потеря с, время, нажатие, реакция, готово, след)] и общее время.
-    Потеря = от «экран готов» до следующего действия сверх ~0,8 с (нормальная цена решения)."""
+    """Film analysis by speed: [(loss s, time, press, reaction, ready, trace)] and total time.
+        Loss = from "screen ready" to the next action beyond ~0.8 s (the normal price of a decision)."""
     import numpy as np
     from PIL import Image
     from .pace import local_diff, sig
@@ -80,7 +80,7 @@ class Film:
             time.sleep(max(0.05, self.every - (time.time() - t)))
 
     def mark(self, x, y, why):
-        """Нажатие: доли окна (на кадре плёнки - тот же угол) и причина."""
+        """A press: window fractions (on a film frame - the same corner) and the reason."""
         if not self.active:
             return
         try:
@@ -96,7 +96,7 @@ class Film:
         self.active = False
         time.sleep(self.every + 0.2)
         logs = []
-        try:                                   # журнал за время плёнки - рядом с кадрами
+        try:                                   # the journal for the film's duration - next to the frames
             t0, t1 = dt.datetime.fromtimestamp(self.t0), dt.datetime.now()
             p = os.path.join(self.log.logdir, t0.strftime("%Y-%m-%d") + ".jsonl")
             for line in open(p, encoding="utf-8"):
@@ -110,7 +110,7 @@ class Film:
             json.dump({"started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.t0)),
                        "frames": self.frames, "marks": self.marks, "log": logs}, f, ensure_ascii=False, indent=1)
         self.log(f"плёнка прогона: {len(self.frames)} кадров, {len(self.marks)} нажатий - {self.dir}")
-        try:                                    # сам разбор: где ждали зря (для улучшения навыка)
+        try:                                    # the analysis itself: where we waited in vain (for improving the skill)
             rows, end = analyze(self.dir)
             lost = sum(r[0] for r in rows)
             worst = sorted(rows, reverse=True)[:3]

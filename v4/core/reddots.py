@@ -1,8 +1,8 @@
-"""Поиск красных точек-уведомлений («тут есть что забрать») на снимке окна - без нейросети, по цвету и форме.
+"""Search for red notification dots ("there is something to collect") on a window snapshot - without a neural network, by colour and shape.
 
-Красная точка в мобильных MMO - маленький яркий почти круглый красный кружок (часто с белой цифрой или «!»).
-Признаки: ярко-красный цвет, размер в разумных пределах, форма близка к кругу (заполненность рамки ~ pi/4),
-вокруг - не красное (это отсекает полоски здоровья, красный текст и большие красные кнопки).
+A red dot in mobile MMOs is a small bright almost round red circle (often with a white digit or "!").
+Signs: bright red colour, size within reason, a shape close to a circle (box fill ~ pi/4),
+not red around (this rules out health bars, red text and large red buttons).
 """
 import numpy as np
 
@@ -14,7 +14,7 @@ def red_mask(a, rmin=150, gmax=75, bmax=80, dom=110):
     return (r >= rmin) & (g <= gmax) & (b <= bmax) & (r - np.maximum(g, b) >= dom)
 
 
-# Цвет точки-уведомления в каждой игре (точки залиты ровным цветом) - снят с ваших снимков.
+# Notification dot colour in each game (the dots are filled with a flat colour) - taken from your snapshots.
 COLORS = RED_DOT
 
 
@@ -24,7 +24,7 @@ def color_mask(a, color, tol=22):
 
 
 def components(mask, max_px=200000):
-    """Связные области маски (4-соседство): [(x0, y0, x1, y1, площадь)]. Без scipy."""
+    """Connected areas of the mask (4-neighbourhood): [(x0, y0, x1, y1, area)]. Without scipy."""
     ys, xs = np.nonzero(mask)
     if len(ys) == 0 or len(ys) > max_px:
         return []
@@ -52,10 +52,10 @@ def components(mask, max_px=200000):
 
 
 def find_dots(a, dmin=12, dmax=40, scale=1.0, exclude=(), game=None):
-    """a - картинка H x W x 3 (RGB). Возвращает [(cx, cy, d)] - центры и диаметры красных точек.
-    scale - во сколько раз окно больше/меньше эталона 2560 по ширине (размеры точек масштабируются).
-    exclude - зоны, где точек-уведомлений не бывает (мини-карта, полоска здоровья, ники над героями):
-    [(x0, y0, x1, y1)] в долях ширины/высоты картинки."""
+    """a - a picture H x W x 3 (RGB). Returns [(cx, cy, d)] - centres and diameters of the red dots.
+        scale - how many times the window is larger/smaller than the 2560-wide reference (dot sizes are scaled).
+        exclude - zones where notification dots never occur (minimap, health bar, nicks over heroes):
+        [(x0, y0, x1, y1)] in fractions of the picture width/height."""
     dmin, dmax = dmin * scale, dmax * scale
     m = color_mask(a, COLORS[game]) if game in COLORS else red_mask(a)
     dots = []
@@ -63,12 +63,12 @@ def find_dots(a, dmin=12, dmax=40, scale=1.0, exclude=(), game=None):
         w, h = x1 - x0 + 1, y1 - y0 + 1
         if not (dmin <= w <= dmax and dmin <= h <= dmax):
             continue
-        if not 0.75 <= w / h <= 1.33:                 # круг, а не полоска
+        if not 0.75 <= w / h <= 1.33:                 # a circle, not a strip
             continue
         fill = n / (w * h)
-        if not 0.45 <= fill <= 0.95:                  # круг ~0.78; с белой цифрой внутри меньше
+        if not 0.45 <= fill <= 0.95:                  # a circle ~0.78; with a white digit inside, less
             continue
-        # кольцо вокруг почти без красного - это отдельная точка, а не кусок большой красной области
+        # the ring around is almost without red - this is a separate dot, not a piece of a large red area
         pad = max(3, int(w * 0.35))
         X0, Y0 = max(x0 - pad, 0), max(y0 - pad, 0)
         X1, Y1 = min(x1 + pad + 1, m.shape[1]), min(y1 + pad + 1, m.shape[0])
@@ -80,7 +80,7 @@ def find_dots(a, dmin=12, dmax=40, scale=1.0, exclude=(), game=None):
         if any(ex0 * W <= cx <= ex1 * W and ey0 * H <= cy <= ey1 * H for ex0, ey0, ex1, ey1 in exclude):
             continue
         dots.append((cx, cy, max(w, h)))
-    # строка красного текста даёт цепочку похожих «точек» на одной высоте - это не уведомления
+    # a line of red text gives a chain of similar "dots" at one height - they are not notifications
     out = []
     for d in dots:
         row = [e for e in dots if abs(e[1] - d[1]) <= d[2] * 0.4 and abs(e[0] - d[0]) <= d[2] * 4.5 and e is not d]

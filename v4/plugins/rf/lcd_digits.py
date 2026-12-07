@@ -1,8 +1,8 @@
-"""Цифры «электронного» шрифта RF (остаток офлайна «⧗06:09:16»): белые квадратные цифры без засечек.
-OCR их не читает (07.12: пусто на всех попытках) - разбираем сами: делим по столбцам на знаки, у каждого знака
-смотрим 7 сегментов (верх, середина, низ, четыре боковых) - как на электронных часах. Боковые сегменты меряем
-ближе к середине высоты: у этого шрифта скруглённые углы и «хвостики» (у 2, 3, 5 короткие засечки слева, у 6 справа сверху),
-07.12 кадры Brinisbar 06:09:16 и Hanniba 06:25:35."""
+"""Digits of the RF "electronic" font (the offline remainder "⧗06:09:16"): white square digits without serifs.
+OCR does not read them (07.12: empty on all attempts) - we parse them ourselves: split by columns into characters, for each character
+we look at 7 segments (top, middle, bottom, four side ones) - as on an electronic clock. Side segments are measured
+closer to mid-height: this font has rounded corners and "tails" (2, 3, 5 have short serifs on the left, 6 on the top right),
+07.12 frames, test accounts 06:09:16 and 06:25:35."""
 import numpy as np
 
 SEG = {"abcdef": "0", "bc": "1", "abdeg": "2", "abcdg": "3", "bcfg": "4", "acdfg": "5", "acdefg": "6",
@@ -16,7 +16,7 @@ def white_mask(arr, thr=215, sat=50):
 
 
 def _glyphs(m):
-    """[(x0, x1, y0, y1)] знаков слева направо (разрыв - пустой столбец)."""
+    """[(x0, x1, y0, y1)] characters from left to right (a gap is an empty column)."""
     cols = m.any(axis=0)
     out, x = [], 0
     n = len(cols)
@@ -55,7 +55,7 @@ def _seg(g):
 
 
 def read(arr, thr=215):
-    """Кусок экрана (HxWx3) -> «06:09:16» или None. Двоеточия - маленькие знаки (ниже половины высоты цифр)."""
+    """A screen piece (HxWx3) -> "06:09:16" or None. Colons are small characters (below half of the digit height)."""
     m = white_mask(arr, thr)
     gl = _glyphs(m)
     if not gl:
@@ -68,10 +68,10 @@ def read(arr, thr=215):
         g = m[y0:y1, x0:x1]
         rows = g.any(axis=1)
         if (x1 - x0) < H * 0.45 and (not rows.all() or (y1 - y0) < H * 0.6):
-            out += ":"                                   # две точки одна над другой (между ними пусто)
+            out += ":"                                   # two dots one above the other (empty between them)
             continue
         if (x1 - x0) < H * 0.45:
-            out += "1"                                   # узкий сплошной знак
+            out += "1"                                   # a narrow solid character
             continue
         d = SEG.get(_seg(g))
         if d is None:

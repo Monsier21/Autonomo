@@ -1,16 +1,16 @@
-"""Запись показом: вы один раз проходите сбор наград в окне игры, агент записывает каждое ваше действие.
+"""Recording by demonstration: you go through reward collection once in the game window, the agent records each of your actions.
 
-Для каждого нажатия в окне выбранной игры сохраняется:
-  * снимок окна в момент нажатия (до того, как игра на него отреагировала);
-  * картинка самой кнопки (вырезка вокруг точки) - по ней агент потом найдёт кнопку;
-  * точка нажатия: в пикселях окна и в долях ширины/высоты;
-  * текст экрана (OCR Windows) со словами и координатами, и слова рядом с точкой;
-  * была ли рядом красная точка-уведомление;
-  * протяжки (зажал-провёл), удержания (нажал и держал > 0,6 с), правый клик, любые клавиши (Esc, I, Enter...)
-    - тоже шаги; в конце - снимок итогового экрана (как выглядит «готово»).
-Записываются действия только в ОДНОМ окне - в котором был первый клик. Колесо мыши не записывается: листайте протяжкой.
-Всё лежит в training/recordings/<игра>_<дата-время>/ : steps.json + картинки. Ничего не нажимает сам.
-Пока идёт запись, агент на паузе «я играю» (никаких своих прогонов, чтобы не мешать вам).
+For each press in the selected game's window it saves:
+  * a window snapshot at the moment of the press (before the game reacted to it);
+  * a picture of the button itself (a crop around the point) - the agent later finds the button by it;
+  * the press point: in window pixels and in fractions of width/height;
+  * the screen text (Windows OCR) with words and coordinates, and the words near the point;
+  * whether a red notification dot was near;
+  * drags (press-move), holds (pressed and held > 0.6 s), right click, any keys (Esc, I, Enter...)
+    - also steps; at the end - a snapshot of the final screen (what "done" looks like).
+Actions are recorded only in ONE window - the one with the first click. The mouse wheel is not recorded: scroll by dragging.
+Everything lies in training/recordings/<game>_<date-time>/ : steps.json + pictures. It presses nothing itself.
+While recording, the agent is on the "I'm playing" pause (no runs of its own so as not to disturb you).
 """
 import ctypes
 import ctypes.wintypes as wt
@@ -23,10 +23,10 @@ import time
 from . import reddots
 from .layout import OCR_SCALE, TITLE
 
-user32 = ctypes.windll.user32 if hasattr(ctypes, "windll") else None   # тесты - не на Windows
+user32 = ctypes.windll.user32 if hasattr(ctypes, "windll") else None   # tests - not on Windows
 VK_LBUTTON, VK_RBUTTON, VK_ESCAPE = 0x01, 0x02, 0x1B
-HOLD_SEC = 0.6                 # дольше - это удержание, а не клик
-# клавиши: всё, кроме кнопок мыши и самих Shift/Ctrl/Alt (они пишутся вместе с основной клавишей)
+HOLD_SEC = 0.6                 # longer - this is a hold, not a click
+# keys: everything except mouse buttons and Shift/Ctrl/Alt themselves (they are written together with the main key)
 KEYS = [k for k in range(0x08, 0xFF) if k not in (0x10, 0x11, 0x12, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5)]
 KEY_NAMES = {0x08: "Backspace", 0x09: "Tab", 0x0D: "Enter", 0x1B: "Esc", 0x20: "Space", 0x25: "←", 0x26: "↑",
              0x27: "→", 0x28: "↓", 0x2E: "Delete"}
@@ -59,7 +59,7 @@ def _root_at(x, y):
 
 
 class Recorder:
-    MAX_MIN = 20                 # запись сама остановится через 20 минут
+    MAX_MIN = 20                 # the recording stops by itself after 20 minutes
 
     def __init__(self, runner, ctx, log, notify, base):
         self.r, self.ctx, self.log, self.notify = runner, ctx, log, notify
@@ -70,19 +70,19 @@ class Recorder:
         self.steps = []
         self.q = queue.Queue()
 
-    # ---------- управление ----------
+    # ---------- control ----------
     def start(self, game, skill=None):
         if self.active:
             self.notify(f"🎬 Запись уже идёт ({TITLE[self.game]}) - сначала остановите её в трее.")
             return False
         self.game, self.skill = game, skill
-        self.final = None                    # итоговый кадр - только этой записи
+        self.final = None                    # the final frame - of this recording only
         self.dir = os.path.join(self.root, f"{game}_{skill or 'all'}_{time.strftime('%Y%m%d_%H%M%S')}")
         os.makedirs(self.dir, exist_ok=True)
         self.steps = []
-        self.lock_h = None               # окно, в котором был первый клик - пишем только его
+        self.lock_h = None               # the window with the first click - only it is recorded
         self.other_told = False
-        try:                              # окна - на стандартные места: координаты шагов совпадут с прогонами
+        try:                              # windows to standard places: the step coordinates will match the runs
             for h in self.r.raw_clients(game):
                 self.r.games[game].normalize(self.r.win, h)
         except Exception as e:
@@ -108,7 +108,7 @@ class Recorder:
         self.active = False
         self.q.put(None)
         t0 = time.time()
-        while not self.q.empty() and time.time() - t0 < 60:     # дописать последние шаги
+        while not self.q.empty() and time.time() - t0 < 60:     # write the last steps
             time.sleep(0.3)
         self._final_shot()
         self.log(f"запись показом: разбираю {len(self.steps)} шагов (кнопки, текст, красные точки)...")
@@ -123,7 +123,7 @@ class Recorder:
         self.notify(f"🎬 Запись {TITLE[self.game]} закончена ({why}): шагов {n}. "
                     "Напишите Claude «смотри запись» - он соберёт по ней сценарий.")
 
-    # ---------- слежение за мышью и Esc ----------
+    # ---------- mouse and Esc tracking ----------
     def _watch(self):
         was_btn = was_rbtn = False
         down = {}
@@ -148,7 +148,7 @@ class Recorder:
                 if b and not was:
                     x, y = _cursor()
                     h = _root_at(x, y)
-                    # снимок сразу при нажатии - экран ещё «до»
+                    # a snapshot right at the press - the screen is still "before"
                     down[right] = (x, y, h, time.time(), self.ctx.grab()) if self._mine(h, wins) else None
                 if not b and was and down.get(right):
                     x2, y2 = _cursor()
@@ -159,7 +159,7 @@ class Recorder:
                     self.q.put({"kind": kind, "x": x, "y": y, "x2": x2, "y2": y2, "h": h, "t": t, "scr": scr,
                                 "dur": round(dur, 2)})
                     down[right] = None
-            # клавиши - реже (раз в 20 мс): нажатие короче не бывает
+            # keys - less often (every 20 ms): a press is never shorter
             if time.time() - t_keys > 0.02:
                 t_keys = time.time()
                 fg = user32.GetForegroundWindow()
@@ -178,7 +178,7 @@ class Recorder:
             time.sleep(0.004)
 
     def _mine(self, h, wins):
-        """Действие в «своём» окне: первое окно игры, в котором вы кликнули. Клик в другом окне - не пишем."""
+        """An action in "its own" window: the first game window you clicked. A click in another window is not recorded."""
         if h not in wins:
             return False
         if self.lock_h is None:
@@ -190,7 +190,7 @@ class Recorder:
         return h == self.lock_h
 
     def _final_shot(self):
-        """Итоговый экран после последнего действия - по нему агент поймёт, как выглядит «готово»."""
+        """The final screen after the last action - the agent understands from it what "done" looks like."""
         if not self.lock_h:
             return
         try:
@@ -200,7 +200,7 @@ class Recorder:
         except Exception as e:
             self.log(f"запись показом: итоговый экран не снят ({e!r})", level="warn")
 
-    # ---------- сохранение шага (OCR и файлы - в отдельном потоке, мышь не тормозит) ----------
+    # ---------- saving a step (OCR and files - in a separate thread, the mouse does not lag) ----------
     def _saver(self):
         while True:
             st = self.q.get()
@@ -212,8 +212,8 @@ class Recorder:
                 self.log(f"запись показом: шаг не сохранён ({e!r})", level="warn")
 
     def _save(self, st):
-        """Во время записи - только снимок окна и точка (быстро). Остальное - _analyse после остановки:
-        тяжёлый разбор во время записи занимал Python, и часть ваших кликов терялась."""
+        """While recording - only a window snapshot and the point (fast). The rest - _analyse after stopping:
+                heavy analysis during recording kept Python busy and some of your clicks were lost."""
         n = len(self.steps) + 1
         wx, wy, ww, wh = self.r.win.rect(st["h"])
         scr = st["scr"]
@@ -240,19 +240,19 @@ class Recorder:
             self._dump()
 
     def _analyse(self, step):
-        """После записи: кнопка (вырезка), красные точки рядом, текст экрана - по сохранённому снимку."""
+        """After recording: the button (crop), red dots nearby, the screen text - from the saved snapshot."""
         from PIL import Image
         win_img = Image.open(os.path.join(self.dir, step["image"])).convert("RGB")
         ww, wh = win_img.size
         name = step["image"][:-4]
         if "px" in step:
             rx, ry = step["px"]
-            # кнопка: вырезка вокруг точки (по ней агент будет искать кнопку на экране)
+            # button: a crop around the point (the agent will search for the button on the screen by it)
             r = max(40, int(ww * 0.03))
             crop = win_img.crop((max(0, rx - r), max(0, ry - r), min(ww, rx + r), min(wh, ry + r)))
             crop.save(os.path.join(self.dir, name + "_btn.png"))
             step["btn"] = name + "_btn.png"
-            # красная точка рядом (до ~5% ширины)
+            # red dot nearby (up to ~5% of the width)
             try:
                 import numpy as np
                 a = np.asarray(win_img).astype("int16")
@@ -263,7 +263,7 @@ class Recorder:
                 step["red_dots_all"] = len(dots)
             except Exception:
                 pass
-        # текст экрана со словами
+        # screen text with words
         ocr = self.ctx.ocr
         if ocr and ocr.available:
             words = []

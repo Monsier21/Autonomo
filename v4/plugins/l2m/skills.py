@@ -1,4 +1,4 @@
-"""Сборщик, Lineage2M: карты и души, алхимия, магазин адены. Методы подмешиваются в Collector."""
+"""Collector, Lineage2M: cards and souls, alchemy, the adena shop. The methods are mixed into the Collector."""
 from core.collector_common import (CANCEL, OCR_SCALE, SectionStop, TUNING, json, np, os, re, time)
 from plugins.l2m.layout import L2M_BAG, L2M_SHOP_ICON
 from plugins.l2m.alchemy_rules import ALCH, ALCH_PLUS6_AS_JEWEL, ALCH_RESET_LEFTOVER, ALCH_TARGETS, JEWEL_RX, L2M_SHOP_SUBS, NOT_GEAR_RX, WEAPON_RX
@@ -16,9 +16,9 @@ class L2MMixin:
             self.back("l2m", h, 3)
             return 0
     def l2m_cards(self, h, nick, items=(CARDS,)):
-        """Открытие карт и душ L2M (записи 29.11) за ОДИН заход в сумку: значок сумки -> поиск «Карта» (остаются
-        только карты, где бы они ни лежали) -> первая клетка двойным щелчком -> экраны призыва до «Выход» -> пока
-        не кончатся -> в том же поле «Душ» -> души (пропуская «соски») -> сумка закрывается один раз."""
+        """Opening L2M cards and souls (recordings 29.11) in ONE bag visit: bag icon -> search "Card" (only
+                cards remain wherever they lie) -> the first cell by double click -> summon screens up to "Exit" -> until
+                they run out -> in the same field "Souls" -> souls (skipping the "soulshots") -> the bag closes once."""
         g = "l2m"
         where0 = f"открытие {items[0][1]}"
         if not self.click(*self._at(h, L2M_BAG["icon"]), f"L2M {nick}: сумка (значок вверху)", g, h, where0, "сумка", "nav"):
@@ -36,16 +36,16 @@ class L2MMixin:
             self._word_empty = False
             n = self._open_word(h, nick, word, what)
             if n is None:
-                # 01.12 08:30: после «Сезонного пропуска» раздел остался открытым, значок сумки не сработал и «Карта» печаталась
-                # в пустоту. Один повтор: закрыть разделы, нажать значок сумки ещё раз (только после настоящей неудачи - счётчик
-                # мест читается не всегда, по нему «сумка не открылась» не решаем)
+                # 01.12 08:30: after the "Season pass" the section stayed open, the bag icon did not work and "Card" was typed
+                # into the void. One retry: close the sections, press the bag icon once more (only after a real failure - the cell
+                # counter is not always read, so we do not decide "bag did not open" by it)
                 self.log(f"сборщик: L2M {nick} - «{word}» не ввелось: закрываю разделы и открываю сумку заново (одна попытка)",
                          level="warn")
                 self.back(g, h, 3)
                 self.click(*self._at(h, L2M_BAG["icon"]), f"L2M {nick}: сумка (значок вверху, повтор)", g, h, where0, "сумка", "nav")
                 self.log.sleep(1.0)
                 n = self._open_word(h, nick, word, what)
-            if n is None:                                   # поиск не ввёлся и со второго раза - дальше не идём
+            if n is None:                                   # the search was not entered even the second time - we go no further
                 self._verify(g, h, nick, f"{what}: открыть все", False, f"«{word}» не ввелось в поиск сумки")
                 break
             empties += 1 if self._word_empty else 0
@@ -54,7 +54,7 @@ class L2MMixin:
                          f"открыто {n}, но пустой поиск не подтверждён" + (" (сумка полна)" if getattr(self, "_bag_full", False) else ""))
             total += n
         if empties == len(items) and not getattr(self, "_bag_full", False):
-            self.packs_mark(nick, tuple(w for w, _ in items))   # карт/душ в сумке больше нет - запоминаем
+            self.packs_mark(nick, tuple(w for w, _ in items))   # there are no more cards/souls in the bag - remember it
         cnt = self._bag_count(h) or cnt
         if cnt:
             self._bag_free = cnt[1] - cnt[0]
@@ -64,7 +64,7 @@ class L2MMixin:
         self.nap(1.0)
         return total
     def _bag_settle(self, h, timeout=None):
-        """Ждать, пока список предметов сумки перестанет меняться (два кадра подряд почти одинаковы). Обычно 0.3-0.5 с."""
+        """Wait until the bag item list stops changing (two consecutive frames are almost the same). Usually 0.3-0.5 s."""
         timeout = timeout or TUNING["settle_timeout"]
         try:
             x, y, w, hh = self.rect(h)
@@ -85,27 +85,27 @@ class L2MMixin:
         except Exception:
             self.log.sleep(1.0)
     def _open_word(self, h, nick, word, what):
-        """В открытой сумке: поиск word и открыть все найденные (по первой клетке; у душ - первой без «сосок»).
-        None - слово в поиск не ввелось."""
+        """In an open bag: search word and open all found (by the first cell; for souls - the first without "soulshots").
+                None - the word was not entered into the search."""
         g = "l2m"
         x, y, w, hh = self.rect(h)
         where = f"открытие {what}"
         lw = word.lower()
-        field = (0.78, 0.13, 0.86, 0.21)                     # строка поиска сумки (доли окна)
+        field = (0.78, 0.13, 0.86, 0.21)                     # bag search line (window fractions)
         txt = self.full_text(self.words(g, h, region=field))
         if lw not in txt.replace(" ", ""):
             if not self.click(*self._at(h, L2M_BAG["search"]), f"L2M {nick}: строка поиска в сумке", g, h, where,
                               "строка поиска", "nav"):
                 return None
-            if True:        # стираем ВСЕГДА: прочитанный текст поля может быть пустым, а слово прошлого поиска («Карта») там
-                # там другой текст (например, «Карта»). 29.11 16:47: щелчок ставит курсор ВНУТРИ слова, одни Backspace
-                # стирали только левую часть («Душта») - сначала в конец, потом стираем назад и вперёд
+            if True:        # we ALWAYS erase: the field's read text may be empty, while the word of the previous search ("Card") is there
+                # there is other text (for example, "Card"). 29.11 16:47: a click places the cursor INSIDE the word, Backspace alone
+                # erased only the left part ("Souta") - first to the end, then erase backwards and forwards
                 self.ctx.inp.key_vk(0x23, 1)                 # End
                 self.ctx.inp.key_vk(0x08, 20)                # Backspace
-                self.ctx.inp.key_vk(0x2E, 10)                # Delete - на случай остатка справа
+                self.ctx.inp.key_vk(0x2E, 10)                # Delete - in case something is left on the right
             self.ctx.inp.type_text(word)
             ok_ = False
-            for _ in range(3):                              # поле обновляется не сразу; курсор мешает чтению кусочка
+            for _ in range(3):                              # the field updates not at once; the cursor interferes with reading a small piece
                 self.log.sleep(0.8)
                 if lw in self.full_text(self.words(g, h, region=field)).replace(" ", ""):
                     ok_ = True
@@ -119,21 +119,21 @@ class L2MMixin:
                 self.trace(f"поиск_{lw}", self.words(g, h), lossless=True)
                 return None
         opened = 0
-        skip = set()                                         # клетки с книгами умений («Память Души») - не юзаем
+        skip = set()                                         # cells with skill books ("Soul Memory") - we do not use them
         for n in range(30):
             self.log.check_stop()
             if getattr(self, "_bag_full", False):
                 break
-            self._bag_settle(h)                              # список после поиска/открытия пачки ещё мог не обновиться
+            self._bag_settle(h)                              # the list after a search/after opening a batch may not have updated yet
             before = self.ctx.grab().crop(x, y, w, hh)
             slot = 0
             if what == "душ" and before is not None:
-                # в поиске «Душ» первой всегда лежат «соски» (заряды души, 153K) - их не трогаем: первая клетка без них
+                # in the "Souls" search the "soulshots" (soul charges, 153K) always lie first - we do not touch them: the first cell without them
                 slot = self._first_not_soulshot(before, skip)
             fx, fy = self._at(h, self._slot_pt(slot))
             if before is not None and self._slot_empty(before, w, hh, self._slot_pt(slot)):
-                # список после поиска / после открытия пачки обновляется не сразу: «пусто» признаём, только если
-                # и через 1.5 с, и ещё через 2 с клетка по-прежнему пустая (ложное «больше нет» оставляло души/карты)
+                # the list after a search / after opening a batch updates not at once: "empty" is accepted only if
+                # the cell is still empty both after 1.5 s and after another 2 s (a false "no more" left souls/cards behind)
                 still = True
                 for wait_ in (TUNING["empty_recheck"],):
                     self.log.sleep(wait_)
@@ -150,18 +150,18 @@ class L2MMixin:
                     break
                 fx, fy = self._at(h, self._slot_pt(slot))
                 self.log(f"сборщик: L2M {nick} - {what}: список дообновился - клетка не пустая, открываю")
-            one_ = "карта" if what == "карт" else "душа"   # подпись и ключ обучения (у карт - как раньше, выучено)
+            one_ = "карта" if what == "карт" else "душа"   # caption and learning key (for cards - as before, learned)
             if not self.dclick(fx, fy, f"L2M {nick}: {one_} в клетке {slot + 1} - открыть",
                                g, h, where, "открыть карту" if what == "карт" else "открыть душу", "claim"):
                 break
             self.log.sleep(0.4)
-            self.words(g, h, region=(0.15, 0.10, 0.85, 0.25), fast=True)     # красная строка «Нельзя использовать... сумка переполнена»
+            self.words(g, h, region=(0.15, 0.10, 0.85, 0.25), fast=True)     # red line "Cannot use... bag overfull"
             if getattr(self, "_bag_full", False):
                 self.log(f"сборщик: L2M {nick} - {what}: сумка переполнена, открыть нечем - не тапаю экран призыва")
                 break
             dlg = self.full_text(self.words(g, h, region=(0.2, 0.2, 0.8, 0.8), fast=True))
             if "изучить" in dlg or "изучи" in dlg and "умени" in dlg:
-                # 06.12: поиск «Душ» цепляет книгу «Память Души» - диалог «Изучить умение?»: отмена, клетку пропускаем
+                # 06.12: the "Souls" search catches the book "Soul Memory" - the "Learn the skill?" dialog: cancel, skip the cell
                 c = self.phrase(self.words(g, h, region=(0.2, 0.2, 0.8, 0.8)), CANCEL, exact=True)
                 self.log(f"сборщик: L2M {nick} - клетка {slot + 1}: книга умения (диалог «Изучить»), не юзаю - «Отмена»", level="warn")
                 if c:
@@ -175,7 +175,7 @@ class L2MMixin:
                 continue
             after = self.ctx.grab().crop(x, y, w, hh)
             if before is not None and after is not None and not self._big_change(before, after):
-                self._bag_settle(h)                          # экран мог ещё не смениться - смотрим второй раз
+                self._bag_settle(h)                          # the screen may not have changed yet - look a second time
                 after = self.ctx.grab().crop(x, y, w, hh)
             if before is not None and after is not None and not self._big_change(before, after):
                 self.log(f"сборщик: L2M {nick} - {what} в сумке больше нет")
@@ -188,11 +188,11 @@ class L2MMixin:
             self.log(f"сборщик: L2M {nick} - открыто ({what}): {opened}")
         return opened
     def _cards_result(self, g, h, nick):
-        """Экраны призыва после открытия пачки: кнопки внизу по центру - до «Выход» (назад в сумку)."""
+        """Summon screens after opening a batch: buttons at the bottom centre - up to "Exit" (back to the bag)."""
         x, y, w, hh = self.rect(h)
         bottom = (x, y + hh * 0.84, x + w, y + hh)
         empty = 0
-        empty_t0 = None                                      # с какого момента кнопок нет (терпение - по времени)
+        empty_t0 = None                                      # since when there have been no buttons (patience - by time)
         bag_seen = 0
         for _ in range(25):
             self.log.check_stop()
@@ -214,7 +214,7 @@ class L2MMixin:
                             (("перейти к результату", "перейти", "результату"), "перейти к результату")):
                 c = self.phrase(lines, ph, region=bottom)
                 if c:
-                    cx = self._orange_span(h, c[0][2], c[0][1]) or c[0][1]   # центр кнопки, а не прочитанного куска
+                    cx = self._orange_span(h, c[0][2], c[0][1]) or c[0][1]   # the button's centre, not of the read piece
                     self.click(cx, c[0][2], f"L2M {nick}: «{lab}»", g, h, "открытие карт", lab, "nav")
                     break
             else:
@@ -223,15 +223,15 @@ class L2MMixin:
                     self.click(c[0][1], c[0][2], f"L2M {nick}: «Выход» - пачка открыта", g, h, "открытие карт", "выход", "nav")
                     self.nap(1.0)
                     return True
-                # надпись не прочиталась, но внизу по центру оранжевая кнопка (на экранах призыва это только
-                # «Показать все» / «Перейти к результату» / «Повтор»)
+                # the caption was not read, but at the bottom centre there is an orange button (on summon screens it is only
+                # "Show all" / "Go to result" / "Repeat")
                 ox = self._orange_span(h, y + hh * 0.905, x + w * 0.5)
                 if ox and abs(ox - (x + w * 0.5)) < w * 0.12:
                     self.click(ox, y + hh * 0.905, f"L2M {nick}: оранжевая кнопка внизу (надпись не прочиталась)", g, h,
                                "открытие карт", "оранжевая кнопка призыва", "nav")
                     empty = 0
                     continue
-                # 06.12 Муха: после пачки сумка снова на экране (без «Выход») - «Все NNN/128»: пачка открыта
+                # 06.12 [account]: after a batch the bag is on screen again (without "Exit") - "All NNN/128": the batch is open
                 full_t = self.full_text(self.words(g, h, region=(0.55, 0.0, 1.0, 0.2), fast=True))
                 if re.search(r"\d{2,3}\s*/\s*1\d{2}", full_t):
                     bag_seen += 1
@@ -240,16 +240,16 @@ class L2MMixin:
                         return True
                 else:
                     bag_seen = 0
-                empty += 1                                   # анимация - кнопок ещё нет
+                empty += 1                                   # animation - no buttons yet
                 empty_t0 = empty_t0 or time.time()
-                if empty in (2, 4):                          # как вы в записи: тап внизу по центру - промотать анимацию
+                if empty in (2, 4):                          # as in your recording: tap at the bottom centre - skip the animation
                     self.click(x + w * 0.48, y + hh * 0.905, f"L2M {nick}: тап - промотать анимацию призыва", g, h,
                                "открытие карт", "тап анимация", "nav")
                     continue
-                if empty >= 6 and time.time() - empty_t0 >= 15:      # анимация призыва - до ~15 с: терпение временем
+                if empty >= 6 and time.time() - empty_t0 >= 15:      # summon animation - up to ~15 s: patience by time
                     self.log(f"сборщик: L2M {nick} - экран призыва без кнопок, выхожу", level="warn")
                     try:
-                        self.trace("призыв_без_кнопок", lines, lossless=True)   # 06.12: Өтто - 4 прогона из 4; что на экране - не видно
+                        self.trace("призыв_без_кнопок", lines, lossless=True)   # 06.12: [account] - 4 runs out of 4; what is on screen is not visible
                     except Exception as e_:
                         if isinstance(e_, Stopped):
                             raise
@@ -265,7 +265,7 @@ class L2MMixin:
         return L2M_BAG["first"][0] + p * (k % c), L2M_BAG["first"][1] + p * (k // c)
     @staticmethod
     def _slot_empty(a, w, hh, pt=None):
-        """Клетка сумки пустая: ровный тёмный фон (разброс яркости ~2), у предмета - 50+ (запись 29.11)."""
+        """A bag cell is empty: an even dark background (brightness spread ~2), an item has 50+ (recording 29.11)."""
         import numpy as np
         a = np.asarray(a)
         H, W = a.shape[:2]
@@ -273,16 +273,16 @@ class L2MMixin:
         cx, cy, r = int(pt[0] * W / 1920), int(pt[1] * H / 1080), max(6, int(22 * W / 1920))
         return float(a[cy - r:cy + r, cx - r:cx + r].astype(np.int16).std()) < 15
     def _is_soulshot(self, a, k):
-        """В клетке k - «соски» (заряды души): совпадение с образцом anchors/l2m/soulshot.png (капсула 0.9,
-        кристаллы душ 0.2-0.3 - порог 0.5, три масштаба)."""
+        """Cell k holds "soulshots" (soul charges): a match with the sample anchors/l2m/soulshot.png (capsule 0.9,
+                soul crystals 0.2-0.3 - threshold 0.5, three scales)."""
         import numpy as np
         from PIL import Image
-        if type(self)._SOULSHOT is None:                    # образцы: фиолетовые и золотые «соски» (29.11)
+        if type(self)._SOULSHOT is None:                    # samples: violet and golden "soulshots" (29.11)
             import glob
             ps = sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "anchors", "soulshot*.png")))
             type(self)._SOULSHOT = [np.asarray(Image.open(p).convert("L")).astype(float) for p in ps] or False
         if type(self)._SOULSHOT is False:
-            return k == 0                                  # нет образца - как вы сказали: соски всегда первые
+            return k == 0                                  # no sample - as you said: soulshots are always first
         a = np.asarray(a)
         H, W = a.shape[:2]
         sc = W / 1920
@@ -290,7 +290,7 @@ class L2MMixin:
         cx, cy, r = int(cx * sc), int(cy * H / 1080), int(46 * sc)
         cell = np.asarray(Image.fromarray(a[max(0, cy - r):cy + r, max(0, cx - r):cx + r].astype(np.uint8)).convert("L")).astype(float)
         best = -1.0
-        for t0, zs in ((t0, zs) for t0 in type(self)._SOULSHOT for zs in (0.9, 1.0, 1.1)):   # масштаб плавает
+        for t0, zs in ((t0, zs) for t0 in type(self)._SOULSHOT for zs in (0.9, 1.0, 1.1)):   # the scale drifts
             th, tw = int(t0.shape[0] * sc * zs), int(t0.shape[1] * sc * zs)
             t = np.asarray(Image.fromarray(t0.astype(np.uint8)).resize((tw, th))).astype(float)
             m = max(1, int(8 * sc * zs))
@@ -307,8 +307,8 @@ class L2MMixin:
                     best = max(best, float((q * t).sum() / (np.sqrt((q * q).sum()) * tn + 1e-9)))
         return best > 0.5
     def _is_redorb(self, a, k):
-        """Красный шар в клетке k (29.11 21:54, ваше правило: не юзаем): иконка в среднем сильно красная,
-        у кристалла души (фиолетовый), «сосков» (фиолетовые/золотые) его нет."""
+        """Red orb in cell k (29.11 21:54, your rule: do not use): the icon is strongly red on average,
+                the soul crystal (violet) and the "soulshots" (violet/golden) are not."""
         import numpy as np
         a = np.asarray(a)
         H, W = a.shape[:2]
@@ -317,7 +317,7 @@ class L2MMixin:
         c = a[max(0, cy - r):cy + r, max(0, cx - r):cx + r].astype(np.int16)
         if c.ndim != 3 or c.size == 0:
             return False
-        m = c.reshape(-1, 3).mean(0)                          # красный шар: среднее ~(158, 76, 69); остальные R ~80-110
+        m = c.reshape(-1, 3).mean(0)                          # red orb: average ~(158, 76, 69); the others have R ~80-110
         return bool(m[0] > 130 and m[0] - m[1] > 60 and m[0] - m[2] > 60)
     def _first_not_soulshot(self, a, skip=()):
         for k in range(8):
@@ -328,13 +328,13 @@ class L2MMixin:
         return 8
     @staticmethod
     def _big_change(a, b, thr=8.0):
-        """Экран заметно сменился (открылся призыв), а не просто подсказка у предмета."""
+        """The screen changed noticeably (a summon opened), not just a tooltip by the item."""
         import numpy as np
         a, b = np.asarray(a)[::8, ::8].astype(np.int16), np.asarray(b)[::8, ::8].astype(np.int16)
         return a.shape == b.shape and float(abs(a - b).mean()) > thr
     def _orange_span(self, h, cy, x_hint):
-        """Центр оранжевой кнопки в строке cy рядом с x_hint (надпись + значок + «1/1»): оранжевые столбцы,
-        разрывы до 30 px (буквы, значок) - одна кнопка."""
+        """Centre of the orange button in row cy near x_hint (caption + icon + "1/1"): orange columns,
+                gaps up to 30 px (letters, icon) - one button."""
         import numpy as np
         x, y, w, hh = self.rect(h)
         a = self.ctx.grab().crop(x, y, w, hh)
@@ -361,12 +361,12 @@ class L2MMixin:
             return None
         l, rr = near[0]
         return x + (l + rr) / 2 * w / W
-    # ---------- Алхимия L2M ----------
+    # ---------- L2M alchemy ----------
     def l2m_alchemy(self, h, nick):
-        """Алхимия по записям 29.11 и вашим правилам: круги 1-2 - бижутерия «+1», круги 3-5 - вещи без заточки;
-        «+8» и выше - НИКОГДА. Цели прогноза (5 вещей +8, 3-я ячейка) добавляются каждый раз; условие - «Золотой»;
-        «Автоматический прогноз сотворения» крутится до цели (лимита адены нет - как вы сказали); затем «Начать».
-        Повторяем, пока хватает предметов. Каждое новое название предмета - вопрос вам (алхимия их уничтожает)."""
+        """Alchemy by the 29.11 recordings and your rules: circles 1-2 - jewellery "+1", circles 3-5 - unenchanted items;
+                "+8" and higher - NEVER. The forecast targets (5 items +8, 3rd cell) are added every time; condition - "Golden";
+                "Automatic crafting forecast" runs until the target (no adena limit - as you said); then "Start".
+                Repeat while there are enough items. Every new item name is a question to you (alchemy destroys them)."""
         g = "l2m"
         if self.alch_skip(nick):
             self.log(f"сборщик: L2M {nick} - в прошлый раз для алхимии не хватало предметов, новых не получали - не захожу")
@@ -375,24 +375,24 @@ class L2MMixin:
         if not self.go(g, h, "алхимия"):
             return 0
         self.log.sleep(1.5)
-        self._bag_full = False          # алхимия сама освобождает место (5 предметов -> 1); флаг от прежних экранов не мешает
+        self._bag_full = False          # alchemy frees room itself (5 items -> 1); a flag from earlier screens does not interfere
         if getattr(self, "_bag_free", None) is not None and self._bag_free < 1:
-            # 29.11 22:07 (ваш ответ): при полной сумке алхимию начать нельзя - не тратим минуты на прогноз
+            # 29.11 22:07 (your answer): with a full bag alchemy cannot start - we do not spend minutes on the forecast
             self.log(f"сборщик: L2M {nick} - сумка полна (свободно {self._bag_free}): алхимию пропускаю до освобождения места",
                      level="warn")
             self.back(g, h, 3)
             return 0
         done = 0
-        # 29.11: алхимия может открыться с уже положенными предметами и готовым прогнозом (прошлый заход).
-        # Ваше правило: в 3-м (верхнем) круге нужная +8 на золотом - «Начать», иначе - «Автоматический прогноз».
+        # 29.11: alchemy may open with items already placed and a ready forecast (the previous visit).
+        # Your rule: in the 3rd (top) circle the needed +8 on golden - "Start", otherwise - "Automatic forecast".
         left = self._alch_leftover(h, nick)
         if left == "unknown":
             self._alch_keep = True
             self.back(g, h, 3)
             return 0
         if left == "prog" and ALCH_RESET_LEFTOVER:
-            # прошлый набор не на цели - не продолжаем, сбрасываем и собираем свой. Набор на золотой цели ("start")
-            # УДАЧНЫЙ - его не трогаем, жмём «Начать» (29.11 22:28: сброс удачного набора - ошибка)
+            # the previous set is not on target - we do not continue, we reset and build our own. A set on a golden target ("start")
+            # is SUCCESSFUL - we do not touch it, we press "Start" (29.11 22:28: resetting a successful set was a mistake)
             self._alch_reset(h, nick)
             left = None
         if left:
@@ -432,7 +432,7 @@ class L2MMixin:
                 break
             if not self._alch_start(h, nick):
                 if not getattr(self, "_alch_keep", False):
-                    self._alch_clear(h, nick)             # золотой набор (_alch_keep) не убираем: «Начать» в следующий заход
+                    self._alch_clear(h, nick)             # the golden set (_alch_keep) is not removed: "Start" on the next visit
                 break
             done += 1
             self._alch_tally(nick)
@@ -440,12 +440,12 @@ class L2MMixin:
         if done:
             self.log(f"сборщик: L2M {nick} - алхимий: {done}")
         if getattr(self, "_alch_short", False) and not getattr(self, "_bag_full", False):
-            self.alch_short_mark(nick)                       # набрать нечем - до новой выдачи не заходим
+            self.alch_short_mark(nick)                       # nothing to gather - we do not enter until a new issue
         else:
             self._alch_short_clear(nick)
         return done
     def _alch_tally(self, nick):
-        """Итог по аккаунту для отчёта: stats["alch"][nick] = {"tries": N, "won": [что выиграли в каждой крутке или None]}."""
+        """Account summary for the report: stats["alch"][nick] = {"tries": N, "won": [what was won in each spin, or None]}."""
         won = (getattr(self, "_alch_won", {}) or {}).get(nick, [])
         slots = (getattr(self, "_alch_slots", {}) or {}).get(nick, [])
         d = self.stats.setdefault("alch", {}).setdefault(nick, {"tries": 0, "won": [], "slots": []})
@@ -454,8 +454,8 @@ class L2MMixin:
         d.setdefault("slots", []).append(slots[-1] if slots else None)
     @staticmethod
     def alch_slot_from(rgb):
-        """Экран результата алхимии: номер (1-5) слота, который выпал (его ромб обведён голубым). rgb - картинка окна игры
-        (H x W x 3). Пять ромбов стоят с шагом 0,16 ширины, средний (3-й) - по центру. None - рамка не найдена."""
+        """Alchemy result screen: the number (1-5) of the slot that came up (its diamond is outlined in light blue). rgb - the game window picture
+                (H x W x 3). Five diamonds stand at a 0.16 width step, the middle (3rd) one - in the centre. None - the frame was not found."""
         import numpy as np
         a = np.asarray(rgb).astype(int)
         h, w = a.shape[:2]
@@ -480,9 +480,9 @@ class L2MMixin:
 
     @staticmethod
     def rank_by_color(rgb):
-        """Грейд по цвету букв названия на экране результата алхимии. Замер 07.12 по 44 кадрам (Тестировщик):
-        синий ~(42,118,172), зелёный ~(45,149,92); жёлтые строки эффектов ~(233,212,81) - не название.
-        красный ~(152,47,77) - один кадр («Ледяной Укус»). Фиолетового/белого в выборке нет - не угадываем (None)."""
+        """Grade by the colour of the item name letters on the alchemy result screen. Measured 07.12 over 44 frames (Tester):
+                blue ~(42,118,172), green ~(45,149,92); yellow effect lines ~(233,212,81) - not a name.
+                red ~(152,47,77) - one frame ("Ice Bite"). No violet/white in the sample - we do not guess (None)."""
         if not rgb:
             return None
         r, g, b = rgb[:3]
@@ -491,11 +491,11 @@ class L2MMixin:
         if g >= 120 and g - r >= 70 and g - b >= 30:
             return "green"
         if r >= 120 and r - g >= 70 and r - b >= 40:
-            return "red"                                  # 07.12: «Ледяной Укус» (03.12 08:08) ~(152,47,77)
+            return "red"                                  # 07.12: "Ice Bite" (03.12 08:08) ~(152,47,77)
         return None
 
     def _line_rgb(self, ws):
-        """Средний цвет букв строки (пиксели ярче фона) по последнему кадру чтения."""
+        """Average colour of the line's letters (pixels brighter than the background) over the last reading frame."""
         try:
             scr = getattr(self, "_last_grab", None)
             if scr is None or not ws:
@@ -514,8 +514,8 @@ class L2MMixin:
             return None
 
     def _alch_read_won(self, h, nick):
-        """Экран результата (перед «Подтвердить»): что выиграли. Кадр сохраняем всегда (shots/alch_result_*), чтобы
-        уточнять чтение; не прочитали - пишем «результат не прочитан», а не гадаем. Итог -> self._alch_won[nick]."""
+        """Result screen (before "Confirm"): what was won. We always save the frame (shots/alch_result_*) so that
+                reading can be refined; if not read - we write "result not read", we do not guess. Result -> self._alch_won[nick]."""
         g = "l2m"
         won = None
         try:
@@ -526,13 +526,13 @@ class L2MMixin:
                 shot_p = self.log.shot(self.ctx.grab(), "alch_result")
             except Exception:
                 pass
-            seen = []                                                 # 07.12: что распознавание видело - рядом с кадром
+            seen = []                                                 # 07.12: what recognition saw - next to the frame
             skip = re.compile(r"результат|подтвердить|коснитесь|алхими|прогноз|слот|получен|ингредиент|предмет|отмена|"
                               r"сбросить|начать|шанс|^\d+$")
             found = []
             for att in range(7):
-                # 05.12 Thyone: «Подтвердить» уже есть, а выигранный ромб ещё вспыхивает и название не нарисовано -
-                # читаем до 4 раз с паузой, пока название не появится
+                # 05.12 [account]: "Confirm" is already there, but the won diamond still flashes and the name is not drawn -
+                # we read up to 4 times with a pause until the name appears
                 if att:
                     self.log.sleep(1.3)
                 lines = self.words(g, h, region=(0.15, 0.12, 0.85, 0.80), fast=True)
@@ -540,14 +540,14 @@ class L2MMixin:
                 found = []
                 for t, _ws in lines:
                     t = re.sub(r"\s+", " ", (t or "").strip())
-                    t = re.sub(r"^[^\w+]+|[^\w)]+$", "", t)           # «• +8 Кожаные Перчатки Молнии •» - без точек по краям
+                    t = re.sub(r"^[^\w+]+|[^\w)]+$", "", t)           # "• +8 Lightning Leather Gloves •" - without dots at the edges
                     if len(t) < 4 or skip.search(t.lower()):
                         continue
                     m = re.match(r"^\+(\d+)\s+(.+)$", t)
                     plus, name = (int(m.group(1)), m.group(2)) if m else (0, t)
                     gd = guide.lookup(name)
                     if not (m or gd):
-                        continue                                     # без «+N» и не из справочника - не предмет
+                        continue                                     # without "+N" and not from the reference - not an item
                     rk = gd[1] if gd else None
                     if not rk:
                         try:
@@ -555,11 +555,11 @@ class L2MMixin:
                         except Exception:
                             rk = None
                     if not rk:
-                        rk = self.rank_by_color(self._line_rgb(_ws))   # 07.12: вещи нет в справочниках - грейд по цвету букв
+                        rk = self.rank_by_color(self._line_rgb(_ws))   # 07.12: the item is not in the references - grade by letter colour
                     found.append((plus, name.strip(), rk))
                 if not found:
-                    # 06.12 06aHa: синее название «+8 Сапоги Авадона» наложено на жёлтую строку эффекта - обычный OCR его не
-                    # видит. Оставляем только синие пиксели (жёлтый в синем канале тёмный) и читаем эту маску
+                    # 06.12 [account]: the blue name "+8 Avadon Boots" overlaid on the yellow effect line - ordinary OCR does not
+                    # see it. We keep only blue pixels (yellow is dark in the blue channel) and read this mask
                     try:
                         from PIL import Image
                         x, y, w, hh = self.rect(h)
@@ -574,8 +574,8 @@ class L2MMixin:
                             t = re.sub(r"^[^\w+]+|[^\w)]+$", "", t)
                             m = re.match(r"^\+(\d+)\s+(.+)$", t)
                             if not m and re.fullmatch(r"[А-Яа-яЁё][А-Яа-яЁё ]{4,40}", t):
-                                # 07.12 Hanniba: «Кольцо Гермункуса» - без «+N» и не из справочника; синие буквы в полосе
-                                # названия - это и есть выигранный предмет
+                                # 07.12 [account]: "Hermunkus Ring" - without "+N" and not from the reference; blue letters in the name
+                                # strip are the won item
                                 m = re.match(r"^()(.+)$", t)
                             if m and len(m.group(2)) >= 4 and (not m.group(1) or guide.lookup(m.group(2).strip())):
                                 nm = m.group(2).strip()
@@ -586,7 +586,7 @@ class L2MMixin:
                                         rk = self._itemcat().rank(norm_name(nm))
                                     except Exception:
                                         rk = None
-                                found.append((int(m.group(1) or 0), nm, rk or "blue"))     # синий текст = синий грейд
+                                found.append((int(m.group(1) or 0), nm, rk or "blue"))     # blue text = blue grade
                                 break
                     except Exception as e_:
                         if isinstance(e_, Stopped):
@@ -595,9 +595,9 @@ class L2MMixin:
                 if found:
                     break
             if not found:
-                # 06.12 Brinisbar: выиграли «Кристалл (привяз.)» - не снаряжение, без «+N» и нет в справочнике, поэтому строку
-                # отбрасывали («не прочитан»). Название стоит в полосе сразу под заголовком (над ним может быть жёлтая
-                # строка «Преследование остановлено...»): берём первую подходящую строку полосы как название предмета
+                # 06.12 [account]: won "Crystal (bound)" - not equipment, without "+N" and not in the reference, so the line
+                # was dropped ("not read"). The name is in the strip right under the title (above it there may be a yellow
+                # line "Pursuit stopped..."): we take the first suitable line of the strip as the item name
                 note = re.compile(r"преследован|остановлен|смены|отмены цели|коснитесь|результат|успешно|завершен|получен")
                 for t, _ws in self.words(g, h, region=(0.2, 0.22, 0.8, 0.40), fast=True):
                     t = re.sub(r"\s+", " ", (t or "").strip())
@@ -621,12 +621,12 @@ class L2MMixin:
         self.__dict__.setdefault("_alch_won", {}).setdefault(nick, []).append(won)
         self.__dict__.setdefault("_alch_slots", {}).setdefault(nick, []).append(slot)
     def _alch_result(self, h, nick):
-        """Экран результата алхимии: тапаем, пока не появится «Подтвердить», и жмём её. True - готово."""
+        """Alchemy result screen: we tap until "Confirm" appears, and press it. True - done."""
         g = "l2m"
         if True:
-            # «Коснитесь экрана…» -> тап -> серая «Подтвердить». 29.11 14:25: ждали 3,5 мин без тапа - надпись
-            # читалась «после успокоения экрана», а анимация не успокаивается. Теперь: быстрое чтение низа экрана
-            # без ожидания покоя каждые ~1.5 с и тап в место надписи (или под кругами), раз в ~3 с
+            # "Touch the screen…" -> tap -> grey "Confirm". 29.11 14:25: waited 3.5 min without a tap - the caption
+            # was read "after the screen calmed", but the animation does not calm. Now: a quick read of the bottom of the screen
+            # without waiting for calm every ~1.5 s and a tap on the caption's place (or under the circles), once per ~3 s
             t0, last_tap = time.time(), 0.0
             tap_pt = self._at(h, (960, 940))
             while time.time() - t0 < 240:
@@ -649,13 +649,13 @@ class L2MMixin:
                         self.log("сборщик: алхимия: тап - результат")
         return False
     def _alch_stuck(self, h):
-        """Экран результата алхимии: одна серая «Подтвердить» внизу по центру, без «Отмена»/цены (ваш ответ 29.11:
-        агент жмёт сам - предмет уже получен, кнопка только закрывает экран)."""
+        """Alchemy result screen: one grey "Confirm" at the bottom centre, without "Cancel"/price (your answer 29.11:
+                the agent presses it itself - the item is already received, the button only closes the screen)."""
         g = "l2m"
         lines = self.words(g, h, fast=True)
         t = self.full_text(lines)
         if "результаты алхимии" in t or "коснитесь экрана, чтобы увидеть" in t:
-            # 29.11 14:29: прогон остановили на анимации результата - доводим до «Подтвердить» и работаем дальше
+            # 29.11 14:29: the run was stopped on the result animation - we bring it to "Confirm" and keep working
             self.log("сборщик: L2M: окно на результате алхимии - дотапываю до «Подтвердить»")
             return self._alch_result(h, getattr(self, "_nick", ""))
         if re.search(r"отмена|цена|купить|в наличии", t):
@@ -669,18 +669,18 @@ class L2MMixin:
         self.nap(1.5)
         return True
     def _alch_leftover(self, h, nick):
-        """None - круги пустые (обычный заход). Иначе прогноз уже стоит («Повторить прогноз» внизу):
-        'start' - свечение золотое И в верхнем (3-м) круге одна из целей; 'prog' - всё остальное."""
+        """None - circles empty (an ordinary visit). Otherwise the forecast is already set ("Repeat forecast" at the bottom):
+                'start' - golden glow AND in the top (3rd) circle one of the targets; 'prog' - everything else."""
         g = "l2m"
         if not self.phrase(self.words(g, h, region=(0.0, 0.85, 0.6, 1.0)), ("повторить прогноз",)):
             return None
         gf = self._alch_gold(h)
         name, hit = "", None
         if gf >= 0.2:
-            # 05.12: под нагрузкой щелчок-подсказка не отрабатывал, название не читалось -> «не на цели» -> сброс УДАЧНОГО
-            # набора (в кругах оставалось только «Начать»). Читаем до 3 раз; не прочиталось совсем - набор НЕ трогаем
+            # 05.12: under load the tooltip click did not work, the name was not read -> "not on target" -> reset of the SUCCESSFUL
+            # set (only "Start" remained in the circles). We read up to 3 times; not read at all - we do NOT touch the set
             for att in range(3):
-                self.click(*self._at(h, ALCH["top"]), "алхимия: смотрю, что выпало в 3-м круге")   # только подсказка
+                self.click(*self._at(h, ALCH["top"]), "алхимия: смотрю, что выпало в 3-м круге")   # only the tooltip
                 self.log.sleep(0.25 + 0.4 * att)
                 name = self.full_text(self.words(g, h, region=(0.30, 0.05, 0.70, 0.45), fast=True)).lower()
                 self.click(*self._at(h, ALCH["tap"]), "алхимия: убираю подсказку")
@@ -698,20 +698,20 @@ class L2MMixin:
         self.log(f"сборщик: L2M {nick} - алхимия: прошлый прогноз не на цели (золото {gf:.2f}, «{name[:40]}») - «Автоматический прогноз»")
         return "prog"
     def _alch_cell_name(self, h, cx, cy):
-        """Одиночный щелчок по клетке - только подсказка с названием (ваш ответ 29.11). Берём ОДНУ строку-название
-        ближе всего к месту подсказки: начинается с «+N » или с буквы, без скобок и «получает» (сообщения чата
-        закрывали подсказку: «иквии 066ta (ћри< з.) (библи +1 пояс цербера», 29.11). Подсказка не сменилась
-        после щелчка - перечитываем. Не читается чисто - "" (клетку не используем)."""
+        """A single click on a cell - only a tooltip with the name (your answer 29.11). We take ONE name line
+                closest to the tooltip place: starts with "+N " or a letter, without brackets and "receives" (chat messages
+                covered the tooltip: "garbled text +1 Cerberus belt", 29.11). The tooltip did not change
+                after the click - we reread. Not read cleanly - "" (we do not use the cell)."""
         x, y, w, hh = self.rect(h)
-        self.click(cx, cy, "алхимия: смотрю название предмета")          # safe - без вопроса
-        # кадры 29.11 12:39: подсказка - тёмная плашка НАД клеткой (бывает в 2 строки) и гаснет меньше чем за
-        # секунду; в самой клетке появляется «Добавить» - это не название
+        self.click(cx, cy, "алхимия: смотрю название предмета")          # safe - without a question
+        # frames 29.11 12:39: the tooltip is a dark plate ABOVE the cell (sometimes 2 lines) and fades in under a
+        # second; in the cell itself "Add" appears - it is not a name
         exp_y = cy - hh * 0.085
         bad = re.compile(r"получа|[<>\[\]]|сервер|добав|повторите|этаж|зона")
         name = ""
         for att in range(3):
             self.log.sleep(0.25)
-            top = (cy - y - hh * 0.17) / hh            # 2-строчная подсказка выше обычной
+            top = (cy - y - hh * 0.17) / hh            # a 2-line tooltip is higher than the ordinary one
             lines = self.words("l2m", h, region=(0.72, max(0.0, top), 1.0, min(1.0, top + 0.13)), fast=True)
             rows, wsd = [], {}
             for t, ws in lines:
@@ -726,16 +726,16 @@ class L2MMixin:
             if not anchors:
                 name = ""
                 continue
-            # 29.11 12:55: «+4 … перчатки» / «правосудия (привяз.)» - строки одной подсказки склеиваем,
-            # иначе терялась заточка и +4 шла как «без заточки»
+            # 29.11 12:55: "+4 … gloves" / "of justice (bound)" - lines of one tooltip are glued together,
+            # otherwise the enchant was lost and +4 went as "unenchanted"
             i0 = i1 = min(anchors)[1]
-            # 29.11 13:4x: к названию прилипали чат («еарас6;э6-й урб5€нь).») и вкладка «Все» - клеим только
-            # строки ТОГО ЖЕ цвета, что и основная
+            # 29.11 13:4x: chat ("garbled text") and the "All" tab stuck to the name - we glue only
+            # lines of THE SAME colour as the main one
             fr_ = getattr(self, "_last_grab", None)
             rk0 = self._tip_rank(h, [wsd[rows[i0][1]]], fr_)
             same = lambda i: self._tip_rank(h, [wsd[rows[i][1]]], fr_) == rk0
-            gap = hh * 0.05                           # 29.11 13:13: строки «+6 двуручный меч» / «хранителя
-                                                      # (привяз.)» шли через ~37 px - старый порог 38 их рвал
+            gap = hh * 0.05                           # 29.11 13:13: lines "+6 two-handed sword" / "of the guardian
+                                                      # (bound)" were ~37 px apart - the old threshold 38 broke them
             while i0 > 0 and rows[i0][0] - rows[i0 - 1][0] < gap and same(i0 - 1):
                 i0 -= 1
             while i1 + 1 < len(rows) and rows[i1 + 1][0] - rows[i1][0] < gap and same(i1 + 1):
@@ -743,7 +743,7 @@ class L2MMixin:
             name = " ".join(t for _, t in rows[i0:i1 + 1])
             m_ = re.search(r"\+\d+\s+[а-яё]", name)
             if m_ and m_.start() > 0:
-                name = name[m_.start():]                    # мусор перед «+N название» отрезаем
+                name = name[m_.start():]                    # we cut off garbage before "+N name"
             self._last_rank = self._tip_rank(h, [ws for t, ws in lines if t.strip() in
                                                  {tt for _, tt in rows[i0:i1 + 1]}], fr_)
             if name and name != getattr(self, "_last_tip", None):
@@ -751,13 +751,13 @@ class L2MMixin:
         self._last_tip = name
         return name
     def _tip_rank(self, h, wss, frame=None):
-        """Ранг предмета по цвету букв названия: blue/red/purple/green/grey (кадры 29.11: синие ~(55,92,122),
-        оттенок ~205°; «Росток Развития (Ивент)» - белый -> grey). Не измерили - None."""
+        """Item rank by name letter colour: blue/red/purple/green/grey (frames 29.11: blue ~(55,92,122),
+                hue ~205°; "Sprout of Growth (Event)" - white -> grey). Not measured - None."""
         import colorsys
         try:
             x, y, w, hh = self.rect(h)
-            # 30.11: цвет берём с ТОГО кадра, что читал OCR: подсказка гаснет за <1 с, на свежем кадре под буквами
-            # лежали красные штаны +5 - «Символ Фатальности» (синий) читался как красный и отбрасывался
+            # 30.11: we take the colour from THE SAME frame OCR read: the tooltip fades in <1 s, on a fresh frame under the letters
+            # lay red trousers +5 - "Symbol of Fatality" (blue) was read as red and discarded
             src = frame if frame is not None else self.ctx.grab()
             a = np.asarray(src.crop(x, y, w, hh)).astype(np.int16)
         except Exception:
@@ -782,7 +782,7 @@ class L2MMixin:
             return None
         col = p[(mx > 110) & (mx - mn > 45)]
         if len(col) < max(5, len(bright) * 0.25):
-            return "grey"                                     # белые/серые буквы
+            return "grey"                                     # white/grey letters
         r, g, b = (col.mean(0) / 255).tolist()
         hue = colorsys.rgb_to_hsv(r, g, b)[0] * 360
         if 175 <= hue < 250:
@@ -801,7 +801,7 @@ class L2MMixin:
         return self._cat
     @staticmethod
     def _alch_cat(low):
-        """Вид предмета: 'j' бижутерия/символ, 'w' оружие, 'a' броня, 'n' не вещь. Справочник - главнее регулярок."""
+        """Item kind: 'j' jewellery/symbol, 'w' weapon, 'a' armour, 'n' not an item. The reference outranks regexes."""
         from . import guide
         g = guide.lookup(low)
         if g:
@@ -815,8 +815,8 @@ class L2MMixin:
         return "a"
     @staticmethod
     def _alch_sub_rank(base, plus):
-        """Замена бижутерии +1 в кругах 1-2: 0 - +6 сапоги Кронвиста/плащ Гермункуса, 1 - броня +5, 2 - оружие +7.
-        Символ/бижутерия +1 - это 'j', не замена. Иначе None."""
+        """Replacing jewellery +1 in circles 1-2: 0 - +6 Cronvist boots/Hermunkus cloak, 1 - armour +5, 2 - weapon +7.
+                Symbol/jewellery +1 is 'j', not a replacement. Otherwise None."""
         low = base.lower()
         if plus == 6 and any(low.startswith(x) for x in ALCH_PLUS6_AS_JEWEL):
             return 0
@@ -827,10 +827,10 @@ class L2MMixin:
             return 2
         return None
     def _alch_kind(self, name, jewel, gear, plus=0):
-        """Куда предмет (ваши правила 01.12; только синий ранг - его проверяют выше):
-        круги 1-2: 'j' - бижутерия/символ +1; 'a' - броня +5 / оружие +7 / сапоги Кронвиста и плащ Гермункуса +6;
-        круги 3-5: 'g' - броня/оружие/книга +0; 'f' - запас: бижутерия +0, если 'g' не хватает;
-        None - всё остальное (бижутерия и вещи +2..+4 в 3-5 - НИКОГДА; +5 и выше не по правилу; свитки, материалы)."""
+        """Where the item goes (your rules 01.12; only the blue rank - it is checked above):
+                circles 1-2: 'j' - jewellery/symbol +1; 'a' - armour +5 / weapon +7 / Cronvist boots and Hermunkus cloak +6;
+                circles 3-5: 'g' - armour/weapon/book +0; 'f' - reserve: jewellery +0, if 'g' is not enough;
+                None - everything else (jewellery and items +2..+4 in 3-5 - NEVER; +5 and above not by the rule; scrolls, materials)."""
         m = re.match(r"^\+(\d+)\s", name)
         np_ = max(int(m.group(1)) if m else 0, plus or 0)
         low = name.lower()
@@ -849,9 +849,9 @@ class L2MMixin:
         return None
     @staticmethod
     def bag_grid(scr):
-        """Сетка клеток сумки ПО КАДРУ (1920x1080): ((4 столбца), (6 строк)) в тех же координатах, что ALCH["cols"/"rows"],
-        или None. Клетки - серые плитки на почти чёрном фоне, между ними тёмные щели ~10 px. Нужна, чтобы не зависеть от
-        вбитых чисел (29.11: шаг строк 106 вместо 110 стоил нескольких сорванных циклов)."""
+        """Bag cell grid PER FRAME (1920x1080): ((4 columns), (6 rows)) in the same coordinates as ALCH["cols"/"rows"],
+                or None. Cells are grey tiles on an almost black background, with dark gaps ~10 px between them. Needed so as not to depend on
+                hard-coded numbers (29.11: a row step of 106 instead of 110 cost several broken cycles)."""
         a = np.asarray(scr)
         if a.ndim != 3 or a.shape[1] < 1500:
             return None
@@ -870,7 +870,7 @@ class L2MMixin:
                 out.append((st, len(mask) - 1))
             return out
 
-        def mids(rs, lo, hi):          # плитки = промежутки между щелями, ~100 px
+        def mids(rs, lo, hi):          # tiles = intervals between the gaps, ~100 px
             pr = [(rs[i][1] + 1, rs[i + 1][0] - 1) for i in range(len(rs) - 1)]
             return [(a_ + b_) / 2.0 for a_, b_ in pr if 85 <= b_ - a_ + 1 <= 115 and lo <= (a_ + b_) / 2 <= hi]
         x0, x1 = int(1425 * k), int(1500 * k)
@@ -886,8 +886,8 @@ class L2MMixin:
         return tuple(int(round(c + 5)) for c in cols), tuple(int(round(r + 6)) for r in rows)
     @staticmethod
     def _cell_color(scr, cx, cy, hf=38):
-        """Доля цветных (насыщенных) пикселей значка клетки (центр в шкале 1920x1080): стопки материалов серые - ~0,
-        предметы (даже серебряные кольца) - 0.06 и больше. None - кадр мелкий."""
+        """Share of coloured (saturated) pixels of the cell icon (centre in 1920x1080 scale): material stacks are grey - ~0,
+                items (even silver rings) - 0.06 and more. None - the frame is small."""
         a = np.asarray(scr)
         if a.ndim != 3 or a.shape[1] < 1500:
             return None
@@ -900,7 +900,7 @@ class L2MMixin:
         return float((sat > 0.25).mean())
     @staticmethod
     def _cell_count_white(scr, cx, cy):
-        """Доля белых пикселей в углу клетки, где у стопки материалов стоит число (центр в шкале 1920x1080)."""
+        """Share of white pixels in the cell corner where a material stack has its number (centre in 1920x1080 scale)."""
         a = np.asarray(scr)
         if a.ndim != 3 or a.shape[1] < 1500:
             return None
@@ -911,14 +911,14 @@ class L2MMixin:
         return float((c.min(2) > 190).mean())
     @staticmethod
     def _mark_frac(scr, cx, cy):
-        """Доля оранжево-золотых пикселей метки «+N» в правом нижнем углу клетки (центр cx,cy в шкале 1920x1080).
-        Проверено 29.11 на полноразмерном скрине сумки: с меткой 0.09-0.15, без метки (книги, перчатки,
-        материалы) 0.0. Цифры OCR читает нестабильно (рамка «Добавить» поверх) - цвет надёжнее."""
+        """Share of orange-gold pixels of the "+N" mark in the cell's bottom right corner (centre cx,cy in 1920x1080 scale).
+                Checked 29.11 on a full-size bag screenshot: with a mark 0.09-0.15, without a mark (books, gloves,
+                materials) 0.0. OCR reads digits unstably (the "Add" frame on top) - colour is more reliable."""
         a = np.asarray(scr)
         if a.ndim != 3:
             return None
         H, W = a.shape[:2]
-        if W < 1500:                                   # мелкий кадр (плёнка) - метка сливается, не судим
+        if W < 1500:                                   # small frame (film) - the mark blends in, we do not judge
             return None
         k = W / 1920.0
         x0, x1 = int((cx + 15) * k), int((cx + 48) * k)
@@ -930,7 +930,7 @@ class L2MMixin:
         return float(((R > 200) & (G > 150) & (G < 235) & (B < 170) & (R - B > 70)).mean())
     @staticmethod
     def _mark_in_circle(scr, cx, cy):
-        """Метка «+N» у круга алхимии (полноразмерный снимок 29.11: справа снизу от иконки, +8..+34 / +5..+30 px)."""
+        """"+N" mark at an alchemy circle (full-size screenshot 29.11: bottom right of the icon, +8..+34 / +5..+30 px)."""
         a = np.asarray(scr)
         if a.ndim != 3 or a.shape[1] < 1500:
             return None
@@ -941,9 +941,9 @@ class L2MMixin:
         R, G, B = c[..., 0], c[..., 1], c[..., 2]
         return float(((R > 200) & (G > 150) & (G < 235) & (B < 170) & (R - B > 70)).mean())
     def _alch_verify_circles(self, h, nick, plan):
-        """ПОСЛЕДНИЙ БАРЬЕР перед прогнозом и «Начать» (предметы исчезнут): в кругах 1-2 должна быть метка заточки
-        (+1), в 3-5 - как по плану (без заточки - метки нет). Не сошлось - False, вызывающий всё убирает.
-        29.11 14:25: ушла алхимия +1 0 0 0 0 - теперь невозможно."""
+        """The LAST BARRIER before the forecast and "Start" (the items will vanish): in circles 1-2 there must be an enchant mark
+                (+1), in 3-5 - as planned (unenchanted - no mark). Mismatch - False, the caller clears everything.
+                29.11 14:25: alchemy went with +1 0 0 0 0 - now impossible."""
         if getattr(self, "_cell_mark_off", False):
             return True
         x, y, w, hh = self.rect(h)
@@ -951,7 +951,7 @@ class L2MMixin:
         for i, (cx, cy) in enumerate(ALCH["circles"][:len(plan)]):
             mf = self._mark_in_circle(scr, cx, cy)
             if mf is None:
-                return True                                    # кадр мелкий (тесты/плёнка) - не судим
+                return True                                    # frame is small (tests/film) - we do not judge
             want = i < 2 or bool(getattr(self, "_alch_want_plus", {}).get(i))
             has = mf >= 0.04
             if has != want:
@@ -960,14 +960,14 @@ class L2MMixin:
                 return False
         return True
     def _cell_plus_ex(self, h, cx, cy, snap=None):
-        """Заточка клетки: 0 - метки нет; N - прочитали; -1 - метка есть, а цифра не читается (не берём)."""
+        """Cell enchant: 0 - no mark; N - read; -1 - there is a mark but the digit is not readable (we do not take it)."""
         mf = None
         try:
-            if getattr(self, "_cell_mark_off", False):      # тесты на кадрах, где метки не совпадают с моком
+            if getattr(self, "_cell_mark_off", False):      # tests on frames where the marks do not match the mock
                 raise RuntimeError
             x, y, w, hh = self.rect(h)
-            # snap - кадр сумки до подсказок: плашка названия закрывает метки соседних клеток (29.11 17:39: «+7» меч
-            # прочитан как +0, пока висела подсказка, - поймал только последний барьер у круга)
+            # snap - the bag frame before tooltips: the name plate covers the marks of neighbouring cells (29.11 17:39: a "+7" sword
+            # was read as +0 while a tooltip hung - only the last barrier at the circle caught it)
             scr = snap if snap is not None else self.ctx.grab().crop(x, y, w, hh)
             mf = self._mark_frac(scr, (cx - x) * 1920.0 / w, (cy - y) * 1080.0 / hh)
         except Exception:
@@ -982,23 +982,23 @@ class L2MMixin:
             mk = self._marks.mask(scr, (cx - x) * 1920.0 / w, (cy - y) * 1080.0 / hh)
             d = self._marks.read(mk)
             if d is not None:
-                return d                                      # по эталону: надёжнее OCR (29.11 OCR «+1» не видел)
+                return d                                      # by the reference: more reliable than OCR (29.11 OCR did not see "+1")
         for sc in (4, 3, 5):
             pv = self._cell_plus(h, cx, cy, scale=sc)
             if pv:
                 if mk is not None:
                     try:
-                        self._marks.learn(pv, mk)             # OCR прочитал уверенно - запоминаем эталон цифры
+                        self._marks.learn(pv, mk)             # OCR read confidently - we remember the digit reference
                     except Exception:
                         pass
                 return pv
         return -1 if mf is not None else 0
     def _cell_plus(self, h, cx, cy, scale=4):
-        """Заточка в нижнем правом углу клетки сумки, крупным масштабом: 0 - нет «+N»."""
+        """Enchant in the bottom right corner of a bag cell, at a large scale: 0 - no "+N"."""
         x, y, w, hh = self.rect(h)
         r = ((cx - x - w * 0.005) / w, (cy - y + hh * 0.005) / hh, (cx - x + w * 0.03) / w, (cy - y + hh * 0.045) / hh)
         try:
-            lines = self.words("l2m", h, region=r, scale=scale, fast=True)   # сумка неподвижна - без ожидания покоя
+            lines = self.words("l2m", h, region=r, scale=scale, fast=True)   # the bag is motionless - no waiting for calm
         except Exception:
             return 0
         for t, _ in lines:
@@ -1007,8 +1007,8 @@ class L2MMixin:
                 return int(m.group(1))
         return 0
     def _cell_locked(self, scr, pt):
-        """Вещь с замком (красный фон, «E» и замок - 29.11): не трогаем никогда. Красный - по КРАЮ клетки
-        (в центре тёмный значок вещи); на кадрах 29.11 у замковых 0.3-0.64, у прочих 0-0.1."""
+        """A locked item (red background, "E" and a lock - 29.11): never touched. Red - along the cell EDGE
+                (a dark item icon in the centre); on 29.11 frames locked ones have 0.3-0.64, others 0-0.1."""
         a = np.asarray(scr)
         H, W = a.shape[:2]
         cx, cy = int(pt[0] * W / 1920), int(pt[1] * H / 1080)
@@ -1022,50 +1022,50 @@ class L2MMixin:
         R, G, B = c[..., 0], c[..., 1], c[..., 2]
         return float((((R - G) > 25) & ((R - B) > 15) & (R > 60))[m].mean()) > 0.2
     def _alch_plan(self, h, nick):
-        """2 бижутерии «+1» в круги 1-2; в 3-5 - только вещи/книги +0 (запас - бижутерия +0)
-        (меньшая заточка первой; не бижутерия, не с замком). Сначала - справочник значков (без щелчков);
-        незнакомые - одиночным щелчком (подсказка), вразнобой и с паузами; точёные +2..+4 щёлкаем только если
-        без них не хватает. None - не хватает предметов."""
+        """2 jewellery "+1" into circles 1-2; into 3-5 - only items/books +0 (reserve - jewellery +0)
+                (smaller enchant first; not jewellery, not locked). First - the icon reference (no clicks);
+                unfamiliar ones - by a single click (tooltip), in random order and with pauses; enchanted +2..+4 are clicked only if
+                there are not enough without them. None - not enough items."""
         import random
         from .itemcat import ItemCatalog, norm_name
         g = "l2m"
         x, y, w, hh = self.rect(h)
         scr = self.ctx.grab().crop(x, y, w, hh)
-        # 29.11: мелкие «+4»/«+6» под клетками при обычном масштабе терялись - читаем сумку крупнее
+        # 29.11: small "+4"/"+6" under the cells were lost at ordinary scale - we read the bag larger
         lines = self.words(g, h, region=(0.73, 0.2, 1.0, 0.85), scale=OCR_SCALE[g] + 1)
         cat = self._itemcat()
         jewel, gear, spare = [], [], []                      # spare: (plus, cx, cy, name)
-        alt = []                                             # +6 сапоги Кронвиста / плащ Гермункуса - замена бижутерии +1
+        alt = []                                             # +6 Cronvist boots / Hermunkus cloak - replacement for jewellery +1
         jcount = lambda: min(2, len(jewel) + len(alt))
         unknown, unknown_hi, unknown_six = [], [], []
         H, W = (np.asarray(scr).shape[:2] if scr is not None else (hh, w))
         half = 40 * W / 1920
 
-        meta = {}                                            # (cx, cy) -> номер клетки, заточка, название без «+N»
+        meta = {}                                            # (cx, cy) -> cell number, enchant, name without "+N"
 
         def put(cx, cy, name, plus, src, idx):
-            # 29.11 13:35: «+1 бирюзовое кольцо» из справочника легло во 2-й круг, а в клетке было кольцо БЕЗ
-            # заточки - значок у +0 и +1 одинаковый. Заточку берём только из САМОЙ клетки: крупное чтение угла,
-            # подпись сумки; «+N» из подсказки - только если подсказка от этой клетки (src="tip")
+            # 29.11 13:35: the reference's "+1 turquoise ring" went into the 2nd circle, while the cell held a ring WITHOUT
+            # enchant - the icon is the same for +0 and +1. We take the enchant only from the cell ITSELF: a large read of the corner,
+            # the bag caption; "+N" from the tooltip - only if the tooltip is from this cell (src="tip")
             base = re.sub(r"^\+\d+\s+", "", name)
             m = re.match(r"^\+(\d+)\s", name)
             pv = self._cell_plus_ex(h, cx, cy, snap=scr)
             if pv < 0 and src == "tip" and m:
-                pv = int(m.group(1))                              # цифру не узнали по эталону - берём из подсказки клетки
+                pv = int(m.group(1))                              # the digit was not recognised by the reference - we take it from the cell's tooltip
             if pv < 0:
-                self.log(f"сборщик: L2M {nick} - у «{name}» метка заточки есть, цифра не читается - пропускаю")   # lesson-ok: уровень заточки решает судьбу предмета - число обязательно
+                self.log(f"сборщик: L2M {nick} - у «{name}» метка заточки есть, цифра не читается - пропускаю")   # lesson-ok: the enchant level decides the item's fate - the number is mandatory
                 return
             p = pv
             special = self._alch_sub_rank(base, p) is not None
-            if p >= 5 and not special:                       # 29.11 15:30: «+8 перчатки авадона» чуть не легли в круг - из клетки
-                return                                       # читаем заточку, и +5 и выше не берём НИКОГДА (кроме +6 бижу-замен)
+            if p >= 5 and not special:                       # 29.11 15:30: "+8 Avadon gloves" almost went into a circle - from the cell
+                return                                       # we read the enchant, and +5 and above we NEVER take (except +6 jewellery replacements)
             if any(base.startswith(re.sub(r"^\+\d+\s+", "", t[1])) or re.sub(r"^\+\d+\s+", "", t[1]) in base
                    for t in ALCH_TARGETS):
                 self.log(f"сборщик: L2M {nick} - «{base}» - это цель прогноза (+8), в круги не кладу")
                 return
             from . import guide
             gd = guide.lookup(base)
-            if gd and gd[1] and gd[1] != "blue":              # официальный справочник: не синий - не берём никогда
+            if gd and gd[1] and gd[1] != "blue":              # official reference: not blue - we never take
                 self.log(f"сборщик: L2M {nick} - «{base}» по справочнику ранг {gd[1]}, не синий - пропускаю")
                 return
             k = self._alch_kind(base, jewel, gear, p)
@@ -1079,11 +1079,11 @@ class L2MMixin:
             elif k == "g":
                 gear.append((cx, cy, disp))
             elif k == "f":
-                # порядок запаса: бижу/пояс +0 (0.5) раньше вещей +1..+4
+                # reserve order: jewellery/belt +0 (0.5) before items +1..+4
                 spare.append((0.5 if p == 0 else p, cx, cy, disp))
 
         gcols, grows = ALCH["cols"], ALCH["rows"]
-        try:                                                 # сетка - по кадру; вбитые числа только запас
+        try:                                                 # the grid - per frame; hard-coded numbers are only a reserve
             bg = None if getattr(self, "_cell_mark_off", False) else self.bag_grid(scr)
             if bg and (max(abs(a_ - b_) for a_, b_ in zip(bg[0], gcols)) > 12
                        or max(abs(a_ - b_) for a_, b_ in zip(bg[1], grows)) > 12):
@@ -1092,28 +1092,28 @@ class L2MMixin:
         except Exception:
             pass
         cells = [(rx, ry) for ry in grows for rx in gcols]
-        trace = []                                           # разбор по клеткам - для лога при нехватке
+        trace = []                                           # per-cell breakdown - for the log on a shortage
         for idx, (rx, ry) in enumerate(cells):
                 cx, cy = self._at(h, (rx, ry))
                 if scr is not None and (self._slot_empty(scr, w, hh, (rx, ry)) or self._cell_locked(scr, (rx, ry))):
                     trace.append(f"{idx}:пусто/замок")
                     continue
-                # подпись внизу клетки: «+N» - заточка, цифра без «+» - стопка материалов
+                # caption at the bottom of the cell: "+N" - enchant, a digit without "+" - a material stack
                 lab = [q["t"] for _, ws in lines for q in ws
                        if abs(q["x"] + q["w"] / 2 - cx) < w * 0.03 and 0 < q["y"] - cy < hh * 0.065]
                 plus = next((int(m.group(1)) for t in lab for m in [re.match(r"^\+(\d+)$", t)] if m), 0)
                 stack = any(re.search(r"\d", t) and not t.lstrip().startswith("+") for t in lab)
                 if not stack and scr is not None and not getattr(self, "_cell_mark_off", False):
-                    # материалы - ч/б значок без метки заточки: узнаём и по цвету, не только по подписи (OCR подпись теряет)
-                    # серые вещи (перчатки, поножи) бесцветны, как и материалы, - различаем по БЕЛЫМ цифрам количества
-                    # в углу клетки: у стопок 0.15+, у вещей 0 (проверено на 4 кадрах; 29.11 17:18 перчатки = «стопка»)
+                    # materials - a black-and-white icon without an enchant mark: we recognise by colour too, not only by caption (OCR loses the caption)
+                    # grey items (gloves, greaves) are colourless like materials - we tell them apart by WHITE quantity digits
+                    # in the cell corner: stacks 0.15+, items 0 (checked on 4 frames; 29.11 17:18 gloves = "stack")
                     mf0 = self._mark_frac(scr, rx, ry)
                     wf0 = self._cell_count_white(scr, rx, ry)
                     stack = wf0 is not None and wf0 >= 0.05 and (mf0 is None or mf0 < 0.04)
                 if stack:
-                    # 29.11 15:59: «+7» прочиталось как «(7)» (без «+») и принялось за стопку материалов - обход сумки
-                    # оборвался на 4-й клетке. У стопки метки заточки (оранжевой) нет - с меткой это предмет
-                    # и второе: материалы - серые (ч/б), у них цветных пикселей ~0; у предмета (даже серебряного кольца) >0.05
+                    # 29.11 15:59: "+7" was read as "(7)" (without "+") and taken for a material stack - the bag walk
+                    # broke off at the 4th cell. A stack has no (orange) enchant mark - with a mark it is an item
+                    # and second: materials are grey (b/w), their coloured pixels ~0; an item (even a silver ring) has >0.05
                     try:
                         mfr = None if getattr(self, "_cell_mark_off", False) else self._mark_frac(scr, rx, ry)
                         cf = None if getattr(self, "_cell_mark_off", False) else self._cell_color(scr, rx, ry)
@@ -1123,11 +1123,11 @@ class L2MMixin:
                         stack = False
                 if stack:
                     trace.append(f"{idx}:СТОПКА{lab} - стоп")
-                    break                                    # ваше правило 29.11: годные (цветные) - только ВВЕРХУ
-                                                             # сумки, до первой стопки материалов; дальше ч/б
+                    break                                    # your rule 29.11: usable (coloured) ones - only at the TOP
+                                                             # of the bag, up to the first material stack; further on b/w
                 if plus >= 5 and plus not in (5, 6, 7):
                     trace.append(f"{idx}:+{plus}")
-                    continue                                 # +5 и выше (+8 - никогда) не трогаем; +6 - возможная замена бижу
+                    continue                                 # +5 and above (+8 - never) we do not touch; +6 - a possible jewellery replacement
                 icon_pt = (rx * W / 1920, ry * H / 1080)
                 area = ItemCatalog.area(scr, *icon_pt, half) if scr is not None else None
                 name = cat.match(area)
@@ -1137,13 +1137,13 @@ class L2MMixin:
                     if rk in self.RANK_OK:
                         put(cx, cy, name, plus, "cat", idx)
                 else:
-                    if plus not in (5, 7):                   # +5/+7 - только кандидаты в замену бижутерии (unknown_six)
+                    if plus not in (5, 7):                   # +5/+7 - only candidates to replace jewellery (unknown_six)
                         (unknown if plus < 2 else unknown_hi).append((cx, cy, icon_pt, plus, idx))
                     if plus in (5, 6, 7):
-                        unknown_six.append((cx, cy, icon_pt, plus, idx))   # возможная замена бижутерии +1
+                        unknown_six.append((cx, cy, icon_pt, plus, idx))   # a possible replacement for jewellery +1
 
         def look(cells, spare_ok):
-            random.shuffle(cells)                            # не подряд - как человек
+            random.shuffle(cells)                            # not in a row - like a human
             for cx, cy, icon_pt, plus, idx in cells:
                 self.log.check_stop()
                 if jcount() >= 2 and len(gear) + (len(spare) if spare_ok else 0) >= 3:
@@ -1155,14 +1155,14 @@ class L2MMixin:
                 if not name:
                     continue
                 rk = getattr(self, "_last_rank", None)
-                # 30.11: ошибка в ранге - дорогая (красная вещь в алхимии). Ранг подсказки сверяем со справочником:
-                # расхождение - не используем и в справочник не пишем, пока вы не разберёте
+                # 30.11: a rank error is expensive (a red item in alchemy). We check the tooltip rank against the reference:
+                # a mismatch - we do not use it and do not write it to the reference until you sort it out
                 known = cat.rank(norm_name(name))
                 if known and rk and known != rk:
                     self.log(f"сборщик: L2M {nick} - «{name}»: подсказка даёт ранг {rk}, справочник - {known}; "
                              "расхождение - предмет не использую", level="warn")
                     continue
-                if scr is not None:                          # в справочник - БЕЗ «+N» (значок от заточки не зависит)
+                if scr is not None:                          # into the reference - WITHOUT "+N" (the icon does not depend on the enchant)
                     cat.add(ItemCatalog.icon(scr, *icon_pt, half), re.sub(r"^\+\d+\s+", "", name), rk)
                 if rk not in self.RANK_OK:
                     self.log(f"сборщик: L2M {nick} - «{name}» - ранг {rk or '?'}, в алхимию только синие - пропускаю")
@@ -1170,15 +1170,15 @@ class L2MMixin:
                 put(cx, cy, name, plus, "tip", idx)
 
         if jcount() < 2 or len(gear) < 3:
-            look(unknown, False)                         # сначала ищем полные 3 без заточки
+            look(unknown, False)                         # first we look for a full 3 without enchant
         if jcount() < 2 and unknown_six:
-            look(unknown_six, False)                     # бижутерии +1 нет - ищем среди +6 сапоги Кронвиста / плащ Гермункуса
+            look(unknown_six, False)                     # no jewellery +1 - we look among +6 Cronvist boots / Hermunkus cloak
         spare.sort(key=lambda s_: s_[0])
         fill = gear[:3] + [(cx, cy, n) for _, cx, cy, n in spare][:3 - len(gear[:3])]
         ok = jcount() >= 2 and len(fill) >= 3
         chosen = ((jewel + alt)[:2] + fill[:3]) if ok else None
         self._alch_dump(scr, trace, chosen, jewel + alt, gear, spare)
-        try:                                                 # кладовщик: сколько материалов осталось в этом окне
+        try:                                                 # storekeeper: how many materials are left in this window
             if getattr(self, "crew", None):
                 self.crew.store.note(nick, len(jewel) + len(alt), len(gear), len(spare), ok)
         except Exception:
@@ -1195,8 +1195,8 @@ class L2MMixin:
         self._alch_short = True
         return None
     def _alch_dump(self, scr, trace, chosen, jewel, gear, spare):
-        """Чёрный ящик: КАЖДЫЙ разбор сумки - полный кадр + таблица решений (shots/alch_plan_ЧЧММСС.png/.json).
-        Любой сбой разбирается по ним без догадок; хранится 7 дней, как остальные снимки."""
+        """Black box: EVERY bag analysis - a full frame + a decision table (shots/alch_plan_HHMMSS.png/.json).
+                Any failure is investigated from them without guessing; kept for 7 days, like the other shots."""
         try:
             import json
             from PIL import Image
@@ -1211,16 +1211,16 @@ class L2MMixin:
         except Exception:
             pass
     def _alch_place(self, h, nick, plan):
-        """Двойной щелчок - в следующий круг. Каждое название - вопрос, пока не выучено (предметы исчезнут).
-        Сумка НЕ сдвигается (кадр 29.11 13:54: положенный предмет остаётся на месте с оранжевой галочкой).
-        Перед каждым щелчком сверяем заточку в клетке: круги 1-2 только +1, иначе останавливаемся и всё убираем."""
+        """Double click - into the next circle. Every name is a question until learned (the items will vanish).
+                The bag does NOT shift (frame 29.11 13:54: a placed item stays in place with an orange tick).
+                Before each click we check the enchant in the cell: circles 1-2 only +1, otherwise we stop and clear everything."""
         self._alch_placed = 0
         cells = getattr(self, "_alch_cells", None)
         meta = getattr(self, "_alch_meta", {}) or {}
         items = [(cx, cy, name, meta.get((cx, cy))) for cx, cy, name in plan]
         self._alch_want_plus = {i: bool(mt and mt.get("plus")) for i, (_, _, _, mt) in enumerate(items)}
-        # 29.11 16:02: подсказка последней щёлкнутой клетки (плашка над ней) закрывала метки заточки соседнего ряда -
-        # «+1» читалось как «+0», круг 1 отказывал. Убираем подсказку тем же безопасным щелчком, что в _alch_leftover
+        # 29.11 16:02: the tooltip of the last clicked cell (a plate above it) covered the enchant marks of the neighbouring row -
+        # "+1" was read as "+0", circle 1 refused. We remove the tooltip with the same safe click as in _alch_leftover
         if getattr(self, "_alch_tip_shown", False):
             self.click(*self._at(h, ALCH["tap"]), "алхимия: убираю подсказку")
             self.log.sleep(0.5)
@@ -1229,10 +1229,10 @@ class L2MMixin:
             self.log.check_stop()
             if cells and mt:
                 cx, cy = self._at(h, cells[mt["idx"]])
-                need = mt["plus"] if (i >= 2 or mt.get("special")) else 1     # круги 1-2: +1 (или +6 у сапог/плаща-замены)
+                need = mt["plus"] if (i >= 2 or mt.get("special")) else 1     # circles 1-2: +1 (or +6 for replacement boots/cloak)
                 pv = self._cell_plus_ex(h, cx, cy)
                 if pv < 0 or pv != need:
-                    self.log.sleep(0.5)                       # курсор/рамка могли перекрыть метку - читаем ещё раз
+                    self.log.sleep(0.5)                       # the cursor/frame could have covered the mark - we read once more
                     pv = self._cell_plus_ex(h, cx, cy)
                 if pv != need:
                     self.log(f"сборщик: L2M {nick} - алхимия: в клетке для круга {i + 1} заточка +{pv}, а нужна "
@@ -1252,14 +1252,14 @@ class L2MMixin:
             self.log.sleep(0.6)
         return True
     def _alch_reset(self, h, nick):
-        """Сбросить набор в кругах (кружок со стрелкой слева внизу). Не помогло - убираем двойным щелчком по кругам."""
+        """Reset the set in the circles (the circle with an arrow at the bottom left). Did not help - we clear by double click on the circles."""
         g = "l2m"
         self._alch_close_dialogs(h)
         self.click(*self._at(h, ALCH["reset"]), f"L2M {nick}: алхимия - сброс старого набора", g, h, "алхимия",
                    "сброс набора", "nav")
         self.log.sleep(1.2)
-        # окно «Сбросить ячейки ингредиентов?» (кадр 29.11 22:00): кнопки «Отмена» / оранжевая «Сбросить» внизу окна;
-        # заголовок тоже содержит «Сбросить» - берём только нижнюю часть (кнопки ~65% высоты)
+        # the "Reset ingredient cells?" window (frame 29.11 22:00): buttons "Cancel" / orange "Reset" at the bottom of the window;
+        # the title also contains "Reset" - we take only the lower part (buttons ~65% of the height)
         lines = self.words(g, h, region=(0.30, 0.58, 0.75, 0.74))
         if self.phrase(lines, ("отмена",), exact=True):
             c = self.phrase(lines, ("сбросить",), exact=True)
@@ -1272,9 +1272,9 @@ class L2MMixin:
             self._alch_placed = 5
             self._alch_clear(h, nick)
     def _alch_clear(self, h, nick):
-        """Вернуть положенное из кругов в сумку: ДВОЙНОЙ щелчок по предмету в круге (вы видели 29.11 - одиночный
-        не убирает). Только круги, куда агент что-то положил в этом заходе."""
-        self._alch_close_dialogs(h)                     # 29.11: щелчки по кругам шли в открытое окно прогноза
+        """Return what was placed from the circles to the bag: DOUBLE click on the item in a circle (you saw on 29.11 - a single one
+                does not remove it). Only the circles where the agent put something during this visit."""
+        self._alch_close_dialogs(h)                     # 29.11: clicks on the circles went into the open forecast window
         n = getattr(self, "_alch_placed", 5)
         for cx, cy in ALCH["circles"][:n][::-1]:
             ax, ay = self._at(h, (cx, cy))
@@ -1283,7 +1283,7 @@ class L2MMixin:
             self.log.sleep(0.8)
         self._alch_placed = 0
     def _alch_close_dialogs(self, h):
-        """Закрыть окна поиска цели и прогноза (крестик/«Отмена»), прежде чем трогать круги или выходить."""
+        """Close the target-search and forecast windows (cross/"Cancel") before touching the circles or leaving."""
         g = "l2m"
         for _ in range(3):
             lines = self.words(g, h)
@@ -1300,9 +1300,9 @@ class L2MMixin:
                 return
             self.log.sleep(1.0)
     def _alch_targets(self, h, nick):
-        """Цели прогноза - каждый раз заново (игра их сбрасывает). 29.11 14:13: было ~16 с на цель - ускорено:
-        места «Нажмите здесь…» и поля поиска запоминаем с первой цели, читаем только левую половину окна
-        (список), паузы короче (лагов в этом окне нет)."""
+        """Forecast targets - anew each time (the game resets them). 29.11 14:13: it took ~16 s per target - sped up:
+                the "Click here…" places and the search fields are remembered from the first target, we read only the left half of the window
+                (the list), pauses are shorter (there is no lag in this window)."""
         g = "l2m"
         x, y, w, hh = self.rect(h)
         c = self.phrase(self.words(g, h, region=(0.0, 0.85, 0.5, 1.0)), ("автоматический прогноз", "автоматический"))
@@ -1312,11 +1312,11 @@ class L2MMixin:
         self.log.sleep(0.8)
         left = (0.0, 0.0, 0.55, 1.0)
         add_pt = fld_pt = None
-        listed = self.full_text(self.words(g, h, region=left))     # что в списке до наших добавлений
+        listed = self.full_text(self.words(g, h, region=left))     # what was in the list before our additions
         for word, name in ALCH_TARGETS:
             self.log.check_stop()
-            # 29.11 15:16: цели после «крестика» остаются в окне (все 5 уже в списке, строки «Нажмите здесь» нет) -
-            # уже добавленные не добавляем второй раз
+            # 29.11 15:16: after the "cross" the targets stay in the window (all 5 are already in the list, no "Click here" line) -
+            # we do not add those already added a second time
             base = " ".join(name.replace("+8", "").split()[:2])
             if base and base in listed:
                 self.log(f"сборщик: L2M {nick} - цель «{name}» уже в списке")
@@ -1341,7 +1341,7 @@ class L2MMixin:
             lines = self.words(g, h, region=left)
             rows = [cc for cc in self.phrase(lines, (name,)) if cc[1] < x + w * 0.5]
             if not rows and len(name.split()) > 3:
-                # длинное название переносится на 2 строки («+8 кожаные перчатки» / «молнии») - по первым словам
+                # a long name wraps onto 2 lines ("+8 leather gloves" / "of lightning") - by the first words
                 pre = " ".join(name.split()[:3])
                 rows = [cc for cc in self.phrase(lines, (pre,)) if cc[1] < x + w * 0.5]
                 rows = [cc for cc in rows if self.full_text([(t, ws) for t, ws in lines if ws and
@@ -1351,7 +1351,7 @@ class L2MMixin:
                 cc = self.phrase(self.words(g, h), CANCEL, exact=True)
                 if cc:
                     self.click(cc[0][1], cc[0][2], "алхимия: «Отмена» поиска")
-                add_pt = fld_pt = None                       # окно могло сместиться - найдём заново
+                add_pt = fld_pt = None                       # the window could have moved - we find it again
                 continue
             tx, ty = self._at(h, (ALCH["target_col3_x"], (rows[0][2] - y) * 1080 / hh))
             self.click(tx, ty, f"алхимия: «{name}» - 3-я ячейка", g, h, "алхимия", f"цель {name}", "nav")
@@ -1363,7 +1363,7 @@ class L2MMixin:
                 self.log.sleep(0.5)
         return True
     def _alch_prognosis(self, h, nick):
-        """«Золотой» -> «Автоматический прогноз сотворения» -> ждать, пока игра сама не остановится на цели."""
+        """"Golden" -> "Automatic crafting forecast" -> wait until the game stops on the target by itself."""
         g = "l2m"
         lines = self.words(g, h)
         gold = self.phrase(lines, ("золотой",), exact=True)
@@ -1373,7 +1373,7 @@ class L2MMixin:
         else:
             self.log(f"сборщик: L2M {nick} - алхимия: кнопки «Золотой» нет - прогноз не запускаю", level="warn")
             return False
-        # кнопка - внизу справа окна; НЕ заголовок окна с тем же текстом (29.11 агент целился в заголовок)
+        # the button is at the bottom right of the window; NOT the window title with the same text (29.11 the agent aimed at the title)
         x, y, w, hh = self.rect(h)
         run = self.phrase(self.words(g, h, region=(0.70, 0.78, 1.0, 0.95)),
                           ("автоматический прогноз сотворения", "прогноз сотворения", "автоматический прогноз"))
@@ -1391,13 +1391,13 @@ class L2MMixin:
             return False
         t0 = time.time()
         self.log(f"сборщик: L2M {nick} - алхимия: прогноз крутится до золотой цели (может быть долго)")
-        while time.time() - t0 < 90 * 60:                   # лимита адены нет; время - чтобы не висеть вечно
+        while time.time() - t0 < 90 * 60:                   # there is no adena limit; the time limit is so as not to hang forever
             self.log.sleep(2.0)
-            # без ожидания покоя: пока крутится, экран не успокаивается - чтение тормозило заметно остановку
+            # without waiting for calm: while it spins the screen does not calm - reading noticeably slowed the stop
             t = self.full_text(self.words(g, h, fast=True))
             if "происходит остановка" in t or "цель прогноза появля" in t:
-                # золото - по ЦВЕТУ свечения: тексты у золотой ауры разные («Ослепительная золотая…», «Священная…»,
-                # 29.11); золотое ~27-30% оранжевого в центре круга, белое - 0%
+                # gold - by the glow COLOUR: the texts at a golden aura differ ("Dazzling golden…", "Sacred…",
+                # 29.11); golden ~27-30% orange in the circle centre, white - 0%
                 gf = self._alch_gold(h)
                 if gf < 0.2:
                     self.log(f"сборщик: L2M {nick} - прогноз остановился, но свечение не золотое ({gf:.2f}) - не начинаю",
@@ -1405,8 +1405,8 @@ class L2MMixin:
                     return False
                 self.log(f"сборщик: L2M {nick} - алхимия: золотая цель выпала за {int(time.time() - t0)} с")
                 return True
-            # 29.11 15:14: красная подсказка «Недостаточно ...» мелькает прямо во время вращения круга (прогноз при этом идёт,
-            # адены 2 млрд) - это не отказ. Адены не хватает, только если прогноз не идёт и в тексте «адены»
+            # 29.11 15:14: the red tooltip "Not enough ..." flashes right while the circle spins (the forecast is running,
+            # adena 2 billion) - it is not a refusal. Adena is lacking only if the forecast is not running and the text says "adena"
             if ("недостаточно" in t and "адены" in t and "идет автоматический" not in t
                     and "остановить прогноз" not in t):
                 self.log(f"сборщик: L2M {nick} - алхимия: не хватает адены", level="warn")
@@ -1414,7 +1414,7 @@ class L2MMixin:
         self.log(f"сборщик: L2M {nick} - алхимия: прогноз 90 мин без цели - останавливаюсь", level="warn")
         return False
     def _alch_gold(self, h):
-        """Доля золотого (оранжевого) в центре круга перевоплощения."""
+        """Share of golden (orange) in the centre of the transformation circle."""
         import numpy as np
         x, y, w, hh = self.rect(h)
         a = self.ctx.grab().crop(x, y, w, hh)
@@ -1428,17 +1428,17 @@ class L2MMixin:
     def _alch_start(self, h, nick):
         g = "l2m"
         x, y, w, hh = self.rect(h)
-        self._alch_keep = False                              # True - золотой набор в кругах НЕ трогать (стартуем в след. заход)
+        self._alch_keep = False                              # True - do NOT touch the golden set in the circles (we start on the next visit)
         dlg, seen = False, ""
         for att in range(2):
             st = self.phrase(self.words(g, h, region=(0.5, 0.85, 1.0, 1.0)), ("начать",))
             if not st or not self.click(st[0][1], st[0][2], f"L2M {nick}: алхимия - «Начать»" + (" (ещё раз: окна нет)" if att else ""),
                                         g, h, "алхимия", "начать", "nav"):
                 return False
-            # 30.11: окно «Начать процесс алхимии?» появляется не сразу; раньше ждали 1,2 с, не нашли текст - Esc и очистка
-            # кругов, золотой набор после 339 с прогноза пропадал. Теперь ждём окно до 6 с, один раз жмём «Начать» повторно
+            # 30.11: the "Start the alchemy process?" window does not appear at once; before we waited 1.2 s, did not find the text - Esc and clearing
+            # the circles, the golden set was lost after 339 s of forecast. Now we wait for the window up to 6 s, press "Start" once more, once
             t0 = time.time()
-            while time.time() - t0 < min(15.0, 6.0 * self._k(h)):     # 05.12: под нагрузкой окно открылось позже 6 с и перекрыло экран
+            while time.time() - t0 < min(15.0, 6.0 * self._k(h)):     # 05.12: under load the window opened later than 6 s and covered the screen
                 self.log.sleep(0.8)
                 seen = self.full_text(self.words(g, h, fast=True)).lower()
                 if "начать процесс алхимии" in seen:
@@ -1468,16 +1468,16 @@ class L2MMixin:
         n = self._l2m_shop(h, nick)
         if self._shop_complete:
             self.shop_mark(nick, n)
-            try:                                             # наблюдение для сверщика: товар был (купили) / всё уже продано
+            try:                                             # an observation for the reconciler: the goods were there (bought) / everything is already sold
                 if getattr(self, "crew", None):
                     self.crew.time.add(nick, "bought" if n else "sold")
             except Exception:
                 pass
         return n
     def _l2m_shop(self, h, nick):
-        """Магазин L2M по записи показом 29.11: значок вверху -> (окно новостей: «Сегодня больше не показывать») ->
-        «Адены» -> в каждом подразделе из записи «Купить все» -> «Купить». Отметки в окне «Купить все» - ваш набор
-        в игре, агент их НЕ меняет. Платит только адена: проверка цены и вкладки, реальные деньги - «Отмена»."""
+        """L2M shop by the 29.11 demonstration recording: the icon at the top -> (news window: "Do not show again today") ->
+                "Adena" -> in each sub-section from the recording "Buy all" -> "Buy". The checkmarks in the "Buy all" window are your set
+                in the game, the agent does NOT change them. Only adena pays: a check of the price and the tab, real money - "Cancel"."""
         g = "l2m"
         x, y, w, hh = self.rect(h)
         ix, iy = L2M_SHOP_ICON
@@ -1495,7 +1495,7 @@ class L2MMixin:
             self.trace("магазин_не_открылся", lines, lossless=True)
             self.log(f"сборщик: L2M {nick} - магазин не открылся (значок вверху)", level="warn")
             return 0
-        # окно новостей подгружается на 1-2 с позже самого магазина (29.11 Hanniba): ждём, пока экран успокоится
+        # the news window loads 1-2 s later than the shop itself (29.11 [account]): we wait until the screen calms
         pace = getattr(self.ctx, "pace", None)
         if pace:
             pace.stable(self.rect(h), h, timeout=4.0)
@@ -1514,12 +1514,12 @@ class L2MMixin:
             self.back(g, h, 3)
             return 0
         bought = 0
-        sub_ok = 0                                      # подразделы, где исход ясен: куплено или уже всё куплено
+        sub_ok = 0                                      # sub-sections where the outcome is clear: bought or everything already bought
         for key, name in L2M_SHOP_SUBS:
             self.log.check_stop()
             lines = self.words(g, h)
             t = self.full_text(lines)
-            if not any(k in t for k, _ in L2M_SHOP_SUBS):  # не та вкладка - ничего не покупаем
+            if not any(k in t for k, _ in L2M_SHOP_SUBS):  # the wrong tab - we buy nothing
                 self.log(f"сборщик: L2M {nick} - это не вкладка «Адены» (нет её подразделов) - не покупаю", level="warn")
                 break
             c = self.phrase(lines, (key,), region=(x + w * 0.83, y, x + w, y + hh))
@@ -1544,7 +1544,7 @@ class L2MMixin:
                 sub_ok += 1
                 continue
             if self._buy_disabled(g, h):
-                # 29.11 19:36: всё уже куплено - окно «Купить все» всё равно открывается, но «Купить» серая (список без отметок)
+                # 29.11 19:36: everything is already bought - the "Buy all" window still opens, but "Buy" is grey (the list has no marks)
                 self.log(f"сборщик: L2M {nick} «{name}»: кнопка «Купить» серая - всё уже куплено")
                 self.stats.setdefault("paid", []).append(f"L2M {nick}: {name} - уже всё куплено")
                 cancel = self.phrase(self.words(g, h), CANCEL, exact=True)
@@ -1554,21 +1554,21 @@ class L2MMixin:
                     self.esc()
                 sub_ok += 1
                 continue
-            # цена может не прочитаться (цифры золотом на тёмном): проверка - это окно «Купить все» с «Цена»,
-            # вкладка «Адены» проверена выше, реальных денег нет (их проверяет confirm_paid)
+            # the price may not be read (golden digits on dark): the check is this "Buy all" window with "Price",
+            # the "Adena" tab is checked above, there is no real money (confirm_paid checks it)
             if self.confirm_paid(g, h, f"L2M {nick}: {name} за адены", 0, "купить", ("цена",), need=("купить все", "цена")):
                 bought += 1
-                if not getattr(self, "_bag_full", False):      # при полной сумке покупка могла не пройти - не отмечаем
+                if not getattr(self, "_bag_full", False):      # with a full bag the purchase could have failed - we do not mark
                     sub_ok += 1
             elif getattr(self, "_paid_why", "") == "no_button" and not getattr(self, "_bag_full", False):
-                # окно «Купить все» открылось, но «Купить» нет/серая - всё уже куплено (30.11: Мұха не попадал в память)
+                # the "Buy all" window opened, but "Buy" is missing/grey - everything is already bought (30.11: one account did not get into the memory)
                 self.log(f"сборщик: L2M {nick} «{name}»: «Купить» недоступна - считаю, что всё куплено")
                 sub_ok += 1
         self._shop_complete = sub_ok == len(L2M_SHOP_SUBS)
-        self.back(g, h, 3)                              # стрелка выхода - в мир
+        self.back(g, h, 3)                              # the exit arrow - into the world
         return bought
     def _buy_disabled(self, g, h):
-        """В окне «Купить все» кнопка «Купить» серая: покупать нечего (всё куплено, лимит дня исчерпан)."""
+        """In the "Buy all" window the "Buy" button is grey: nothing to buy (all bought, the day's limit exhausted)."""
         b = self.phrase(self.words(g, h), ("купить",), exact=True)
         return bool(b) and not self.active(b[0][4])
     def paid_l2m(self, h, nick, only=None, lines=None):
@@ -1582,14 +1582,14 @@ class L2MMixin:
             self.back(g, h, 2)
 
     def l2m_restart_schedule(self, h, nick):
-        """05.12: расписание кончилось (на экране экономии было «Идет автоохота»). Окно уже бодрствует в мире после сбора:
-        меню -> «расписание» (тем же путём, что разделы сборщика, меню читается по подписям) -> «Начать» -> ждём надпись
-        «Автоматическое расписание в процессе». Движок запуска (l2m_world) сюда не годится: под нагрузкой он не узнаёт
-        открытое меню и жмёт ≡ по кругу (06aHa 16:48). True - расписание пошло."""
+        """05.12: the schedule ended (the saving screen said "Auto-hunting in progress"). The window is already awake in the world after collecting:
+                menu -> "schedule" (by the same path as the collector sections, the menu is read by captions) -> "Start" -> wait for the caption
+                "Automatic schedule in progress". The launch engine (l2m_world) does not fit here: under load it does not recognise
+                the open menu and presses ≡ in a loop (05.12 16:48). True - the schedule started."""
         g = "l2m"
         if not self.go(g, h, "расписание"):
             return False
-        # 05.12 16:58: quick_world по якорю принимал экран расписания за мир (HUD сверху тот же) - проверяем по тексту экрана
+        # 05.12 16:58: quick_world by the anchor took the schedule screen for the world (the HUD at the top is the same) - we check by the screen text
         t1 = time.time()
         on_sched = False
         while time.time() - t1 < min(8.0, 4.0 * self._k(h)):
@@ -1602,14 +1602,14 @@ class L2MMixin:
             self.log(f"сборщик: L2M {nick} - экран расписания не открылся, «Начать» не жму", level="warn")
             return False
         _, cpos = self.r.games[g].frame(self.win, h)
-        bx, by = cpos(1595, 981)                             # «Начать» на экране расписания (как в сценарии запуска)
+        bx, by = cpos(1595, 981)                             # "Start" on the schedule screen (as in the launch scenario)
         if not self.click(bx, by, f"L2M {nick}: расписание - «Начать»", g, h, "расписание", "начать", "nav"):
             return False
         t0 = time.time()
         reclicked = False
-        # 05.12 17:13: в полном прогоне (≈13 окон, OCR 3+ с) надпись «расписание в процессе» мелькает и её не успевают
-        # прочитать. Успех = надпись ИЛИ экран расписания закрылся; окончательно подтверждает экран экономии (проверка
-        # после сна читает «Идет автоохота» и при неудаче запускает ещё раз). Не закрылся - жмём «Начать» ещё раз.
+        # 05.12 17:13: in a full run (≈13 windows, OCR 3+ s) the "schedule in progress" caption flashes and there is no time to
+        # read it. Success = the caption OR the schedule screen closed; finally it is confirmed by the saving screen (the check
+        # after sleep reads "Auto-hunting in progress" and on failure starts again). Did not close - press "Start" once more.
         while time.time() - t0 < min(20.0, 10.0 * self._k(h)):
             self.log.sleep(1.2)
             txt = self.full_text(self.words(g, h, fast=True)).lower().replace("ё", "е")
@@ -1624,5 +1624,5 @@ class L2MMixin:
                 reclicked = True
                 self.click(bx, by, f"L2M {nick}: расписание - «Начать» (ещё раз)", g, h, "расписание", "начать", "nav")
         self.log(f"сборщик: L2M {nick} - после «Начать» экран расписания не закрылся", level="warn")
-        self.back(g, h, 2)                                   # не оставляем экран расписания открытым - иначе сон жмёт по нему
+        self.back(g, h, 2)                                   # we do not leave the schedule screen open - otherwise sleep presses on it
         return False

@@ -1,13 +1,13 @@
-"""Сборщик, Vampir: портреты, сумка (массовое открытие и разбор), рынок/клан/магазин. Методы подмешиваются в Collector."""
+"""Collector, Vampir: portraits, bag (mass opening and disassembly), market/clan/shop. The methods are mixed into Collector."""
 from core.collector_common import (CANCEL, Stopped, TAP_CLOSE, re, reddots)
 from plugins.vampir.layout import VB
 
 
 class VampirMixin:
-    # ---------- Vampir «Портреты» (запись 30.11): «Восстановить» (прокачка) и «Получить» (награда за сборку) ----------
+    # ---------- Vampir "Portraits" (recording 30.11): "Restore" (upgrade) and "Receive" (reward for collecting) ----------
     def _vp_button(self, h, nick, name):
-        """Нижняя правая кнопка окна портрета: «Получить» (награда за сборку) - сначала; «Восстановить» - прокачка за
-        имеющиеся предметы, пока кнопка активна (не больше 10 раз на портрет). Сколько нажатий."""
+        """The bottom right button of the portrait window: "Receive" (reward for collecting) - first; "Restore" - upgrade with
+                the items at hand, while the button is active (no more than 10 times per portrait). How many presses."""
         g = "vampir"
         x, y, w, hh = self.rect(h)
         n = 0
@@ -24,7 +24,7 @@ class VampirMixin:
             hits = [c for c in self.phrase(lines, ("получить", "восстановить"), region=reg)
                     if self.standalone(c, lines) and self.active(c[4])]
             if not hits:
-                # после нажатия кнопка гаснет на время анимации прокачки - ждём, а не уходим к следующему портрету
+                # after pressing, the button goes grey for the upgrade animation - we wait, rather than move on to the next portrait
                 miss += 1
                 if n == 0 or miss > 3:
                     break
@@ -47,8 +47,8 @@ class VampirMixin:
         ds = reddots.find_dots(a, scale=w / 2560.0, game=g) if a is not None else []
         return [d for d in ds if d[0] < w * 0.25 and hh * 0.12 < d[1] < hh * 0.96]
     def _vp_ranks(self, h, nick, name):
-        """Ранг портрета прокачан до максимума - красная точка загорается на вкладке следующего ранга того же
-        портрета. Жмём только вкладки с точкой, пока они появляются (не больше 5)."""
+        """A portrait's rank is upgraded to the maximum - a red dot lights up on the tab of the next rank of the same
+                portrait. We press only tabs with a dot, while they appear (no more than 5)."""
         g = "vampir"
         x, y, w, hh = self.rect(h)
         s = w / 2560.0
@@ -69,7 +69,7 @@ class VampirMixin:
                 break
         return got
     def vampir_portraits(self, h, nick):
-        """Окно «Портреты»: текущий портрет, затем аватары с красной точкой; у каждого - все вкладки ранга подряд."""
+        """"Portraits" window: the current portrait, then avatars with a red dot; for each - all rank tabs in a row."""
         g = "vampir"
         x, y, w, hh = self.rect(h)
         s = w / 2560.0
@@ -92,12 +92,12 @@ class VampirMixin:
             self.log.sleep(1.2)
             got += self._vp_button(h, nick, "портрет") + self._vp_ranks(h, nick, "портрет")
         return got
-    # ---------- сумка Vampir: массовое открытие сундуков/билетов и массовый разбор (запись 30.11) ----------
+    # ---------- Vampir bag: mass opening of chests/tickets and mass disassembly (recording 30.11) ----------
     def _vp(self, h, pt):
         x, y, w, hh = self.rect(h)
         return x + w * pt[0], y + hh * pt[1]
     def _vamp_load(self, h):
-        """(процент, занято, ёмкость) под сеткой сумки или None."""
+        """(percent, used, capacity) under the bag grid or None."""
         try:
             lines = self.words("vampir", h, region=VB["load"], fast=True)
             txt = self.full_text(lines)
@@ -110,7 +110,7 @@ class VampirMixin:
                 raise
         return None
     def _vamp_sel(self, h):
-        """(выбрано, всего) в окне массового действия («4/4», «32/61») или None."""
+        """(selected, total) in the mass action window ("4/4", "32/61") or None."""
         try:
             lines = self.words("vampir", h, region=VB["sel"], fast=True)
             m = re.search(r"(\d{1,3})\s*/\s*(\d{1,3})", self.full_text(lines))
@@ -121,7 +121,7 @@ class VampirMixin:
                 raise
         return None
     def _vamp_close_results(self, h):
-        """Экран итогов («Коснитесь, чтобы закрыть») - тапаем, пока не уйдёт (до 6 раз). Сколько тапов сделали."""
+        """Results screen ("Touch to close") - we tap until it goes away (up to 6 times). How many taps were made."""
         g = "vampir"
         n = 0
         for _ in range(6):
@@ -139,32 +139,32 @@ class VampirMixin:
             self.click(*self._vp(h, VB["dlg_close"]), "закрываю окно массового действия")
             self.nap(0.8)
     def vampir_bag(self, h, nick):
-        """Сумка Vampir: массовое открытие сундуков и билетов призыва (бесплатно) и массовый разбор (всегда, без порога заполнения;
-        ваш набор галочек рангов в окне НЕ меняем). Сколько действий сделано."""
+        """Vampir bag: mass opening of chests and summon tickets (free) and mass disassembly (always, without a fill threshold;
+                your set of rank ticks in the window is NOT changed). How many actions were done."""
         g = "vampir"
         chests = self.on(g, "chests") and "chests" in self.allow
         dis = self.on(g, "dismantle") and "dismantle" in self.allow
         if not (chests or dis):
             return 0
         if getattr(self, "_menu_up", False):
-            # 30.11: раздел меню (рынок) не открылся, меню осталось на экране и закрывало значок сумки - выходим в мир
+            # 30.11: the menu section (market) did not open, the menu stayed on screen and covered the bag icon - we exit to the world
             self.back(g, h, 4)
             self._menu_up = False
         elif not self.quick_world(g, h):
-            # 01.12 08:02: после рынка («Забрать всю выручку» неактивна - выручки нет) раздел остался открытым, значок сумки
-            # не сработал, «Массовый разбор» не открылся. Перед сумкой убеждаемся, что мы в мире (back сам проверяет и не жмёт
-            # лишнего, если мир уже виден)
+            # 01.12 08:02: after the market ("Collect all revenue" is inactive - no revenue) the section stayed open, the bag icon
+            # did not work, "Mass disassembly" did not open. Before the bag we make sure we are in the world (back checks itself and does not press
+            # extra if the world is already visible)
             self.back(g, h, 4)
         if not self.click(*self._vp(h, VB["icon"]), f"Vampir {nick}: сумка (значок вверху)", g, h, "сумка", "значок сумки", "nav"):
             return 0
         self.log.sleep(1.2)
         load = self._vamp_load(h)
-        if load is None:                                      # сумка не открылась (или текст не прочитан): один повтор
+        if load is None:                                      # the bag did not open (or the text was not read): one repeat
             self.log.sleep(1.5)
             load = self._vamp_load(h)
         if load is None:
-            # 30.11 13:21: заполнение не читается - не повод пропускать (как в RF): окна массовых действий сами проверяют
-            # свои подписи, число нужно только для лога
+            # 30.11 13:21: the fill is not read - no reason to skip (as in RF): the mass action windows check
+            # their captions themselves, the number is only for the log
             self.log(f"сборщик: Vampir {nick} - заполнение сумки не прочитано, продолжаю без числа", level="warn")
             load = (0.0, 0, 0)
         else:
@@ -175,7 +175,7 @@ class VampirMixin:
                 got += self._vamp_mass_use(h, nick)
                 load = self._vamp_load(h) or load
             if dis:
-                got += self._vamp_mass_dismantle(h, nick, load)       # разбор всегда, без порога (решение 30.11 13:03)
+                got += self._vamp_mass_dismantle(h, nick, load)       # disassembly always, without a threshold (decision 30.11 13:03)
         finally:
             try:
                 self.click(*self._vp(h, VB["close"]), "закрываю сумку")
@@ -186,7 +186,7 @@ class VampirMixin:
                     raise
         return got
     def _vamp_mass_use(self, h, nick):
-        """Окно «Массовое использование»: вкладки «Сундук» и «Билет призыва»; кнопка «Использовать» - бесплатное действие."""
+        """"Mass use" window: tabs "Chest" and "Summon ticket"; the "Use" button is a free action."""
         g = "vampir"
         TITLE_D = "массовое использование"
         got = 0
@@ -212,7 +212,7 @@ class VampirMixin:
             self._vamp_close_dialog(h, TITLE_D)
         return got
     def _vamp_mass_dismantle(self, h, nick, load):
-        """Окно «Массовый разбор»: ваши галочки рангов не трогаем, жмём «Разбор» (шаг платный по правилам - только выученный)."""
+        """"Mass disassembly" window: we do not touch your rank ticks, we press "Disassemble" (the step is paid by the rules - only the learned one)."""
         g = "vampir"
         TITLE_D = "массовый разбор"
         if not self.click(*self._vp(h, VB["dis_btn"]), f"Vampir {nick}: сумка - «Массовый разбор»", g, h, "сумка", "массовый разбор", "nav"):
@@ -238,7 +238,7 @@ class VampirMixin:
             if self.tab(g, h, "продать"):
                 c = self.phrase(self.words(g, h), ("забрать всю выручку",))
                 if c:
-                    # 05.12: «не отреагировала» бывает ложным (окно подтверждения приходит позже кадра проверки) - окно ищем всегда
+                    # 05.12: "did not react" is sometimes false (the confirmation window comes later than the check frame) - we always look for the window
                     self.click(c[0][1], c[0][2], f"Vampir {nick} рынок: «Забрать всю выручку»", g, h, "рынок", "забрать всю выручку", "claim")
                     self.log.sleep(0.8)
                     self.handle_popup(g, h, self.words(g, h))

@@ -1,4 +1,4 @@
-"""Совместимость: модуль переехал в plugins/vampir/skills.py (Autonomo, этап Vampir). Старое имя - тот же объект модуля."""
+"""Compatibility: the module moved to plugins/vampir/skills.py (Autonomo, Vampir stage). The old name is the same module object."""
 import sys
 
 from plugins.vampir import skills as _m

@@ -1,4 +1,4 @@
-"""Мышь: клик как у AutoHotkey SendEvent (наведение, нажатие, отпускание)."""
+"""Mouse: click like AutoHotkey SendEvent (hover, press, release)."""
 import ctypes
 import random
 import time
@@ -6,10 +6,10 @@ import time
 user32 = ctypes.windll.user32
 LEFTDOWN, LEFTUP = 0x0002, 0x0004
 
-# «Человечный ритм» (настраивается агентом из config.ini, раздел [human]):
-#   jitter - разброс точки клика в пикселях (в пределах кнопки, по нормальному закону, не дальше 2*jitter);
-#   delay  - паузы после действий случайно ДЛИННЕЕ на 0..delay (только длиннее - надёжность не страдает);
-#   glide  - курсор подводится к цели за несколько шагов, а не прыжком.
+# "Human rhythm" (configured by the agent from config.ini, section [human]):
+# jitter - click point spread in pixels (inside the button, normal distribution, no further than 2*jitter);
+# delay  - pauses after actions are randomly LONGER by 0..delay (only longer - reliability does not suffer);
+# glide  - the cursor is brought to the target in several steps, not in a jump.
 HUMAN = {"enabled": True, "jitter": 3, "delay": 0.2, "glide": True}
 
 
@@ -29,7 +29,7 @@ def _wait(sec):
 
 
 def _glide(x, y):
-    """Плавный подвод курсора (3-6 шагов, ~60-120 мс)."""
+    """Smooth cursor approach (3-6 steps, ~60-120 ms)."""
     if not (HUMAN["enabled"] and HUMAN["glide"]):
         return
     try:
@@ -59,8 +59,8 @@ def _hv():
 
 
 def click(x, y, hover=False, after=0.45, quick_hover=False):
-    """hover=True - для лаунчеров: они реагируют на клик только после наведения.
-    quick_hover - окна самих игр (сборщик): наведение коротким - 0.1 + 0.15 с вместо 0.25 + 0.45 с."""
+    """hover=True - for launchers: they react to a click only after hovering.
+        quick_hover - the game windows themselves (Collector): a short hover - 0.1 + 0.15 s instead of 0.25 + 0.45 s."""
     x, y = _jit(x, y)
     if hover:
         _glide(x - 6, y - 4)
@@ -80,7 +80,7 @@ def click(x, y, hover=False, after=0.45, quick_hover=False):
 
 
 def swipe(x1, y1, x2, y2, steps=12, dur=0.4):
-    """Протяжка мышью (выход из спящего режима)."""
+    """Mouse drag (wake from sleep mode)."""
     move(x1, y1)
     time.sleep(0.05)
     user32.mouse_event(LEFTDOWN, 0, 0, 0, 0)
@@ -91,7 +91,7 @@ def swipe(x1, y1, x2, y2, steps=12, dur=0.4):
 
 
 def dclick(x, y):
-    """Двойной щелчок (использовать предмет в сумке) - два нажатия подряд в одной точке, без дрожания между ними."""
+    """Double click (use an item in the bag) - two presses in a row at one point, with no jitter between them."""
     x, y = _jit(x, y)
     _glide(x, y)
     move(x, y)
@@ -129,7 +129,7 @@ def _key_unicode(ch, up):
 
 
 def type_text(text):
-    """Набрать текст в активное поле (буквами Юникода - не зависит от раскладки клавиатуры)."""
+    """Type text into the active field (with Unicode characters - independent of the keyboard layout)."""
     for ch in text:
         _key_unicode(ch, False)
         time.sleep(0.03)
@@ -138,7 +138,7 @@ def type_text(text):
 
 
 def key_vk(vk, times=1):
-    """Клавиша по коду (Backspace 0x08, Enter 0x0D)."""
+    """Key by code (Backspace 0x08, Enter 0x0D)."""
     for _ in range(times):
         user32.keybd_event(vk, 0, 0, 0)
         time.sleep(0.03)
@@ -146,7 +146,7 @@ def key_vk(vk, times=1):
         time.sleep(0.05)
 
 
-# ---- журнал шагов: перехват всего ввода (core/steplog.install ставит HOOK); без HOOK - ничего не меняется
+# ---- step journal: interception of all input (core/steplog.install sets HOOK); without HOOK nothing changes
 HOOK = None
 
 

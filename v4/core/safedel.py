@@ -1,4 +1,4 @@
-"""Совместимость: модуль переехал в autonomo/platform/safedel.py (этап 1 Autonomo). Старое имя - тот же объект модуля."""
+"""Compatibility: the module moved to autonomo/platform/safedel.py (Autonomo stage 1). The old name is the same module object."""
 import sys
 
 from autonomo.platform import safedel as _m

@@ -1,4 +1,4 @@
-"""Сценарии: полный цикл трёх игр, умная проверка (сторож), запуск чтения алмазов."""
+"""Scenarios: a full cycle of three games, a smart check (watchdog), starting the diamond reading."""
 import configparser
 import json
 import re
@@ -15,9 +15,9 @@ from .launchers import NETMARBLE_EXE, Launchers
 from plugins.launchers.netmarble.launcher import NETMARBLE_PROCS
 from plugins.launchers.purple.launcher import PURPLE_EXE, PURPLE_PROCS
 
-from .layout import GAMES          # игры = папки plugins/<игра> с layout.yaml (порядок - order)
+from .layout import GAMES          # games = plugins/<game> folders with layout.yaml (order - order)
 
-from .shared import nick_key, _LOOK   # noqa: F401  (одно определение для всех прогонов - core/shared.py)
+from .shared import nick_key, _LOOK   # noqa: F401  (a single definition for all runs - core/shared.py)
 from .errors import GameTimeout, Stopped
 from plugins.l2m.runner import L2MRunnerMixin
 from plugins.vampir.runner import VampirRunnerMixin
@@ -27,15 +27,15 @@ from plugins.launchers.purple.launcher import profiles_from_cfg
 
 
 class Context:
-    """Всё, что нужно движку: окна, мышь, снимок экрана, OCR, журнал, реакция на неизвестный экран."""
+    """Everything the engine needs: windows, mouse, screen snapshot, OCR, journal, reaction to an unknown screen."""
 
     def __init__(self, win, inp, log, ocr, notify):
         self.win, self.inp, self.log, self.ocr = win, inp, log, ocr
-        self.notify = notify             # функция (text, photo) -> отправка в Telegram
+        self.notify = notify             # function (text, photo) -> sending to Telegram
         self.unknown_sent = set()
-        self.ai_unknown = None           # ИИ-оператор для незнакомых экранов: (игра, клиент, окно, снимок) -> сделал ли что-то
+        self.ai_unknown = None           # AI operator for unfamiliar screens: (game, client, window, snapshot) -> did it do anything
         from .pace import Pace
-        self.pace = Pace(self.grab, log, log.sleep)   # отклик окон: «нажал -> убедился» во всех прогонах
+        self.pace = Pace(self.grab, log, log.sleep)   # window response: "pressed -> made sure" in all runs
 
     def grab(self):
         return vision.grab()
@@ -51,7 +51,7 @@ class Context:
 
 
 class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsMixin):
-    # офлайн-кач (переопределяет агент): значения по умолчанию на уровне класса
+    # offline farming (overridden by the agent): defaults at class level
     watch_all = None
     is_off = staticmethod(lambda g, n: False)
     offline_lines = staticmethod(lambda: [])
@@ -64,18 +64,18 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         self.cfg = cfg
         self.games = {g: GameDef(os.path.join(base, "plugins", g, "game.yaml")) for g in GAMES}
         self.launch = Launchers(ctx, vision.load_anchors(os.path.join(base, "plugins", "launchers", "anchors")), self.games)
-        # выключатель: агент не трогает меню учётных записей Purple (смена профиля, запуск аккаунтов профиля 2)
+        # switch: the agent does not touch the Purple account menus (profile change, launching profile-2 accounts)
         self.launch.pu_switch_on = cfg.get("purple", "switch_profiles", fallback="off").strip().lower() in ("on", "1", "yes")
-        self.launch.PU_PROFILES = profiles_from_cfg(cfg)       # профили Purple - только из config.ini, в коде их нет
+        self.launch.PU_PROFILES = profiles_from_cfg(cfg)       # Purple profiles - only from config.ini, they are not in the code
         if self.launch.pu_switch_on and len(self.launch.PU_PROFILES) < 2:
             self.log("Purple: switch_profiles = on, но в config.ini [purple] нет profile1/profile2 - смену профиля выключаю",
                      level="warn")
             self.launch.pu_switch_on = False
-        # все аккаунты L2M в шестерёнке одной учётной записи (NickName): запуск строками, без смены профиля
+        # all L2M accounts in the gear of one Purple account (NickName): launch by rows, without changing the profile
         self.launch.rows_mode = cfg.get("purple", "rows_mode", fallback="on").strip().lower() in ("on", "1", "yes")
         if self.launch.rows_mode and 1 not in self.launch.PU_PROFILES:
             self.log("Purple: в config.ini [purple] нет profile1 - запуск L2M из шестерёнки работать не будет", level="warn")
-        # порядок персонажей L2M при запусках и проверках (сверху вниз)
+        # order of L2M characters for launches and checks (top to bottom)
         self.l2m_order = [x.strip() for x in cfg.get("l2m", "order", fallback="").split(",") if x.strip()]
         self.launch.l2m_order = self.l2m_order
         try:
@@ -83,24 +83,24 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         except ValueError:
             self.launch.launch_ahead = 1
         self.launch.notify = ctx.notify
-        # запуск с оглядкой на видеопамять: следующее окно - только если свободно не меньше min_free_vram_mb
+        # launch with an eye on video memory: the next window only if at least min_free_vram_mb is free
         from .resources import VramGate
         self.launch.vram_gate = VramGate(self.log, ctx.notify, cfg.getint("resources", "min_free_vram_mb", fallback=1500),
                                          cfg.getint("resources", "vram_wait_sec", fallback=180), park=self.park_idle)
         self.launch.accounts = lambda: (getattr(self, "registry_rows", lambda: [])() or [])
-        self.maintenance = lambda g: None     # Разведчик подставляет сюда «идут ли сейчас техработы игры g»
-        self.slots = lambda g: [1, 2]         # реестр аккаунтов: какие профили лаунчера (1, 2) включены
-        self.watch = lambda g: []             # реестр: ники «открываю сам» - агент их не запускает, но ведёт так же
-        self.watch_all = None                 # то же без учёта офлайн-кача (для целей алмазов: номера не сдвигаются)
-        self.is_off = lambda g, n: False      # офлайн-кач: окно закрыто намеренно - не открывать, не читать, не сбой
-        self.offline_lines = lambda: []       # строки «💤 ... офлайн до» для итогов
-        self.diamonds_app = lambda *a: None   # агент: отметки кнопки «Обновить алмазы» в приложении (pending / done)
-        self.slot_name = lambda g, c: None    # реестр: ник аккаунта профиля c
+        self.maintenance = lambda g: None     # the Scout puts here "is maintenance of game g going now"
+        self.slots = lambda g: [1, 2]         # account registry: which launcher profiles (1, 2) are enabled
+        self.watch = lambda g: []             # registry: "I open it myself" nicks - the agent does not launch them but handles them the same way
+        self.watch_all = None                 # the same ignoring offline farming (for diamond goals: numbers do not shift)
+        self.is_off = lambda g, n: False      # offline farming: the window is closed on purpose - do not open, do not read, not a failure
+        self.offline_lines = lambda: []       # lines "💤 ... offline until" for the summaries
+        self.diamonds_app = lambda *a: None   # agent: marks of the app's "Update diamonds" button (pending / done)
+        self.slot_name = lambda g, c: None    # registry: the account nick of profile c
         self.map_file = cfg.get("paths", "clients_map", fallback=os.path.join(base, "clients_map.ini"))
 
-    # ---------- окна клиентов ----------
+    # ---------- client windows ----------
     def plugin(self, g):
-        """Плагин игры (plugins/<игра>/plugin.py) - через него Runner делает то, что у каждой игры своё."""
+        """Game plugin (plugins/<game>/plugin.py) - through it the Runner does whatever is specific to each game."""
         from autonomo.plugins import get
         p = get(g, log=getattr(self, "log", None))
         if p is None:
@@ -108,11 +108,11 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return p
 
     def win_nick(self, g, h):
-        """Ник из заголовка окна (Vampir: «VAMPIR - Ник», L2M: «Lineage2M l Ник»); у RF ника в заголовке нет."""
+        """Nick from the window title (Vampir: "VAMPIR - Nick", L2M: "Lineage2M l Nick"); RF has no nick in the title."""
         return self.plugin(g).nick_from_title(self.win.title(h)) or ""
 
     def order_key(self, g, nick):
-        """Место ника в порядке персонажей (для L2M - [l2m] order в config.ini); неизвестные - в конце."""
+        """Position of the nick in the character order (for L2M - [l2m] order in config.ini); unknown ones go last."""
         order = getattr(self, "l2m_order", None)
         if not self.plugin(g).ordered_by_nick or not order:
             return 0
@@ -121,7 +121,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return order.index(c) if c in order else 99
 
     def watch_windows(self, g, all_=False):
-        """[(ник, окно или 0)] для аккаунтов «открываю сам» этой игры (all_ - и те, что в офлайн-каче)."""
+        """[(nick, window or 0)] for the "I open it myself" accounts of this game (all_ - including those in offline farming)."""
         src = self.watch_all if all_ and self.watch_all else self.watch
         names = sorted(src(g), key=lambda n: self.order_key(g, n))
         if not names:
@@ -138,13 +138,13 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return out
 
     def clients(self, g):
-        """Окна, которыми агент управляет сам (запуск, профили 1-2): все окна игры, кроме окон «открываю сам»."""
+        """Windows the agent controls itself (launch, profiles 1-2): all windows of the game except the "I open it myself" ones."""
         ws = self.raw_clients(g)
         mine = {h for _, h in self.watch_windows(g) if h}
         return [h for h in ws if h not in mine]
 
     def watch_pass(self, g):
-        """Полный цикл для окон «открываю сам»: довести каждое до фарма. [(ник, ок, секунд, причина)]."""
+        """Full cycle for "I open it myself" windows: bring each to farming. [(nick, ok, seconds, reason)]."""
         out = []
         plug = self.plugin(g)
         if plug.can_launch_missing(self):
@@ -175,7 +175,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
     def get_win(self, g, c, exclude=(), single=False):
         ws = [h for h in self.ordered(g) if h not in exclude]
         if self.plugin(g).ordered_by_nick:
-            # L2M: окно профиля c - по нику в заголовке (после перезапуска порядок окон меняется)
+            # L2M: the window of profile c - by the nick in the title (after a restart the window order changes)
             try:
                 nk = self.slot_name(g, c)
             except Exception:
@@ -185,20 +185,20 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                           and nick_key(self.win_nick(g, w)) == nick_key(nk)), 0)
                 if h:
                     return h
-                # окна с этим ником нет: можно взять только окно БЕЗ ника (ещё не вошло в мир) - но никогда
-                # окно другого персонажа (раньше новый Муха без ника превращал Отто в «клиент 1», а Отто терялся)
+                # no window with this nick: we may take only a window WITHOUT a nick (not in the world yet) - but never
+                # the window of another character (before, a new account without a nick turned another into "client 1" and that one got lost)
                 return next((w for w in ws if not self.win_nick(g, w).strip()), 0)
         titles = self.games[g].d.get("titles")
         if titles:
             for h in ws:
                 if titles[c - 1] in self.win.title(h):
                     return h
-        if exclude or single:       # единственный включённый аккаунт - берём первое найденное окно
+        if exclude or single:       # the only enabled account - take the first window found
             return ws[0] if ws else 0
         return ws[c - 1] if c <= len(ws) else 0
 
     def save_map(self, g, key, h):
-        """Карта «аккаунт -> окно» для чтения алмазов в v1 (у окон RF одинаковые заголовки)."""
+        """The "account -> window" map for reading diamonds in v1 (RF windows have identical titles)."""
         if not h or not key or key.startswith("акк"):
             return
         try:
@@ -208,7 +208,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             if os.path.exists(self.map_file):
                 with open(self.map_file, "rb") as fb:
                     head = fb.read(3)
-                # v1 (AutoHotkey) пишет этот файл в UTF-16 - читаем и пишем в той же кодировке
+                # v1 (AutoHotkey) writes this file in UTF-16 - read and write in the same encoding
                 enc = "utf-16" if head[:2] in (b"\xff\xfe", b"\xfe\xff") else ("utf-8-sig" if head == b"\xef\xbb\xbf" else "utf-8")
                 cp.read(self.map_file, encoding=enc)
             sec = self.games[g].exe.lower()
@@ -221,13 +221,13 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         except Exception as e:
             self.log(f"карта окон: не записана ({e})", level="warn")
 
-    # ---------- закрыть лаунчеры после запуска игр ----------
-    # (ключ в launchers_close.json, имена процессов, id лаунчера; игры лаунчера - по plugin.launcher)
+    # ---------- close the launchers after launching the games ----------
+    # (key in launchers_close.json, process names, launcher id; the launcher's games - by plugin.launcher)
     LAUNCHERS = ((NETMARBLE_EXE, NETMARBLE_PROCS, "netmarble"), (PURPLE_EXE, PURPLE_PROCS, "purple"))
 
     def close_launchers(self):
-        """Лаунчеры нужны только для старта игр: после запуска закрываем их (меньше памяти и нагрузки на видеокарту).
-        Безопасно: если закрытие лаунчера вдруг закрыло и окна игры - больше этот лаунчер не закрываем никогда."""
+        """Launchers are needed only to start the games: after launching we close them (less memory and video card load).
+                Safe: if closing a launcher suddenly closed the game windows too - we never close that launcher again."""
         if self.cfg.get("launchers", "close_after", fallback="on") == "off":
             return
         import psutil
@@ -268,13 +268,13 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 self.log(f"лаунчер {key} закрыт, окна игр на месте")
 
     def launch_game(self, g, want=(1, 2), need=None, names=None):
-        """Запустить окна игры её лаунчером (плагин игры знает, каким и как)."""
+        """Launch the game windows with its launcher (the game plugin knows which one and how)."""
         self.launched = True
         return self.plugin(g).launch(self, want, need, names)
 
     def closed_profile_slots(self, g, want, ws, missing):
-        """Какие из профилей want (слоты) без окна: по нику профиля и заголовкам открытых окон ws. -> ([слоты], {слот: ник});
-        пусто, если ники не определились или число не сошлось с missing (тогда запуск идёт по-старому, по числу окон)."""
+        """Which of the profiles want (slots) have no window: by the profile nick and the titles of open windows ws. -> ([slots], {slot: nick});
+                empty if the nicks were not determined or the count did not match missing (then the launch goes the old way, by window count)."""
         open_keys = {nick_key(self.acc_name(g, h)) for h in ws}
         names = {sl: self.slot_name(g, sl) for sl in want}
         miss = [sl for sl in want if names[sl] and nick_key(names[sl]) not in open_keys]
@@ -283,9 +283,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return [], names
 
     def launch_closed(self, g, slots_by_nick, why):
-        """RF / Vampir: дозапуск ЗАКРЫТЫХ аккаунтов из лаунчера по команде (приложение, трей); открытые окна не трогаем.
-        slots_by_nick: {ник: профиль 1|2}. Новое окно сразу доводится до фарма (как в полном цикле). Возвращает ники,
-        чьё окно не появилось."""
+        """RF / Vampir: launch CLOSED accounts from the launcher on command (app, tray); open windows are not touched.
+                slots_by_nick: {nick: profile 1|2}. The new window is brought to farming at once (as in the full cycle). Returns the nicks
+                whose window did not appear."""
         before = set(self.raw_clients(g))
         want = sorted(set(slots_by_nick.values()))
         self.log(f"{self.games[g].title} ({why}): запускаю закрытые аккаунты {', '.join(slots_by_nick)} из лаунчера")
@@ -309,16 +309,16 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             self.run_client(g, h, c)
         return [n for n, sl in slots_by_nick.items() if sl not in done]
 
-    # ---------- окно: разбудить / свернуть (одно место для всех прогонов) ----------
+    # ---------- window: wake / minimise (one place for all runs) ----------
 
     def wake(self, g, h, force=False):
-        """Окно на передний план и на место; спит (тёмный экран) - протяжка по центру и ждём картинку.
-        Используют чтение алмазов, Сборщик и проверки."""
+        """Window to the foreground and into place; asleep (dark screen) - a drag across the centre and wait for the picture.
+                Used by diamond reading, the Collector and the checks."""
         from . import l2m_diamonds as L2
         was_min = self.win.is_min(h)
         self.win.activate(h)
         if was_min:
-            self.settle_restored(h)                  # окно было свёрнуто: ждём, пока перестанет лагать, и только потом работаем
+            self.settle_restored(h)                  # the window was minimised: wait until it stops lagging, and only then work
         self.log.sleep(0.4)
         self.games[g].normalize(self.win, h)
         x, y, w, hh = self.win.rect(h)
@@ -326,7 +326,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         if not force and (a is None or not L2.asleep(a)):
             return False
         plug = self.plugin(g)
-        plug.on_wake_asleep(self, h)                 # L2M: на экране экономии видно, шло ли расписание
+        plug.on_wake_asleep(self, h)                 # L2M: the saving screen shows whether the schedule was running
         cx, cy = x + w // 2, y + hh // 2
         self.ctx.inp.swipe(cx, cy, cx + int(w * plug.wake_swipe), cy, steps=30, dur=0.45)
         t0 = time.time()
@@ -341,25 +341,25 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return True
 
     def park_games(self):
-        """Игры, чьи окна сворачиваем после работы ([windows] minimize в config.ini)."""
+        """Games whose windows are minimised after work ([windows] minimize in config.ini)."""
         return {x.strip() for x in self.cfg.get("windows", "minimize", fallback="").split(",") if x.strip()}
 
     def park(self, g, h):
-        """Свернуть окно, которое прошло все навыки и ушло в сон (в панель задач): свёрнутое окно не занимает видеопамять и
-        не нагружает видеокарту. Фокус не отбираем (SW_SHOWMINNOACTIVE). Развернёт wake() с ожиданием спокойной картинки.
-        True - свернули."""
+        """Minimise a window that went through all skills and fell asleep (to the taskbar): a minimised window takes no video memory and
+                does not load the video card. We do not take focus (SW_SHOWMINNOACTIVE). wake() restores it, waiting for a calm picture.
+                True - minimised."""
         if g not in self.park_games() or not self.win.exists(h) or self.win.is_min(h):
             return False
         self.win.minimize(h)
         return True
 
     def park_idle(self):
-        """Освободить видеопамять перед запуском следующего окна: свернуть те окна, что уже отработали (прошли run_client),
-        но были развёрнуты для проверки/алмазов. Окна, которые ещё грузятся, не трогаем. -> сколько свернули."""
+        """Free video memory before launching the next window: minimise the windows that are already done (went through run_client)
+                but were restored for a check/diamonds. Windows that are still loading are not touched. -> how many were minimised."""
         from .resources import vram_free_mb
         before = vram_free_mb()
         n = 0
-        for g in self.park_games():            # окно, которое ещё грузится, на этот момент не существует: запуск идёт по одному
+        for g in self.park_games():            # a window that is still loading does not exist at this moment: launching goes one at a time
             if g not in self.games:
                 continue
             for h in self.raw_clients(g):
@@ -368,15 +368,15 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         self._vram_diag(n)
         if n:
             self.log(f"окна: свернул {n} отработавших - освобождаю видеопамять")
-            self.log.sleep(3)                        # драйверу нужно время отдать память
+            self.log.sleep(3)                        # the driver needs time to give back the memory
             after = vram_free_mb()
-            if before is not None and after is not None:      # замер: отдаёт ли свёрнутое окно видеопамять на самом деле
+            if before is not None and after is not None:      # measurement: does a minimised window really give back video memory
                 self.log(f"окна: видеопамять свободно {before} -> {after} МБ после сворачивания ({after - before:+d})")
         return n
 
     def _vram_diag(self, parked):
-        """Кто держит видеопамять, когда её не хватает: сколько окон открыто/свёрнуто и висит ли модель Ollama в видеопамяти.
-        Без этого не понять, поможет ли сворачивание (01.12: свободно ~570 МБ, а сворачивать было нечего)."""
+        """Who holds video memory when there is not enough: how many windows are open/minimised and whether the Ollama model sits in video memory.
+                Without this it is hard to tell whether minimising will help (01.12: ~570 MB free, and there was nothing to minimise)."""
         try:
             tot = mn = 0
             for g in self.games:
@@ -398,13 +398,13 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             pass
 
     def settle_restored(self, h):
-        """Только что развёрнутое окно ~1-3 с рисует старое/чёрное и лагает: ждём спокойную картинку (дольше, если игра
-        тормозит), чтобы не кликать по недорисованному экрану."""
+        """A just-restored window draws the old/black picture and lags for ~1-3 s: wait for a calm picture (longer if the game
+                lags) so as not to click an unfinished screen."""
         t0 = time.time()
         pace = getattr(self.ctx, "pace", None)
         if pace:
             limit = min(12.0, 5.0 * pace.factor(h))
-            while time.time() - t0 < limit:          # stable ограничен 2 с - после разворачивания ждём дольше, кругами
+            while time.time() - t0 < limit:          # stable is limited to 2 s - after restoring we wait longer, in rounds
                 if pace.stable(self.win.rect(h), h, timeout=2.0):
                     break
         else:
@@ -414,8 +414,8 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             self.log(f"окно {h}: после разворачивания успокоилось за {dt:.0f} с")
 
     def park_all(self):
-        """После прогона - свернуть окна игр из [windows] minimize. Перед любым действием агент окно разворачивает (wake /
-        win.activate). Одно место, вызывается после каждого прогона."""
+        """After a run - minimise the game windows from [windows] minimize. Before any action the agent restores the window (wake /
+                win.activate). One place, called after each run."""
         n = 0
         for g in self.park_games():
             if g not in self.games:
@@ -430,24 +430,24 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         self.log.ctx = {"game": g, "client": c}
         try:
             plug = self.plugin(g)
-            plug.before_run_client(self, h)          # L2M: окно спит (экран экономии) - сначала разбудить
+            plug.before_run_client(self, h)          # L2M: the window sleeps (saving screen) - wake it first
             r = ClientRun(self.games[g], h, c, self.ctx)
             ok = r.run()
             if ok:
-                self.diamond_inline(g, h)            # полный цикл: окно бодрствует - алмазы читаем сразу
+                self.diamond_inline(g, h)            # full cycle: the window is awake - read the diamonds at once
             if ok:
-                plug.after_run_client(self, h)       # L2M: сразу экономия энергии
+                plug.after_run_client(self, h)       # L2M: saving mode right away
             if ok:
                 self.__dict__.setdefault("_done_wins", set()).add(h)
-                self.park(g, h)                      # прошёл навыки и спит - сворачиваем (видеопамять для следующих окон)
+                self.park(g, h)                      # went through the skills and sleeps - minimise (video memory for the next windows)
             return ok, r
         finally:
             self.log.ctx = {}
 
     def diamond_inline(self, g, h):
-        """Во время полного цикла: окно только что дошло до фарма - читаем его алмазы сразу, без отдельного
-        прохода с повторным пробуждением. L2M ещё не спит (читается без пробуждения и потом засыпает),
-        RF/Vampir будятся один раз и сразу возвращаются в энергосбережение. Не прочитано - дочитает конец цикла."""
+        """During the full cycle: the window has just reached farming - read its diamonds at once, without a separate
+                pass with a second wake-up. L2M is not asleep yet (read without waking and falls asleep afterwards),
+                RF/Vampir are woken once and go back to power saving at once. Not read - the end of the cycle will finish it."""
         st = getattr(self, "_dia", None)
         if not st or st.get("busy"):
             return
@@ -477,7 +477,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         finally:
             st["busy"] = False
 
-    # ---------- полный цикл одной игры ----------
+    # ---------- full cycle of one game ----------
     def game_full(self, g):
         gd = self.games[g]
         want = list(self.slots(g))
@@ -491,7 +491,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             if not self.launch_game(g, want):
                 self.log(f"{gd.title}: окон меньше нужного, продолжаю с тем что есть", level="warn")
             used, hmap = [], {}
-            if self.plugin(g).windows_appear_late:   # окна L2M появляются не сразу
+            if self.plugin(g).windows_appear_late:   # L2M windows appear not at once
                 t0 = time.time()
                 while time.time() - t0 < 120 and len(self.clients(g)) < 1:
                     self.log.sleep(1.5)
@@ -530,9 +530,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             status = {c: False for c in want}
         return status, last_fail
 
-    # ---------- полный цикл трёх игр ----------
+    # ---------- full cycle of three games ----------
     def games_sequence(self):
-        """Порядок игр в полном цикле: из конструктора сценариев («Утро»), иначе RF, Vampir, Lineage2M; недостающие - в конце."""
+        """Game order in the full cycle: from the scenario builder ("Morning"), otherwise RF, Vampir, Lineage2M; missing ones go last."""
         order = [g for g in (getattr(self, "order_games", None) or []) if g in GAMES]
         return order + [g for g in GAMES if g not in order]
 
@@ -568,14 +568,14 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                                "(после окончания запущу проверку)")
                 total += len(want) + nwatch
                 continue
-            # лимит на игру, мин (config.ini [cycle] limit_rf / limit_vampir / limit_l2m; 0 - без лимита). По журналам
-            # 02-04.12: RF и Vampir в норме 1-3 мин (зависший Vampir 04.12 съел 20 мин), L2M с 9 окнами 20-23 мин
+            # limit per game, min (config.ini [cycle] limit_rf / limit_vampir / limit_l2m; 0 - no limit). By the journals
+            # 02-04.12: RF and Vampir normally take 1-3 min (a hung Vampir on 04.12 ate 20 min), L2M with 9 windows 20-23 min
             dflt = self.plugin(g).cycle_limit_min
             try:
                 limit = int(self.cfg.get("cycle", f"limit_{g}", fallback=str(dflt)))
             except (ValueError, TypeError, AttributeError):
                 limit = dflt
-            self.log.deadline = time.time() + limit * 60 if limit > 0 else None      # лимит времени на игру
+            self.log.deadline = time.time() + limit * 60 if limit > 0 else None      # time limit per game
             try:
                 st, lf = self.game_full(g) if want else ({}, None)
             except GameTimeout:
@@ -612,7 +612,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             n_all += len(wp)
             n_ok += sum(1 for x in wp if x[1])
             parts += [f"{n}: {why}" for n, ok, secs, why in wp if not ok]
-            # одна строка на игру; по именам - только то, что не получилось
+            # one line per game; by names - only what failed
             summary.append(f"{'✅' if n_ok == n_all else '❌'} {self.short(g)} {n_ok}/{n_all}"
                            + ("" if not parts else "\n   " + "\n   ".join(parts)))
             if lf:
@@ -635,13 +635,13 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             self.diamonds_after_cycle()
         return ready, total, text
 
-    # ---------- цели чтения алмазов: аккаунты «открываю сам» ----------
+    # ---------- diamond reading targets: "I open it myself" accounts ----------
     AUTO_MARK = "# --- ниже пишет агент v3: аккаунты «открываю сам» (не редактировать вручную) ---"
 
     def sync_diamond_targets(self):
-        """Дописывает в diamonds.txt первой версии строки для аккаунтов «открываю сам», чтобы их алмазы тоже читались.
-        Свои строки (выше отметки) не трогает. Окно ищется по нику из заголовка окна (как его пишет игра: Мұха, 06aHa),
-        а в приложение число уходит под ником из приложения. Порядок строк стабилен - номера целей у v1 не сдвигаются."""
+        """Appends to the first version's diamonds.txt the lines for the "I open it myself" accounts so that their diamonds are read too.
+                Its own lines (above the mark) are untouched. The window is found by the nick from the window title (as the game writes it, with letters that may differ from the app),
+                and the number goes to the app under the app's nick. The line order is stable - v1's target numbers do not shift."""
         path = os.path.join(os.path.dirname(self.base), "diamonds.txt")
         titles_path = os.path.join(self.base, "diamond_titles.json")
         try:
@@ -660,7 +660,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         lines = []
         for g in GAMES:
             if not self.plugin(g).title_has_nick:
-                continue                    # у RF в заголовке окна нет ника - такие окна не различить
+                continue                    # RF has no nick in the window title - such windows cannot be told apart
             gd = self.games[g]
             rows = [r for r in (getattr(self, "registry_rows", lambda: [])() or [])
                     if r.get("slot") == 0 and r.get("enabled", True) and r.get("game")]
@@ -681,7 +681,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             json.dump(seen, f, ensure_ascii=False)
 
     def diamond_targets(self):
-        """Цели из diamonds.txt первой версии: [(номер, игра, ник, exe, как найти окно, тип)] - номер как его считает v1."""
+        """Targets from the first version's diamonds.txt: [(number, game, nick, exe, how to find the window, type)] - the number as v1 counts it."""
         path = os.path.join(os.path.dirname(self.base), "diamonds.txt")
         out = []
         with open(path, encoding="utf-8-sig") as f:
@@ -696,7 +696,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return out
 
     def map_window(self, kind, nick, ws):
-        """Окно аккаунта по карте запуска (clients_map.ini: ник -> окно,pid) - если окно ещё живо и pid тот же."""
+        """The account's window by the launch map (clients_map.ini: nick -> window,pid) - if the window is still alive and the pid is the same."""
         try:
             with open(self.map_file, "rb") as fb:
                 head = fb.read(3)
@@ -716,9 +716,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return 0
 
     def target_window(self, kind, match, nick=None):
-        """Окно цели: по нику в заголовке, иначе по карте запуска (какое окно какого аккаунта),
-        и только если ничего нет - по номеру запуска (#N). Порядок запуска меняется после перезапуска клиента,
-        поэтому одинаковые заголовки (RF) нельзя сопоставлять только по #N - числа уйдут не тому аккаунту."""
+        """Target window: by the nick in the title, otherwise by the launch map (which window belongs to which account),
+                and only if there is nothing - by the launch number (#N). The launch order changes after a client restart,
+                so identical titles (RF) cannot be matched by #N alone - the numbers would go to the wrong account."""
         if kind not in self.games:
             return 0
         ws = self.raw_clients(kind)
@@ -739,28 +739,28 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return own[num - 1] if 0 < num <= len(own) else 0
 
     def settle_window(self, g, h, fresh=False):
-        """После чтения алмазов - сразу вернуть окно в сон/экономию, пока не перешли к следующему (иначе все окна
-        одновременно просыпаются и ПК захлёбывается)."""
+        """After reading diamonds - put the window back to sleep/saving at once, before moving to the next (otherwise all windows
+                wake at once and the PC chokes)."""
         try:
             plug = self.plugin(g)
-            r = plug.settle_fast(self, h)              # L2M: значок расписания виден сразу - в экономию без лишней активации
+            r = plug.settle_fast(self, h)              # L2M: the schedule icon is visible at once - go into saving mode without extra activation
             if r is not None:
                 return r
             st, what = self.client_state(g, h)
             if plug.log_settle_state:
-                self.log(f"укладка: {self.games[g].title} окно {h} - экран '{str(what)[:60]}' ({st})")   # 06.12: у первого RF-окна след не оставался
+                self.log(f"укладка: {self.games[g].title} окно {h} - экран '{str(what)[:60]}' ({st})")   # 06.12: the first RF window left no trace
             r = plug.settle_by_state(self, h, st, what)
             if r is not None:
                 return r
             if st == "?" and fresh:
-                # окно секунды назад дошло до фарма (цикл это подтвердил) - экран просто не узнан после чтения
-                # (панель алмазов, всплывашка). Заново гнать расписание нельзя: RF «Начать развед.» не меняется
-                # (29.11 - два ложных «ПРОВАЛ» и ~90 с впустую). Оставляем - игра уснёт сама.
+                # the window reached farming seconds ago (the cycle confirmed it) - the screen is just not recognised after reading
+                # (the diamond panel, a popup). The schedule cannot be run again: RF "Start scouting" does not change
+                # (29.11 - two false "FAILURES" and ~90 s wasted). We leave it - the game will fall asleep by itself.
                 self.log(f"алмазы: {self.games[g].title} окно {h} - только что дошло до фарма, не трогаю")
                 return True
             if st == "bad" or (st == "?" and plug.unknown_state_runs_client):
-                # «?» - окно проснулось, но экран не узнан (например, расписание RF закончилось и персонаж просто
-                # стоит в мире): раньше оставляли как есть - окно не спало. Теперь ведём его до сна обычным путём.
+                # "?" - the window woke up but the screen is not recognised (for example, the RF schedule ended and the character just
+                # stands in the world): before, it was left as is - the window did not sleep. Now we lead it to sleep the usual way.
                 if st == "?":
                     self.log(f"алмазы: {self.games[g].title} окно {h} - после чтения экран не узнан, укладываю обычным путём")
                 ok, _ = self.run_client(g, h, 1)
@@ -772,7 +772,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             self.log(f"алмазы: окно {h} не удалось вернуть в сон ({e!r})", level="warn")
             return False
 
-    # ---------- алмазы L2M: читает сам агент (шаблоны цифр), без первой версии ----------
+    # ---------- L2M diamonds: read by the agent itself (digit templates), without the first version ----------
     def _v1_settings(self):
         cp = configparser.ConfigParser(interpolation=None)
         cp.optionxform = str
@@ -786,7 +786,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return os.path.join(os.path.dirname(self.base), "diamonds_last.ini")
 
     def _last_rw(self, idx, value=None):
-        """diamonds_last.ini общий с v1 (она пишет UTF-16): прочитать/записать прошлое значение цели idx."""
+        """diamonds_last.ini is shared with v1 (it writes UTF-16): read/write the previous value of target idx."""
         path = self._last_path()
         enc = "utf-8"
         text = "[last]\n"
@@ -815,11 +815,11 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         tok = st.get("DiamondsToken", "")
         if not tok:
             return 0, "нет токена"
-        # PUT «установить число» - повторять безопасно. Бэкенд иногда отвечает дольше 10 с (30.11 12:10-12:16: три отправки
-        # подряд ReadTimeout, потом всё снова быстро): ждём до 25 с и пробуем ещё до 3 раз с паузой.
+        # PUT "set the number" - safe to repeat. The backend sometimes answers for longer than 10 s (30.11 12:10-12:16: three sends
+        # in a row ReadTimeout, then fast again): wait up to 25 s and try up to 3 more times with a pause.
         last = 0, ""
-        # 06.12 21:51-22:10: приложение не отвечало - три окна по 3 x 25 с (~4 мин прогона впустую). Если приложение уже
-        # не ответило в этом прогоне (5 мин), пробуем один раз и коротко; неотправленное число досылаем в конце прогона.
+        # 06.12 21:51-22:10: the app did not answer - three windows at 3 x 25 s (~4 min of the run wasted). If the app has already
+        # not answered in this run (5 min), try once and briefly; resend the unsent number at the end of the run.
         slow = time.time() < getattr(self, "_app_slow_until", 0)
         tries, tmo = (1, 6) if slow else (3, 25)
         for att in range(tries):
@@ -838,11 +838,11 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return last
 
     def flush_pending_diamonds(self):
-        """Конец прогона: дослать числа алмазов, которые не ушли (приложение не отвечало). -> (отправлено, осталось)."""
+        """End of the run: resend the diamond numbers that did not go out (the app was silent). -> (sent, left)."""
         pend = getattr(self, "_dia_pending", None) or {}
         if not pend:
             return 0, 0
-        self._app_slow_until = 0                           # к концу прогона приложение могло ожить - полные попытки
+        self._app_slow_until = 0                           # by the end of the run the app may have come back - full attempts
         sent = 0
         for key, body in list(pend.items()):
             code, text = self._diamond_http("PUT", "/api/diamonds", body)
@@ -854,14 +854,14 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 self.log(f"алмазы {body['game']} / {body['nickname']}: и в конце прогона не отправлено ({code} {text[:80]})",
                          level="warn")
                 if code == 0:
-                    break                                  # приложение по-прежнему молчит - остальные не мучаем
+                    break                                  # the app is still silent - we do not torment the rest
         return sent, len(pend)
 
     def _diamond_shot(self, img, tag):
         try:
             from PIL import Image
             import numpy as np
-            d = os.path.join(self.base, "shots")          # снимки агента: хранятся 7 дней
+            d = os.path.join(self.base, "shots")          # agent snapshots: kept for 7 days
             os.makedirs(d, exist_ok=True)
             p = os.path.join(d, time.strftime("%Y%m%d-%H%M%S") + f"_diamond_fail_{tag}.png")
             Image.fromarray(np.clip(img, 0, 255).astype("uint8")).save(p)
@@ -870,8 +870,8 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             return None
 
     def read_diamond_for(self, g, h, nick):
-        """Алмазы ОДНОГО окна сразу после сбора наград (утренний прогон, «Собрать награды»): тем же путём, что кнопка
-        «Обновить алмазы» - прочитать с панели, сверить дважды, отправить в приложение только число. None - цели нет."""
+        """Diamonds of ONE window right after reward collection (morning run, "Collect rewards"): the same way as the "Update diamonds"
+                button - read from the panel, check twice, send only the number to the app. None - no target."""
         for idx, game, nk, exe, match, kind in self.diamond_targets():
             if kind != g or nick_key(nk) != nick_key(nick):
                 continue
@@ -895,7 +895,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
 
     @staticmethod
     def diamond_suspicious(amount, last):
-        """0 или падение больше чем вдвое (от 20+) - может быть ошибкой чтения (продажа тоже бывает - не блокируем)."""
+        """0 or a drop by more than half (from 20+) - may be a reading error (a sale also happens - we do not block)."""
         try:
             lv = int(str(last)) if last not in (None, "") else None
         except ValueError:
@@ -909,7 +909,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
     ZERO_REREADS = 5
 
     def _app_amount(self, game, nick):
-        """(сколько сейчас записано в приложении, дата последней продажи). Не узнали - (None, None)."""
+        """(how much is now recorded in the app, date of the last sale). Not found - (None, None)."""
         query = urlencode({"game": game, "nickname": nick})
         code, text = self._diamond_http("GET", "/api/agent/diamonds/current?" + query, {})
         if code != 200:
@@ -921,7 +921,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             return None, None
 
     def _diamond_zero_unexplained(self, idx, game, nick, current, reread, shot):
-        """Прочитан 0, а продажи или правки в приложении нет: перечитываем, не отправляем, спрашиваем в Telegram."""
+        """Read 0 but there is no sale or edit in the app: re-read, do not send, ask in Telegram."""
         tag = f"алмазы {game} / {nick}: "
         reads = []
         for _ in range(self.ZERO_REREADS if reread else 0):
@@ -960,14 +960,14 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         last = self._last_rw(idx)
         sus = self.diamond_suspicious(amount, last)
         if amount == 0:
-            # ноль судим не по своему прошлому чтению, а по приложению: там 0 после продажи или вашей правки
+            # zero is judged not by our own previous reading but by the app: there it is 0 after a sale or your edit
             current, last_sale = self._app_amount(game, nick)
             if current != 0:
                 return self._diamond_zero_unexplained(idx, game, nick, current, reread, shot)
             sus = ""
             self.log(f"{tag}0 объясним: в приложении уже 0" + (f" (последняя продажа {last_sale[:10]})" if last_sale else ""))
         if sus and reread:
-            # сомнительное число - перечитать ещё раз через секунду; не совпало - не отправляем вовсе
+            # a doubtful number - re-read once more after a second; if different - do not send at all
             self.log.sleep(1.0)
             try:
                 again = reread()
@@ -983,8 +983,8 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         if sus:
             img = shot() if shot else None
             sh = self._diamond_shot(img, game.lower()[:3]) if img is not None else None
-            # повторяемая ошибка чтения проходит «перечитал, совпало» (RF «1 068» -> 10): первое такое чтение держим,
-            # отправляем только если то же число увидели и в следующем прогоне
+            # a repeatable reading error passes "re-read, matched" (RF "1 068" -> 10): we hold the first such reading,
+            # send only if the same number was seen in the next run too
             held = getattr(self, "_sus_held", None)
             if held is None:
                 held = self._sus_held = {}
@@ -1004,15 +1004,15 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         if code == 200:
             (getattr(self, "_dia_pending", None) or {}).pop(f"{game}|{nick}", None)
             return tag + f"отправлено: {amount}" + (f" ⚠️ проверьте: {sus}" if sus else "") + f" | {code} {text}"
-        if code == 0:                                      # приложение не ответило - не ошибка чтения: дошлём в конце прогона
+        if code == 0:                                      # the app did not answer - not a reading error: resend at the end of the run
             self.__dict__.setdefault("_dia_pending", {})[f"{game}|{nick}"] = body_
             return tag + f"отложено: {amount} - приложение не ответило, дошлю в конце прогона"
         return tag + f"ОШИБКА отправки: {code} {text}"
 
     def read_diamonds(self, from_app=True, pre=None):
-        """Алмазы всех целей из diamonds.txt - целиком внутри агента, по одному окну:
-        прочитать -> сразу вернуть окно в сон -> следующее. Одновременно бодрствует только одно окно.
-        В приложение уходит только количество (PUT /api/diamonds)."""
+        """Diamonds of all targets from diamonds.txt - entirely inside the agent, one window at a time:
+                read -> put the window back to sleep at once -> next. Only one window is awake at a time.
+                Only the amount goes to the app (PUT /api/diamonds)."""
         pre = pre or {}
         try:
             if not pre:
@@ -1020,7 +1020,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         except Exception as e:
             self.log(f"алмазы: не обновил цели «открываю сам» ({e!r}) - читаю как раньше", level="warn")
         if from_app:
-            self.diamonds_app("pending")         # кнопка в приложении: «выполняется»
+            self.diamonds_app("pending")         # button in the app: "in progress"
         targets = self.diamond_targets()
         t0 = time.time()
         res = [pre[t[0]] for t in targets if t[0] in pre]
@@ -1029,7 +1029,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             self.log(f"алмазы: {len(res)} прочитаны во время цикла, дочитываю {len(targets)}")
         else:
             self.log(f"алмазы: читаю {len(targets)} окон по одному (прочитал - усыпил - следующее)")
-        # L2M - в порядке персонажей ([l2m] order); номер цели (idx) не меняется - прошлые значения не путаются
+        # L2M - in character order ([l2m] order); the target number (idx) does not change - past values do not get mixed up
         targets = sorted(targets, key=lambda t: (self.plugin(t[5]).ordered_by_nick,
                                                  self.order_key(t[5], t[2]) if self.plugin(t[5]).ordered_by_nick else t[0]))
         for idx, game, nick, exe, match, kind in targets:
@@ -1058,7 +1058,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             if h:
                 self.settle_window(kind, h)
         try:
-            self.flush_pending_diamonds()                  # не ушедшие (приложение молчало) - ещё раз в конце
+            self.flush_pending_diamonds()                  # those not sent (the app was silent) - once more at the end
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
@@ -1068,7 +1068,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         if from_app:
             self.diamonds_app("done", sent, len(res))
         vals, errs = {}, []
-        # сервер аккаунта (из приложения): у игры несколько серверов - строки «L2M Эрика 5: …» и «L2M Барц 2: …»
+        # account server (from the app): a game has several servers - lines like "L2M <nick> 5: …" and "L2M <nick> 2: …"
         srv, per_game = {}, {}
         for r in (getattr(self, "registry_rows", lambda: [])() or []):
             gk, sv = str(r.get("game", "")).lower(), str(r.get("server") or "").strip()
@@ -1091,18 +1091,18 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                     errs.append(f"⚠️ {g} {m.group(2)}: {st.split('проверьте:')[1].split(' | ')[0].strip()} - проверьте в игре")
             else:
                 errs.append(f"❌ {g} {m.group(2)}: {st.split(',')[0].lower()}")
-        # «RF: Brinisbar 374 · Hanniba 120» - одна строка на игру, ошибки отдельно
+        # "RF: <nick> 374 · <nick> 120" - one line per game, errors separately
         self.diamond_lines = [f"{g}: " + " · ".join(v) for g, v in vals.items()] + errs + self.offline_lines()
         return sent, len(res), f"алмазы: отправлено {sent} из {len(res)} за {secs // 60} мин {secs % 60} с"
 
     def diamonds_after_cycle(self):
-        """После полного цикла - то же чтение по одному окну, итог в Telegram."""
+        """After the full cycle - the same reading one window at a time, the result to Telegram."""
         self.log.sleep(3)
         sent, total, summary = self.read_diamonds(from_app=False, pre=getattr(self, "_dia_done", {}))
         self.ctx.notify("\n".join([f"{'💎' if sent == total else '⚠️'} Алмазы · {sent}/{total}", ""] + getattr(self, "diamond_lines", [])))
 
-    # ---------- умная проверка: здоровые окна не трогаем ----------
-    # экраны «всё работает» / «плохо» и тексты - у плагина игры (good_screens, bad_screens, good_text, bad_text)
+    # ---------- smart check: healthy windows are not touched ----------
+    # "all works" / "bad" screens and texts - in the game plugin (good_screens, bad_screens, good_text, bad_text)
 
     def client_state(self, g, h):
         gd = self.games[g]
@@ -1118,11 +1118,11 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             if n:
                 return "bad", n
             self.log.sleep(0.8)
-        # картинки не узнаны - читаем текст окна
+        # pictures not recognised - read the window text
         if self.ctx.ocr and self.ctx.ocr.available:
             x, y, w, hh = self.win.rect(h)
             txt = vision.norm_text(" ".join(l["text"] for l in self.ctx.ocr.read(scr.pil(x, y, w, hh))))
-            r = plug.state_from_text(self, txt)     # L2M: «Идет автоохота» - расписание кончилось
+            r = plug.state_from_text(self, txt)     # L2M: "Auto-hunting in progress" - the schedule ended
             if r:
                 return r
             for t in plug.good_text:
@@ -1134,13 +1134,13 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             return "?", txt[:200]
         return "?", ""
 
-    # ---------- запас офлайна: сколько игра даст фармить без окна (точное время с экрана игры) ----------
+    # ---------- offline reserve: how long the game lets you farm without a window (exact time from the game screen) ----------
     OFFLINE_RE = re.compile(r"осталось[:\s]*(?:(\d{1,2})\s*ч\.?)?\s*(?:(\d{1,2})\s*мин)?")
-    on_offline_left = None              # (игра, ник из заголовка, минут) -> сохранить (ставит агент)
+    on_offline_left = None              # (game, nick from the title, minutes) -> save (set by the agent)
 
     def read_offline_left(self, g, h):
-        """L2M в экономии энергии показывает «Осталось 9 ч. 18 мин.» у кнопки «Игра без подключения к сети».
-        Читаем и запоминаем для аккаунта: этим временем агент потом ставит офлайн-кач (а не примерными 12 ч)."""
+        """L2M in saving mode shows "Remaining 9 h. 18 min." by the "Play without a network connection" button.
+                We read and remember it for the account: the agent then sets offline farming for this time (not an approximate 12 h)."""
         if not (getattr(self.ctx, "ocr", None) and self.ctx.ocr.available):
             return None
         try:
@@ -1155,7 +1155,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 return None
             nick = self.win_nick(g, h)
             last = getattr(self, "_left_seen", {})
-            if last.get((g, nick)) != mins:              # в журнал - только когда запас изменился
+            if last.get((g, nick)) != mins:              # into the journal - only when the reserve changed
                 self.log(f"офлайн-кач: {self.short(g)} {nick} - запас офлайна {mins // 60} ч {mins % 60} мин")
             last[(g, nick)] = mins
             self._left_seen = last
@@ -1168,11 +1168,11 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             return None
 
     def short(self, g):
-        """Короткое имя игры для сообщений (RF, Vampir, L2M) - у плагина."""
+        """Short game name for messages (RF, Vampir, L2M) - from the plugin."""
         return self.plugin(g).short or g
 
     def why(self, what):
-        """Что было на экране -> понятное объяснение для сообщения (тексты - у плагинов игр)."""
+        """What was on the screen -> a clear explanation for a message (texts - in the game plugins)."""
         for g in GAMES:
             w = self.plugin(g).why.get(what)
             if w:
@@ -1180,7 +1180,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return None
 
     def acc_name(self, g, h):
-        """Имя аккаунта окна для сообщений: из заголовка (Vampir, L2M) или из карты запуска (RF)."""
+        """Window account name for messages: from the title (Vampir, L2M) or from the launch map (RF)."""
         try:
             n = self.plugin(g).nick_from_title(self.win.title(h))
             if n is not None:
@@ -1188,7 +1188,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             cp = configparser.ConfigParser()
             with open(self.map_file, "rb") as fb:
                 head = fb.read(3)
-            # карту пишет и первая версия (AutoHotkey, UTF-16) - читаем в той кодировке, в какой она лежит
+            # the map is also written by the first version (AutoHotkey, UTF-16) - read in whatever encoding it is in
             enc = "utf-16" if head[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
             cp.read(self.map_file, encoding=enc)
             sec = self.games[g].exe.lower()
@@ -1198,7 +1198,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                         return k.capitalize()
         except Exception:
             pass
-        # ника в заголовке нет и в карте окна нет: по порядку запуска окно 1 = профиль 1 из реестра
+        # no nick in the title and no window in the map: by launch order window 1 = registry profile 1
         try:
             ws = self.ordered(g)
             if h in ws and ws.index(h) < 2:
@@ -1210,8 +1210,8 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return f"окно {h}"
 
     def check_all(self, source="сторож", head_lines=None):
-        """Проверка всех окон. Здоровые не трогаем; проснувшиеся укладываем; выбитые/убитые/пропавшие чиним.
-        Сообщение в Telegram: по строке на каждое окно, с которым что-то делали, плюс список нетронутых."""
+        """Check of all windows. Healthy ones are not touched; the awakened are put to sleep; kicked/dead/missing are repaired.
+                The Telegram message: one line per window that something was done to, plus a list of untouched ones."""
         self.log.cleanup()
         self.launched = False
         self.log(f"=== ПРОВЕРКА клиентов ({source}) ===")
@@ -1222,21 +1222,21 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             want = list(self.slots(g))
             wl = self.watch_windows(g)
             if not want and not wl:
-                continue                       # все аккаунты игры выключены в приложении - окна не трогаем
+                continue                       # all accounts of the game are switched off in the app - the windows are not touched
             mw = self.maintenance(g)
             if mw:
-                # сервер закрыт - чинить бесполезно (только выбьет снова); после окончания агент сам запустит проверку
+                # the server is closed - repairing is useless (it would only kick again); when it ends the agent starts a check itself
                 total += len(want) + len(wl)
                 ready += len(self.clients(g))
                 lines.append(f"🛠 {self.short(g)}: техработы до {time.strftime('%H:%M', time.localtime(mw['end']))} - окна не трогаю")
                 continue
             ws = self.clients(g)
-            todo = []          # (окно, объяснение)
+            todo = []          # (window, explanation)
             total += len(want) + len(wl)
             miss = [n for n, h in wl if not h]
             plug = self.plugin(g)
             if miss and plug.can_launch_missing(self):
-                # окна аккаунтов второго профиля Purple агент запускает сам (вылетело днём - откроется на проверке)
+                # the windows of the second Purple profile's accounts are launched by the agent itself (crashed during the day - opens at the check)
                 plug.launch_missing(self, miss, "проверка", wait=90)
                 wl2 = self.watch_windows(g)
                 for n, h in wl2:
@@ -1256,7 +1256,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             for h in sorted(ws + [h for _, h in wl if h], key=lambda w: self.order_key(g, self.win_nick(g, w))):
                 name = f"{self.short(g)} {self.acc_name(g, h)}"
                 st, what = self.client_state(g, h)
-                fix = plug.check_fix(self, h, name, st, what)   # своё у игры: Vampir - экономия/возрождение, L2M - экономия
+                fix = plug.check_fix(self, h, name, st, what)   # the game's own: Vampir - saving/respawn, L2M - saving
                 if fix and fix[0] == "ready":
                     ready += 1
                     lines.append(fix[1])
@@ -1282,8 +1282,8 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 before = set(ws)
                 lg_want, lg_need, lg_names = want, None, None
                 if plug.launch_by_profile_slots:
-                    # 05.12: раньше лаунчер жал «Запустить игру» первому профилю, даже если его окно уже открыто (дубль, 45 с
-                    # впустую, дальше переключение профиля не срабатывало): запускаем только профили без окна
+                    # 05.12: before, the launcher pressed "Launch game" for the first profile even if its window was already open (a duplicate, 45 s
+                    # wasted, and then profile switching did not work): launch only the profiles without a window
                     miss_slots, names = self.closed_profile_slots(g, want, ws, missing)
                     if miss_slots:
                         lg_want, lg_need = miss_slots, len(ws) + len(miss_slots)

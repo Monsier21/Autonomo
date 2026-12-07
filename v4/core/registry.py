@@ -1,7 +1,7 @@
-"""Реестр аккаунтов: какие профили лаунчера (1, 2) у каждой игры включены. Хранится в приложении (страница «ПК»).
+"""Account registry: which launcher profiles (1, 2) are enabled for each game. Stored in the app ("PC" page).
 
-Если приложение недоступно или игра ещё не размечена - работаем как раньше: оба профиля включены.
-При первом запуске раскладка берётся из diamonds.txt первой версии (#1/#2 = 1-й/2-й профиль) - один раз.
+If the app is unavailable or the game is not yet marked up - we work as before: both profiles are enabled.
+On the first launch the layout is taken from the first version's diamonds.txt (#1/#2 = profile 1/2) - once.
 """
 import os
 import time
@@ -24,7 +24,7 @@ class Registry:
         self.rows, self.t = None, 0.0
 
     def seed_from_diamonds(self, path):
-        """Однократная начальная разметка из diamonds.txt (ничего не перезаписывает на сервере)."""
+        """One-time initial marking from diamonds.txt (it overwrites nothing on the server)."""
         if os.path.exists(self.flag) or not os.path.exists(path):
             return
         items = []
@@ -64,11 +64,11 @@ class Registry:
     def slots(self, g):
         rows = self._game_rows(g)
         if self.rows is None or (not rows and not os.path.exists(self.flag)):
-            return [1, 2]                 # приложение недоступно или разметки ещё не было - как раньше
+            return [1, 2]                 # the app is unavailable or there was no marking yet - as before
         return sorted(r["slot"] for r in rows if r.get("enabled", True))
 
     def watch(self, g):
-        """Ники аккаунтов «открываю сам» (профиль 0): агент их не запускает, но проверяет и чинит так же."""
+        """Nicks of "I open it myself" accounts (profile 0): the agent does not launch them but checks and repairs them the same way."""
         return [r.get("nickname") for r in self._game_rows0(g) if r.get("slot") == 0 and r.get("enabled", True)]
 
     def _game_rows0(self, g):
@@ -81,7 +81,7 @@ class Registry:
                 return r.get("nickname")
         return None
 
-    # ---------- офлайн-кач: окно закрыто намеренно, агент его не открывает до срока ----------
+    # ---------- offline farming: the window is closed on purpose, the agent does not open it until the term ----------
     @staticmethod
     def _ts(v):
         if not v:
@@ -96,7 +96,7 @@ class Registry:
         return os.path.join(os.path.dirname(self.flag), "offline.json")
 
     def _local(self):
-        """Офлайн, поставленный агентом, пока сервер его не подтвердил (или сервер недоступен): {"g|ник": [до, когда]}."""
+        """Offline set by the agent while the server has not confirmed it (or the server is unavailable): {"g|nick": [until, when]}."""
         if not hasattr(self, "_loc"):
             import json
             try:
@@ -117,7 +117,7 @@ class Registry:
             pass
 
     def offline(self, g):
-        """{ник: до (unix)} для игры g - только действующие."""
+        """{nick: until (unix)} for game g - only the active ones."""
         self.refresh()
         now = time.time()
         out = {}
@@ -134,11 +134,11 @@ class Registry:
                 self._save_local()
                 continue
             if not synced and time.time() - getattr(self, "_push_t", 0) > 60:
-                self._push_t = time.time()             # сервер был недоступен - пробуем не чаще раза в минуту
+                self._push_t = time.time()             # the server was unavailable - try at most once a minute
                 if self._push(gg, n, u, at, v[3] if len(v) > 3 else ""):
                     v[2] = synced = True
                     self._save_local()
-            # сервер уже знает - дальше верим ему (и вашему «вернуть» в приложении)
+            # the server already knows - from now on trust it (and your "return" in the app)
             if synced and getattr(self, "t_ok", 0) > at + 5:
                 loc.pop(k)
                 self._save_local()
@@ -154,7 +154,7 @@ class Registry:
         return next((r for r in self._game_rows0(g) if r.get("nickname") == nick), None)
 
     def set_offline(self, g, nick, hours, reason=""):
-        """Поставить (hours) или снять (None) офлайн. Сразу действует у агента, на сервере - для приложения."""
+        """Set (hours) or clear (None) offline. It takes effect at once in the agent, on the server - for the app."""
         loc = self._local()
         key = f"{g}|{nick}"
         if hours:
@@ -173,7 +173,7 @@ class Registry:
         return loc.get(key, [0])[0]
 
     def _push(self, g, nick, until, at, reason=""):
-        """Сообщить офлайн серверу (для приложения). True - сервер принял."""
+        """Report offline to the server (for the app). True - the server accepted."""
         r = self._row(g, nick)
         if not r or not self.api:
             return False
@@ -188,17 +188,17 @@ class Registry:
         return False
 
     def all_accounts(self, g):
-        """[(ник, профиль)] включённых аккаунтов игры (профили 0, 1, 2) - без учёта офлайна."""
+        """[(nick, profile)] of the game's enabled accounts (profiles 0, 1, 2) - without regard to offline."""
         return [(r.get("nickname"), r.get("slot")) for r in self._game_rows0(g)
                 if r.get("slot") in (0, 1, 2) and r.get("enabled", True) and r.get("nickname")]
 
     def order(self, g):
-        """Ники игры в порядке очереди из приложения (1, 2, 3...); без номера - в конце."""
+        """The game's nicks in the order of the app's queue (1, 2, 3...); without a number - last."""
         rows = [r for r in (self.rows or []) if game_id(r.get("game")) == g and r.get("slot") in (0, 1, 2)]
         return [r.get("nickname") for r in sorted(rows, key=lambda r: (r.get("ord") or 99, r.get("slot") or 0))]
 
     def seed_order(self, g, names):
-        """Один раз: очередь из config.ini тем аккаунтам, у кого номера ещё нет."""
+        """Once: the queue from config.ini to the accounts that have no numbers yet."""
         from .launchers import Launchers
         rows = [r for r in (self.rows or []) if game_id(r.get("game")) == g and r.get("slot") in (0, 1, 2)]
         if not rows or any(r.get("ord") for r in rows):
@@ -214,7 +214,7 @@ class Registry:
             self.t = 0
         return len(items)
 
-    # ---------- запас офлайна (точное время с экрана игры) ----------
+    # ---------- offline reserve (exact time from the game screen) ----------
     def _left_path(self):
         return os.path.join(os.path.dirname(self.flag), "offline_left.json")
 
@@ -229,7 +229,7 @@ class Registry:
             return NickMap()
 
     def set_offline_left(self, g, title_nick, minutes):
-        """Ник из заголовка окна (Мұха) -> аккаунт приложения (Муха); запомнить и сообщить приложению."""
+        """A nick from the window title (written with different letters) -> the app account; remember and report to the app."""
         import json
         from .cycle import nick_key
         r = next((r for r in self._game_rows0(g) if nick_key(r.get("nickname")) == nick_key(title_nick)), None)
@@ -243,7 +243,7 @@ class Registry:
         return nick
 
     def offline_left(self, g, nick, max_age=36 * 3600):
-        """Минуты запаса офлайна, если прочитаны недавно; иначе None."""
+        """Minutes of offline reserve if read recently; otherwise None."""
         v = self._left().get(f"{g}|{nick}")
         if not v or time.time() - v[1] > max_age:
             return None

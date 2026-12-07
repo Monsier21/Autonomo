@@ -1,8 +1,8 @@
-"""Lineage2M - плагин Autonomo (этап 2, шаг 3: обёртка над нынешним кодом сборщика).
+"""Lineage2M - an Autonomo plugin (stage 2, step 3: a wrapper over the current Collector code).
 
-Крючки прогона окна перенесены из Collector._one дословно (ветки `g == "l2m"`). Код навыков пока живёт в
-core/col_l2m.py и core/collector.py - переезжает сюда частями на следующем шаге.
-Включается в config.ini: [autonomo] l2m = on (по умолчанию - прежний Collector._one).
+Window-run hooks moved from Collector._one verbatim (the `g == "l2m"` branches). The skills' code still lives in
+core/col_l2m.py and core/collector.py - it moves here in parts at the next step.
+Switched on in config.ini: [autonomo] l2m = on (by default the former Collector._one).
 """
 from autonomo.contracts import GamePlugin
 from core.collector_common import SectionStop, Stopped, TITLE
@@ -16,7 +16,7 @@ class L2MPlugin(GamePlugin, GameHooks):
     title = "Lineage2M"
     launcher = "purple"
 
-    # ---------- GamePlugin (на этом шаге - через нынешний код) ----------
+    # ---------- GamePlugin (at this step - through the current code) ----------
     def detect(self, screen, window):
         return None
 
@@ -29,15 +29,15 @@ class L2MPlugin(GamePlugin, GameHooks):
     def skills(self):
         return []
 
-    # ---------- сон и пробуждение (фасад для Runner/Collector) ----------
+    # ---------- sleep and wake (facade for Runner/Collector) ----------
     wake_swipe = 0.29
-    sleep_is_dark = True                     # L2M спит тёмным экраном экономии
+    sleep_is_dark = True                     # L2M sleeps with a dark energy-saving screen
     log_settle_state = False
     unknown_state_runs_client = False
 
     def on_wake_asleep(self, runner, h):
-        # 05.12: окно спит - на экране экономии сразу видно, шло ли расписание. Запоминаем: в конце аккаунта окно не
-        # усыпляем и не будим заново, а сразу запускаем расписание из бодрствующего мира (экономим цикл сон/пробуждение)
+        # 05.12: the window sleeps - the saving screen at once shows whether the schedule was running. We remember: at the end of the account the window is not
+        # put to sleep and woken again, but the schedule is started at once from the awake world (saves a sleep/wake cycle)
         try:
             lost = runner.l2m_schedule_lost(h, True)
         except Exception as e:
@@ -49,7 +49,7 @@ class L2MPlugin(GamePlugin, GameHooks):
             runner.log(f"Lineage2M окно {h}: на экране экономии «Идет автоохота» - расписание кончилось, запущу в конце захода")
 
     def settle_fast(self, runner, h):
-        # окно только что читали и оно на переднем плане: сразу смотрим значок расписания, без повторной активации
+        # the window was just read and is in the foreground: look at the schedule icon at once, without a repeated activation
         gd = runner.games["l2m"]
         n, _ = gd.detect(runner.ctx.grab(), runner.win, h, ["l2m_done"])
         if n == "l2m_done":
@@ -61,21 +61,21 @@ class L2MPlugin(GamePlugin, GameHooks):
             return runner.l2m_to_sleep(h)
         return None
 
-    # ---------- меню, разделы, возврат в мир ----------
+    # ---------- menu, sections, return to the world ----------
     close_menu_blind = True
-    exit_direct = True                       # как вы показали - стрелка выхода справа сверху (Esc в мире открывает «выйти из игры?»)
-    retry_section = "почта"                  # ваше решение 06.12: точка почты осталась/появилась - вернуться к почте в конце окна
+    exit_direct = True                       # as you showed - the exit arrow at the top right (Esc in the world opens "exit the game?")
+    retry_section = "почта"                  # your decision 06.12: the mail dot remained/appeared - return to the mail at the end of the window
 
     def menu_pos(self, col, h):
         _, cpos = col.r.games["l2m"].frame(col.win, h)
-        return cpos(1852, 38)                # красный круг с ≡ справа сверху игровой области
+        return cpos(1852, 38)                # the red circle with ≡ at the top right of the game area
 
     def exit_pos(self, col, h):
         _, cpos = col.r.games["l2m"].frame(col.win, h)
         return cpos(*L2M_EXIT)
 
     def safe_nav(self, key):
-        # 05.12: запуск расписания L2M - основная работа агента (то же делает сценарий запуска), не трата
+        # 05.12: starting the L2M schedule is the agent's main work (the launch scenario does the same), not spending
         return key in ("l2m|меню|расписание", "l2m|расписание|начать")
 
     def claim_section(self, col, g, h, nick, label):
@@ -92,30 +92,30 @@ class L2MPlugin(GamePlugin, GameHooks):
 
     def after_claim(self, col, label):
         if label in ("бонусы", "почта", "сезонный"):
-            col.packs_touch()                # ваше правило 01.12: пометка «карты/души открыты» сбрасывается только
-                                             # если сработали навыки «бонусы» или «почта» (там приходят карты/души)
+            col.packs_touch()                # your rule 01.12: the "cards/souls opened" mark is reset only
+                                             # if the "bonuses" or "mail" skills worked (cards/souls arrive there)
 
-    # ---------- офлайн-кач ----------
-    # экран экономии энергии («Осталось 9 ч. 18 мин.») -> «Игра без подключения к сети» (+ подтверждение)
+    # ---------- offline farming ----------
+    # energy-saving screen ("Remaining 9 h. 18 min.") -> "Play without a network connection" (+ confirmation)
     off_open = ("игра без подключения к сети",)
     off_go = ("игра без подключения к сети",)
     off_dialog = ("без подключения",)
     off_confirm = ("ок", "ok", "подтвердить")
     off_need = ("игра без подключения к сети", "подтвердить офлайн")
-    off_single_button = True                 # кнопка одна и та же (уже нажата) - дальше только возможное подтверждение
-    off_left_on_screen = True                # время - на самом экране экономии
+    off_single_button = True                 # the button is the same (already pressed) - afterwards only a possible confirmation
+    off_left_on_screen = True                # the time - on the saving screen itself
 
     def offline_prepare(self, col, h, nick, where):
-        col.r.l2m_sleep_if_awake(h)          # кнопка - на экране экономии энергии (спящее не трогаем)
+        col.r.l2m_sleep_if_awake(h)          # the button - on the energy-saving screen (we do not touch the sleeping one)
         return col.words("l2m", h)
 
-    # ---------- окно: чьё и в каком состоянии ----------
+    # ---------- window: whose and in what state ----------
     short = "L2M"
     app_name = "L2m"
-    window_map = False                       # окна L2M ищем по нику в заголовке
-    ordered_by_nick = True                   # [l2m] order в config.ini
+    window_map = False                       # L2M windows are found by the nick in the title
+    ordered_by_nick = True                   # [l2m] order in config.ini
     windows_appear_late = True
-    cycle_limit_min = 40                     # по журналам 02-04.12: L2M с 9 окнами 20-23 мин
+    cycle_limit_min = 40                     # by the 02-04.12 journals: L2M with 9 windows 20-23 min
     watch_label = "Purple 2"
     report_unknown_check = False
     good_screens = ('l2m_done',)
@@ -134,12 +134,12 @@ class L2MPlugin(GamePlugin, GameHooks):
     }
 
     def nick_from_title(self, title):
-        return title.split()[-1] if len(title.split()) >= 2 else None         # «Lineage2M l Ник»
+        return title.split()[-1] if len(title.split()) >= 2 else None         # "Lineage2M l Nick"
 
     def state_from_text(self, runner, txt):
         if runner.l2m_idle_eco(txt):
-            # 05.12: расписание кончилось - на экране экономии «Идет автоохота.» вместо «Автоматическое расписание в
-            # процессе...». Это не «всё работает»: расписание надо запустить заново
+            # 05.12: the schedule ended - the saving screen shows "Auto-hunting in progress." instead of "Automatic schedule in
+            # progress...". This is not "all works": the schedule must be started again
             return "bad", "текст: идет автоохота (расписание кончилось)"
         return None
 
@@ -158,7 +158,7 @@ class L2MPlugin(GamePlugin, GameHooks):
 
     def before_run_client(self, runner, h):
         try:
-            runner.wake("l2m", h)                # окно спит (экран экономии, расписание кончилось) - протяжка по центру
+            runner.wake("l2m", h)                # the window sleeps (saving screen, the schedule ended) - a drag across the centre
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
@@ -167,41 +167,41 @@ class L2MPlugin(GamePlugin, GameHooks):
     def after_run_client(self, runner, h):
         runner.l2m_sleep_if_awake(h)
 
-    # ---------- уровень агента (трей, приложение, расписание) ----------
+    # ---------- agent level (tray, app, schedule) ----------
     offline_hours_default = 12
-    launch_picks_by_nick = True              # выбранные в приложении окна запускаем из шестерёнки Purple по нику
+    launch_picks_by_nick = True              # windows selected in the app are launched from the Purple gear by nick
 
     def on_registry(self, runner, registry):
-        # основной аккаунт Purple (Муха) в офлайн-каче - лаунчер его не открывает
+        # the main Purple account is in offline farming - the launcher does not open it
         runner.launch.main_off = lambda: registry.is_off("l2m", registry.name("l2m", 1))
 
     def launch_picked(self, runner, missing):
         return runner.launch_l2m_missing(missing, "запуск из приложения")
 
-    # ---------- запуск ----------
+    # ---------- launch ----------
     def launch(self, runner, want, need=None, names=None):
         cl = lambda: runner.clients("l2m")
         rows = getattr(runner.launch, "rows_mode", False)
         if rows:
-            # окна без ника в заголовке (игра ещё не вошла в мир - например, упёрлась в выбор персонажа под нагрузкой)
-            # сначала доводим до мира: после входа в заголовке появится ник, и мы не запустим этот аккаунт второй раз
+            # windows without a nick in the title (the game has not entered the world yet - for example stuck on character selection under load)
+            # first bring them to the world: after login the nick appears in the title, and we will not launch this account a second time
             for h in list(runner.raw_clients("l2m")):
                 if not runner.win_nick("l2m", h).strip():
                     runner.log(f"Lineage2M: окно {h} без ника в заголовке (не вошло в мир) - довожу его до охоты")
                     runner.run_client("l2m", h, 3)
-            # основной аккаунт (Муха) есть - по НИКУ в заголовке, а не по числу окон (новые окна без ника не в счёт)
+            # the main account exists - by the NICK in the title, not by the number of windows (new windows without a nick do not count)
             nick1 = runner.slot_name("l2m", 1)
             if nick1 and runner.is_off("l2m", nick1):
-                # 01.12 (ваша поправка): остальные аккаунты из шестерёнки Purple открываются и без запущенного основного.
-                # Основной в офлайн-каче не трогаем, остальные запускаем как обычно.
+                # 01.12 (your correction): the other accounts from the Purple gear open even without the main one running.
+                # The main one in offline farming is not touched, the others are launched as usual.
                 runner.log(f"Lineage2M: {nick1} в офлайн-каче - его не открываю, остальные аккаунты запускаю из шестерёнки")
             if nick1:
                 key1 = nick_key(nick1)
                 cl = lambda: [h for h in runner.raw_clients("l2m") if nick_key(runner.win_nick("l2m", h)) == key1]
         ok = runner.launch.launch_l2m(cl, runner.ctx.on_unknown, want)
         if rows and 2 in want:
-            # второй аккаунт (Отто) - строка шестерёнки, как и остальные: запуск по нику
-            # одним проходом по шестерёнке: второй аккаунт и все аккаунты «Purple 2», чьих окон нет
+            # the second account is a gear row like the others: launch by nick
+            # in one pass over the gear: the second account and all "Purple 2" accounts whose windows are absent
             nick2 = runner.slot_name("l2m", 2)
             have = {nick_key(runner.win_nick("l2m", h)) for h in runner.raw_clients("l2m")}
             miss = ([nick2] if nick2 and nick_key(nick2) not in have else []) + [n for n, h in runner.watch_windows("l2m") if not h]
@@ -211,15 +211,15 @@ class L2MPlugin(GamePlugin, GameHooks):
                      for n in [runner.slot_name("l2m", 1), runner.slot_name("l2m", 2)] if n and not runner.is_off("l2m", n))
         return ok
 
-    # ---------- алмазы (фасад для Runner) ----------
-    diamonds_defer_unseen_inline = True      # во время цикла панели не видно (телепорт) - дочитает конец цикла
-    diamonds_settle_after_inline = False     # L2M сам засыпает после расписания
+    # ---------- diamonds (facade for Runner) ----------
+    diamonds_defer_unseen_inline = True      # the panel is not visible during the cycle (teleport) - the end of the cycle will finish reading
+    diamonds_settle_after_inline = False     # L2M falls asleep by itself after the schedule
 
     def read_diamonds(self, runner, idx, game, nick, h, inline=False):
         if not inline:
             return runner.read_l2m_diamond(idx, game, nick, h)
-        # L2M сразу после запуска расписания часто ещё телепортируется (панели не видно) - первая неудача
-        # тихая: ждём, пока экран успокоится, и читаем ещё раз; снова нет - дочитает конец цикла
+        # L2M right after starting the schedule is often still teleporting (the panel is not visible) - the first failure is
+        # silent: wait for the screen to settle and read again; still no - the end of the cycle will finish
         runner._quiet_dia = True
         try:
             line = runner.read_l2m_diamond(idx, game, nick, h)
@@ -235,16 +235,16 @@ class L2MPlugin(GamePlugin, GameHooks):
             runner._quiet_dia = False
         return line
 
-    # ---------- крючки прогона окна ----------
+    # ---------- window run hooks ----------
     def prepare(self, col, g, h):
-        # 29.11: окно осталось на результате алхимии - сначала довести его (тёмная анимация похожа на сон)
+        # 29.11: the window stayed on the alchemy result - bring it through first (the dark animation looks like sleep)
         if not col._alch_stuck(h):
             col.wake(g, h)
             col._alch_stuck(h)
 
     def before_menu(self, col, g, h, nick, st):
         if not getattr(col, "only", None) and (col.on(g, "cards") or col.on(g, "souls")) and col._bag_tight(nick):
-            # 29.11 23:12: в прошлый раз сумка была забита - сначала карты и души (освобождают место), потом магазин и разделы
+            # 29.11 23:12: last time the bag was full - first cards and souls (they free room), then the shop and sections
             col.log(f"сборщик: L2M {nick} - сумка в прошлый раз была почти полна: сначала карты и души")
             st.got += col._open_packs(g, h, nick)
         if col.on(g, "shop"):
@@ -254,7 +254,7 @@ class L2MPlugin(GamePlugin, GameHooks):
                 col.log(f"сборщик: L2M {nick} магазин - закончили по вашему ответу")
                 col.back(g, h, 3)
             only = getattr(col, "only", None)
-            if only and only[1] == "shop":            # проверка одного навыка - остальное не трогаем
+            if only and only[1] == "shop":            # a single-skill check - we touch nothing else
                 col.stats[g]["ok"] += 1
                 return True
         only = getattr(col, "only", None)
@@ -265,7 +265,7 @@ class L2MPlugin(GamePlugin, GameHooks):
                 col.back(g, h, 3)
             col.stats[g]["ok"] += 1
             return True
-        if only and only[1] in ("cards", "souls"):   # проверка одного навыка
+        if only and only[1] in ("cards", "souls"):   # a single-skill check
             st.got += col._cards_safe(h, nick, (col.CARDS,) if only[1] == "cards" else (col.SOULS,))
             col.stats[g]["ok"] += 1
             return True
@@ -276,15 +276,15 @@ class L2MPlugin(GamePlugin, GameHooks):
 
     def after_menu(self, col, g, h, nick, st):
         only = getattr(col, "only", None)
-        # 29.11 (ваше правило): «нет места в сумке» - не бросаем, а открываем карты/души и гоняем алхимию (освобождает
-        # места), потом добираем разделы, где места не хватило
+        # 29.11 (your rule): "no room in the bag" - we do not give up but open cards/souls and run alchemy (it frees
+        # room), then pick up the sections where there was not enough room
         if getattr(col, "_bag_full", False) and (col.on(g, "cards") or col.on(g, "souls") or col.on(g, "alchemy")):
             col.log(f"сборщик: L2M {nick} - сумка полна: сначала карты/души и алхимия (освободят место), "
                     "потом доберу пропущенное")
             col.close_menu(g, h)
             col.back(g, h, 3)
-            # флаг снимаем ПОСЛЕ выхода в мир: на открытом разделе (сезонный, аукцион) постоянно висит текст
-            # «сумка переполнена» и тут же поднимал флаг снова - карты, души и алхимия пропускались (29.11 18:56)
+            # the flag is cleared AFTER leaving to the world: an open section (season, auction) permanently shows the text
+            # "bag is overfull" and raised the flag again at once - cards, souls and alchemy were skipped (29.11 18:56)
             col._bag_full = False
             st.recovering = True
         else:
@@ -296,18 +296,18 @@ class L2MPlugin(GamePlugin, GameHooks):
             except SectionStop:
                 col.back(g, h, 3)
                 return 0
-        # 29.11 22:21 (ваш ответ): при ПОЛНОМ инвентаре алхимию начать нельзя, души и карты работают всегда -
-        # сначала они (место), потом алхимия, потом добор разделов
+        # 29.11 22:21 (your answer): with a FULL inventory alchemy cannot start, souls and cards always work -
+        # first they (room), then alchemy, then picking up the sections
         st.got += col._open_packs(g, h, nick)
         if col.on(g, "alchemy"):
             st.got += _alch_run()
         if st.recovering and st.starved:
             again = col._claim_again(g, h, nick, st.starved)
             st.got += again
-            if again:                                   # добранное (почта, бонусы, пропуск) тоже даёт карты и души - открываем
+            if again:                                   # what was picked up (mail, bonuses, pass) also gives cards and souls - open them
                 st.got += col._open_packs(g, h, nick)
         if st.recovering and col.on(g, "shop") and not col.shop_done(nick) and not getattr(col, "_bag_full", False):
-            # 29.11 23:00: магазин шёл при полной сумке - покупки не прошли и не отмечены; место освободили - повторяем
+            # 29.11 23:00: the shop ran with a full bag - purchases did not go through and are not marked; room was freed - repeat
             col.log(f"сборщик: L2M {nick} - место освободилось: повторяю магазин (покупки при полной сумке не прошли)")
             try:
                 col.close_menu(g, h)
@@ -321,7 +321,7 @@ class L2MPlugin(GamePlugin, GameHooks):
 
     def settle(self, col, g, h, nick):
         lost_d = col.r.__dict__.setdefault("_l2m_lost", {})
-        if lost_d.get(h):                # расписание кончилось (увидели при пробуждении) - запускаем из этого окна
+        if lost_d.get(h):                # the schedule ended (seen on waking) - start it from this window
             lost_d[h] = False
             try:
                 if not col.l2m_restart_schedule(h, nick):
@@ -330,7 +330,7 @@ class L2MPlugin(GamePlugin, GameHooks):
                 if isinstance(e_, Stopped):
                     raise
                 col.log(f"сборщик: L2M {nick} - расписание не запущено: {e_!r}", level="warn")
-        col.r.l2m_sleep_if_awake(h, resched=lambda: col.l2m_restart_schedule(h, nick))   # L2M: сразу режим экономии энергии
+        col.r.l2m_sleep_if_awake(h, resched=lambda: col.l2m_restart_schedule(h, nick))   # L2M: energy-saving mode right away
 
 
 PLUGIN = L2MPlugin()

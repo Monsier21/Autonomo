@@ -1,5 +1,5 @@
-"""Лаунчеры: общие приёмы (поиск окна лаунчера, клики, диалоги). Сами лаунчеры - плагины: plugins/launchers/netmarble
-(RF Online, Vampir) и plugins/launchers/purple (Lineage2M)."""
+"""Launchers: common techniques (finding the launcher window, clicks, dialogs). The launchers themselves are plugins: plugins/launchers/netmarble
+(RF Online, Vampir) and plugins/launchers/purple (Lineage2M)."""
 import os
 import re
 import subprocess
@@ -8,8 +8,8 @@ import time
 import psutil
 from .errors import Stopped
 
-from plugins.launchers.netmarble.launcher import NETMARBLE_EXE, NETMARBLE_PATH, NetmarbleMixin  # noqa: F401  (Netmarble - плагин лаунчера)
-from plugins.launchers.purple.launcher import PURPLE_EXE, PURPLE_PATH, PurpleMixin  # noqa: F401  (Purple - плагин лаунчера)
+from plugins.launchers.netmarble.launcher import NETMARBLE_EXE, NETMARBLE_PATH, NetmarbleMixin  # noqa: F401  (Netmarble - a launcher plugin)
+from plugins.launchers.purple.launcher import PURPLE_EXE, PURPLE_PATH, PurpleMixin  # noqa: F401  (Purple - a launcher plugin)
 
 
 class Launchers(NetmarbleMixin, PurpleMixin):
@@ -18,15 +18,15 @@ class Launchers(NetmarbleMixin, PurpleMixin):
         self.win = ctx.win
         self.inp = ctx.inp
         self.log = ctx.log
-        self.a = anchors          # якоря лаунчеров (anchors/launch)
+        self.a = anchors          # launcher anchors (plugins/launchers/anchors)
         self.games = games        # id -> GameDef
 
     def vram_ok(self, what):
-        """Запуск с оглядкой на видеопамять (VramGate от Runner); без него - всегда можно."""
+        """Launch with an eye on video memory (VramGate from the Runner); without it - always allowed."""
         g = getattr(self, "vram_gate", None)
         return g.ok(what) if g else True
 
-    # ---------- примитивы ----------
+    # ---------- primitives ----------
     def grab(self):
         return self.ctx.grab()
 
@@ -40,8 +40,8 @@ class Launchers(NetmarbleMixin, PurpleMixin):
         return a.find(self.grab(), a.x, a.y, margin)
 
     def _front(self, h):
-        """Во время запуска «наперёд» новое окно игры может перехватить фокус: перед кликом/Esc лаунчер
-        возвращается наверх; не вышло - действие не делаем (False). В обычном режиме всегда True."""
+        """During a "ahead" launch a new game window may grab the focus: before a click/Esc the launcher
+                returns to the top; if it fails - the action is not done (False). In normal mode always True."""
         fg = getattr(self.win, "foreground", None)
         if not h or not fg or getattr(self, "_pending", None) is None:
             return True
@@ -61,15 +61,15 @@ class Launchers(NetmarbleMixin, PurpleMixin):
         return False
 
     def lclick(self, h, x, y, rw=1616, rh=1028):
-        # окно лаунчера должно быть сверху: новое окно игры (запуск «наперёд») может перехватить фокус -
-        # тогда клик ушёл бы не туда. Сверху чужое окно - возвращаем лаунчер, не вышло - клик не делаем.
+        # the launcher window must be on top: a new game window (an "ahead" launch) may grab the focus -
+        # then the click would go elsewhere. Someone else's window on top - bring the launcher back, failed - do not click.
         if not self._front(h):
             return
         wx, wy, ww, wh = self.win.rect(h)
         self.inp.click(wx + x * ww / rw, wy + y * wh / rh, hover=True, after=0)
 
     def dismiss_dialog(self, why):
-        """Окно лаунчера «Игра запущена» блокирует клики: жмём OK. True - окно было."""
+        """The launcher's "Game launched" window blocks clicks: press OK. True - the window was there."""
         was = False
         for _ in range(3):
             p = self.find_screen("launcher_dialog")
@@ -110,14 +110,14 @@ class Launchers(NetmarbleMixin, PurpleMixin):
             self.log.sleep(0.5)
         return 0
 
-    # ---------- ники, вход, запуск выбранной строки ----------
+    # ---------- nicks, login, launching the selected row ----------
     @staticmethod
     def _letters(s):
         from .cycle import nick_key
         return "".join(ch for ch in nick_key(s or "") if ch.isalnum())
 
     def canon(self, raw_name, names):
-        """Ник, прочитанный с кнопки (с мусором OCR: «. Hanniba», «Lakemc•reci»), -> ближайший из известных ников."""
+        """A nick read from the button (with OCR junk: ". <nick>", a garbled nick) -> the nearest known nick."""
         import difflib
         r = Launchers._letters(raw_name)
         if len(r) < 2:

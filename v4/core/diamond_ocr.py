@@ -1,4 +1,4 @@
-"""Цифры RF по шаблонам (перенос ocr.ps1 -Mode tpl из первой версии один в один) и подготовка картинки для OCR Windows."""
+"""RF digits by templates (a one-to-one port of ocr.ps1 -Mode tpl from the first version) and preparing the picture for Windows OCR."""
 import os
 
 import numpy as np
@@ -21,7 +21,7 @@ def load_tpl(path):
 
 
 def _components(raw):
-    """Связные пятна (8-связность) -> маска только тех, что размером с цифру RF (h 22..34, w 3..22)."""
+    """Connected blobs (8-connectivity) -> a mask of only those the size of an RF digit (h 22..34, w 3..22)."""
     h, w = raw.shape
     ink = np.zeros_like(raw)
     try:
@@ -103,7 +103,7 @@ def _decode(ink, tpls):
 
 
 def rf_tpl(arr, tpl_path, sat=50):
-    """arr: HxWx3 RGB кусок экрана (в родном масштабе). -> строка цифр или None."""
+    """arr: HxWx3 RGB piece of the screen (at native scale). -> a string of digits or None."""
     a = np.asarray(arr).astype(int)
     mn, mx = a.min(axis=2), a.max(axis=2)
     tpls = load_tpl(tpl_path)
@@ -114,7 +114,7 @@ def rf_tpl(arr, tpl_path, sat=50):
             votes[r] = votes.get(r, 0) + 1
     if not votes:
         return None
-    # обрезанное чтение (порог слил соседние цифры, хвост выпал: «1 068» -> «10») - не голос, а потеря хвоста
+    # a truncated reading (the threshold merged neighbouring digits, the tail dropped: "1 068" -> "10") - not a vote but a lost tail
     longest0 = max(votes, key=len)
     if len(votes) > 1 and all(k == longest0 or longest0.startswith(k) for k in votes):
         return longest0
@@ -128,7 +128,7 @@ def rf_tpl(arr, tpl_path, sat=50):
 
 
 def binarize(arr, thr=190, sat=50, scale=3, pad=12):
-    """Как BinMaker в ocr.ps1: белые пиксели -> чёрный текст на белом, увеличить, поля."""
+    """Like BinMaker in ocr.ps1: white pixels -> black text on white, enlarge, margins."""
     a = np.asarray(arr).astype(int)
     mn, mx = a.min(axis=2), a.max(axis=2)
     m = (mn >= thr) & ((mx - mn) <= sat)
@@ -139,7 +139,7 @@ def binarize(arr, thr=190, sat=50, scale=3, pad=12):
 
 
 def parse_digits(text):
-    """Первая строка, где есть цифры: только цифры (как ParseDigits в v1)."""
+    """The first line that has digits: digits only (like ParseDigits in v1)."""
     for ln in (text or "").splitlines():
         d = "".join(c for c in ln if c.isdigit())
         if d:
@@ -148,9 +148,9 @@ def parse_digits(text):
 
 
 def parse_digits_row(text):
-    """Vampir: только строка «Обычный алмаз 372» (нужен только этот алмаз). Строки «Алмаз» (сумма), «Алмаз фарма»
-    (757/5 000) и сообщения чата над списком (30.11 13:25: «...[+10 ...]» читалось как число) не берём никогда.
-    Строку узнаём по подписи (нечётко - OCR путает буквы); нет такой строки - пустой результат, не догадка."""
+    """Vampir: only the line "Обычный алмаз 372" (only this diamond is needed). The lines "Алмаз" (total), "Алмаз фарма"
+        (757/5 000) and chat messages above the list (30.11 13:25: "...[+10 ...]" was read as a number) are never taken.
+        The line is recognised by its caption (fuzzily - OCR confuses letters); no such line - an empty result, not a guess."""
     import difflib
     lines = (text or "").splitlines()
     for i, ln in enumerate(lines):
@@ -161,7 +161,7 @@ def parse_digits_row(text):
             d = "".join(c for c in ln if c.isdigit())
             if d:
                 return d
-            # подпись и число бывают на соседних строках («Обычный алмаз» / «360») - берём строку из одних цифр
+            # the caption and the number may be on neighbouring lines ("Обычный алмаз" / "360") - take the line of digits only
             if i + 1 < len(lines) and lines[i + 1].strip() and not any(c.isalpha() for c in lines[i + 1]):
                 d = "".join(c for c in lines[i + 1] if c.isdigit())
                 if d:
@@ -170,7 +170,7 @@ def parse_digits_row(text):
 
 
 def row_has_label(text):
-    """В тексте есть подпись строки «Обычный алмаз» (нечётко) - панель открыта, а число могло не прочитаться."""
+    """The text contains the line caption "Обычный алмаз" (fuzzy) - the panel is open, but the number may have been unreadable."""
     import difflib
     for ln in (text or "").splitlines():
         label = "".join(c for c in ln.lower() if c.isalpha())
@@ -182,14 +182,14 @@ def row_has_label(text):
 
 
 def parse_value_only(text):
-    """Vampir, запасной путь: вырезано ТОЛЬКО число справа от подписи. Тысячи с пробелом («1 871») OCR отдаёт как «1 871»
-    или как две строки «1» / «871» - склеиваем все цифры (в вырезке других строк нет). Пусто, если цифр нет."""
+    """Vampir, fallback: ONLY the number to the right of the caption is cut out. Thousands with a space ("1 871") OCR returns as "1 871"
+        or as two lines "1" / "871" - we join all digits (there are no other lines in the crop). Empty if there are no digits."""
     d = "".join(c for ln in (text or "").splitlines() for c in ln if c.isdigit())
     return d if valid(d) else ""
 
 
 def alt_digits_line(text):
-    """Строка «Алмазы» списка i (RF на арене): последняя строка, состоящая только из цифр."""
+    """The "Diamonds" line of list i (RF in the arena): the last line consisting of digits only."""
     out = ""
     for ln in (text or "").splitlines():
         s = "".join(c for c in ln.strip() if c not in " ,.\t")

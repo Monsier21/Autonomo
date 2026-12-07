@@ -18,7 +18,7 @@ import time
 PUSH_EVERY = 30
 STATE_GLOBS = ("*.json", "*.ini", "*.txt", os.path.join("training", "items", "**", "*"))
 NEVER = {"deploy_request.json", "tester.json", "config.example.json", "requirements.txt", "README.txt",
-         "v3_log.txt", "v3_log_old.txt", "v3_crash.txt", "config.example.ini", "config.ini"}   # настройки у v4 свои
+         "v3_log.txt", "v3_log_old.txt", "v3_crash.txt", "config.example.ini", "config.ini"}   # v4 has its own settings
 
 
 def state_files(root: str):

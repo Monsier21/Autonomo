@@ -1,8 +1,8 @@
-"""Команда агентов, которые не трогают игры: Сторож ПК и Секретарь.
+"""A team of agents that do not touch the games: PC Watchdog and Secretary.
 
-Сторож ПК раз в 5 минут смотрит видеокарту, память, диск и Windows Update и сообщает о проблемах.
-Секретарь - единый голос наружу: срочное сразу в Telegram (без повторов), остальное копит в утренний дайджест.
-Оба только читают: ни мышь, ни окна игр, ни настройки Windows они не трогают.
+The PC Watchdog looks every 5 minutes at the video card, memory, disk and Windows Update and reports problems.
+The Secretary is the single voice outward: urgent things go straight to Telegram (without repeats), the rest accumulates into the morning digest.
+Both only read: they touch neither the mouse, nor the game windows, nor the Windows settings.
 """
 import json
 import os
@@ -17,9 +17,9 @@ from .layout import SHORT_BY_LOG
 NO_WINDOW = 0x08000000
 
 
-# ---------------- Сторож ПК ----------------
+# ---------------- PC Watchdog ----------------
 def _nvidia_smi():
-    """Видеокарта NVIDIA: P-состояние, ватты, температура, загрузка, видеопамять. None - если nvidia-smi нет."""
+    """NVIDIA video card: P-state, watts, temperature, load, video memory. None - if there is no nvidia-smi."""
     for exe in ("nvidia-smi", r"C:\Windows\System32\nvidia-smi.exe"):
         try:
             r = subprocess.run([exe, "--query-gpu=pstate,power.draw,temperature.gpu,utilization.gpu,memory.used,memory.total",
@@ -37,7 +37,7 @@ def _nvidia_smi():
 
 
 def _reboot_pending():
-    """Windows ждёт перезагрузку после обновлений (сама может перезагрузить ПК посреди фарма)."""
+    """Windows is waiting for a reboot after updates (it may reboot the PC itself in the middle of farming)."""
     try:
         import winreg
     except ImportError:
@@ -54,7 +54,7 @@ def _reboot_pending():
 
 
 def pc_snapshot(game_windows=0):
-    """Снимок здоровья ПК (только чтение)."""
+    """PC health snapshot (read-only)."""
     vm = psutil.virtual_memory()
     du = shutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\")
     return {
@@ -70,7 +70,7 @@ def pc_snapshot(game_windows=0):
 
 
 class PcGuard:
-    """Решает, что в снимке - проблема. Требует повторения 2-3 раза подряд, чтобы не тревожить из-за мгновенного всплеска."""
+    """Decides what in the snapshot is a problem. Requires repetition 2-3 times in a row so as not to alarm over an instant spike."""
 
     def __init__(self):
         self.streak = {}
@@ -80,12 +80,12 @@ class PcGuard:
         return self.streak[key] >= need
 
     def issues(self, s):
-        """Список (ключ, срочно?, текст)."""
+        """A list of (key, urgent?, text)."""
         out = []
         g = s.get("gpu") or {}
         if g.get("temp") is not None and self._hold("gpu_hot", g["temp"] >= 85, 2):
             out.append(("gpu_hot", True, f"🔥 Видеокарта горячая: {g['temp']:.0f} °C. Проверьте вентиляторы и пыль."))
-        # «застряла» в максимальной частоте, хотя игр нет (сегодняшний случай: лишние ватты в простое)
+        # "stuck" at the maximum frequency although there are no games (today's case: extra watts at idle)
         stuck = (s.get("game_windows", 0) == 0 and g.get("pstate") == "P0" and (g.get("util") or 0) < 5)
         if self._hold("gpu_stuck", stuck, 3):
             out.append(("gpu_stuck", True, f"Видеокарта в P0 без нагрузки ({g.get('power') or 0:.0f} Вт) при закрытых играх. "
@@ -106,7 +106,7 @@ class PcGuard:
 
 
 def health_line(s):
-    """Коротко о ПК одной строкой."""
+    """A one-line summary of the PC."""
     if not s:
         return "нет данных"
     g = s.get("gpu") or {}
@@ -120,14 +120,14 @@ def health_line(s):
     return " · ".join(parts)
 
 
-# ---------------- Секретарь ----------------
+# ---------------- Secretary ----------------
 class Secretary:
-    """Единый голос наружу. Срочное - сразу и без повторов (одна и та же проблема не чаще раза в cooldown).
-    Несрочное - в очередь утреннего дайджеста. Состояние хранится в файле, переживает перезапуск агента."""
+    """The single voice outward. Urgent - at once and without repeats (the same problem at most once per cooldown).
+        Non-urgent - into the morning digest queue. The state is stored in a file and survives an agent restart."""
 
     def __init__(self, base, send, cooldown_h=6):
         self.path = os.path.join(base, "secretary.json")
-        self.send = send                     # функция (text, photo=None)
+        self.send = send                     # function (text, photo=None)
         self.cooldown = cooldown_h * 3600
         self.st = {"sent": {}, "queue": [], "digest_day": ""}
         try:
@@ -156,7 +156,7 @@ class Secretary:
         return True
 
     def resolved(self, key, text):
-        """Проблема ушла: если о ней кричали - коротко сообщаем, что всё в порядке."""
+        """The problem is gone: if it was shouted about - briefly report that all is fine."""
         if key in self.st["sent"]:
             del self.st["sent"][key]
             self._save()
@@ -180,8 +180,8 @@ LAG_RX = r"не отреагировала|нет реакции"
 
 
 def digest_notes(q):
-    """Заметки за сутки: разборы сбоев («🔎 Почему сбой») сводятся в один блок - топ проблем с числом повторов,
-    лаги игры («не отреагировала») - одной строкой; остальное - как есть."""
+    """Notes for the day: failure analyses ("🔎 Why it failed") are condensed into one block - the top problems with repeat counts,
+        game lags ("did not react") - one line; the rest as is."""
     import re as _re
     probs, runs, lag, other = {}, {}, 0, []
     for x in q:
@@ -235,7 +235,7 @@ WEAK_SHORT = [(r"клик вслепую|тап вслепую", "клик вс�
 
 
 def weak_label(k):
-    """Слабое место коротко: «L2M l2m_tap2: клик вслепую»."""
+    """A weak spot, briefly: "L2M l2m_tap2: blind click"."""
     import re as _re
     game = next((s for w, s in SHORT_BY_LOG.items() if w in k), "")
     scr = _re.search(r"'([a-z0-9_]+)'", k)
@@ -244,8 +244,8 @@ def weak_label(k):
 
 
 def score_lines(sb):
-    """Табло качества одной-тремя строками: скорость к средней за неделю, угадывания, твои вмешательства,
-    главное слабое место."""
+    """The quality board in one to three lines: speed against the weekly average, guesses, your interventions,
+        the main weak spot."""
     if not sb:
         return []
     lf, wk, out = sb.get("last_full"), sb.get("week_full"), []
@@ -269,7 +269,7 @@ def score_lines(sb):
 
 
 def digest_lines(d, last_check, health, sb=None):
-    """Текст утреннего дайджеста. d - ответ сервера /api/agent/digest, last_check - (готово, всего, время) или None."""
+    """The morning digest text. d - the server's /api/agent/digest answer, last_check - (ready, total, time) or None."""
     lines = [f"☀️ Сводка на {time.strftime('%H:%M')}"]
     if last_check:
         ready, total, ts = last_check
@@ -284,7 +284,7 @@ def digest_lines(d, last_check, health, sb=None):
             ds = f"{'+' if dl >= 0 else '−'}{fmt_num(abs(dl))}"
             lines.append(f"{g['game']}: {fmt_num(g['gross'])} ({ds}) → чистыми {fmt_num(g['net'])}")
             sv = g.get("servers") or []
-            if len(sv) > 1:                           # несколько серверов - каждый своей строкой
+            if len(sv) > 1:                           # several servers - each on its own line
                 for x in sv:
                     d2 = float(x.get("delta") or 0)
                     lines.append(f"   {x['server']}: {fmt_num(x['gross'])} ({'+' if d2 >= 0 else '−'}{fmt_num(abs(d2))})"
@@ -292,7 +292,7 @@ def digest_lines(d, last_check, health, sb=None):
     runs = (d or {}).get("runs") or {}
     if runs.get("total"):
         allbad = runs.get("failed") or []
-        # «Стоп» нажали вы / агент перезапускался при обновлении - это не сбой фарма
+        # "Stop" was pressed by you / the agent was restarting for an update - this is not a farming failure
         stopped = [b for b in allbad if "остановлено вручную" in str(b) or "агент был перезапущен" in str(b)]
         bad = [b for b in allbad if b not in stopped]
         lines += ["", f"Прогонов за сутки: {runs['total']}, " + ("без сбоев" if not bad else f"сбоев {len(bad)}")

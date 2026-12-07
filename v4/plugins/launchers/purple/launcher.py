@@ -1,6 +1,6 @@
-"""Лаунчер Purple (NCSOFT) для Lineage2M: профили, список аккаунтов в шестерёнке, запуск окон.
-Перенесено из core/launchers.py дословно (этап 2 шаг 4e); Launchers получает эти методы через PurpleMixin.
-Профили (имя в шапке и начало почты) - только из config.ini [purple] profile1/profile2, в коде их нет."""
+"""Purple (NCSOFT) launcher for Lineage2M: profiles, the account list in the gear, launching windows.
+Moved from core/launchers.py verbatim (stage 2 step 4e); Launchers gets these methods through PurpleMixin.
+Profiles (the header name and the start of the mail) - only from config.ini [purple] profile1/profile2, they are not in the code."""
 import os  # noqa: F401
 import re  # noqa: F401
 import time  # noqa: F401
@@ -8,17 +8,17 @@ import time  # noqa: F401
 from core.errors import Stopped  # noqa: F401
 
 PURPLE_EXE = "purple.exe"
-PURPLE_PROCS = ("purple.exe", "purplelauncher.exe")         # процессы лаунчера (закрыть после запуска игр)
+PURPLE_PROCS = ("purple.exe", "purplelauncher.exe")         # launcher processes (close after launching the games)
 PURPLE_PATH = r"C:\Program Files (x86)\NCSOFT\Purple\PurpleLauncher.exe"
 
 
-# корень агента (v4/): память Purple (purple_accounts.json, purple_rows.json) лежит там, а не рядом с плагином.
-# 07.12: после переноса путь считался от plugins/launchers - выученные строки не находились, все строки «не знаю»
+# agent root (v4/): Purple memory (purple_accounts.json, purple_rows.json) lives there, not beside the plugin.
+# 07.12: after the move the path was counted from plugins/launchers - the learned rows were not found, all rows "unknown"
 AGENT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 
 def profiles_from_cfg(cfg):
-    """config.ini [purple] profileN = Имя в шапке, начало почты -> {N: (имя, почта)}. Нет строк - {}."""
+    """config.ini [purple] profileN = header name, start of the mail -> {N: (name, mail)}. No lines - {}."""
     out = {}
     if cfg is None or not cfg.has_section("purple"):
         return out
@@ -31,12 +31,12 @@ def profiles_from_cfg(cfg):
 
 
 class PurpleMixin:
-    # ---------- Purple: профили (учётные записи Purple) и многоаккаунт через шестерёнку ----------
-    # окно Purple ставится в (726,349) размером 1266x820 - координаты ниже относительно его левого верхнего угла
-    PU_PROFILES = {}   # {N: (имя в шапке, начало почты в «Смене аккаунта»)} - из config.ini [purple] profileN (profiles_from_cfg)
+    # ---------- Purple: profiles (Purple accounts) and multi-account through the gear ----------
+    # the Purple window is placed at (726,349) with size 1266x820 - the coordinates below are relative to its top left corner
+    PU_PROFILES = {}   # {N: (header name, start of the mail in "Switch account")} - from config.ini [purple] profileN (profiles_from_cfg)
 
     def _pu_lines(self, ph, rx, ry, rw, rh, scale=2):
-        """Текст области окна Purple: [(текст в нижнем регистре, x, y экрана - центр строки)]."""
+        """Text of the Purple window area: [(lowercase text, screen x, y - the line centre)]."""
         ocr = self.ctx.ocr
         if not (ocr and ocr.available):
             return []
@@ -55,30 +55,30 @@ class PurpleMixin:
         return None
 
     def pu_profile(self, ph):
-        """Чьё имя в шапке Purple (справа вверху, рядом с аватаркой)."""
+        """Whose name is in the Purple header (top right, beside the avatar)."""
         return " ".join(t for t, _, _ in self._pu_lines(ph, 1020, 8, 220, 38, scale=3))
 
     def pu_is_profile(self, ph, n):
-        """Purple на профиле n? Только что запущенный Purple несколько секунд грузит шапку (имени ещё нет) -
-        ждём имя до 30 с, а не решаем «не тот профиль» сразу (утром из-за этого терялась первая попытка L2M)."""
+        """Is Purple on profile n? A just-launched Purple loads the header for several seconds (no name yet) -
+                we wait for the name up to 30 s, not deciding "wrong profile" at once (in the morning this lost the first L2M attempt)."""
         from core.cycle import nick_key
-        if n not in self.PU_PROFILES:             # профиль не задан в config.ini - не гадаем, ничего не запускаем
+        if n not in self.PU_PROFILES:             # the profile is not set in config.ini - we do not guess, we launch nothing
             self.log(f"запуск L2M: в config.ini [purple] нет profile{n} - не знаю, чей профиль нужен", level="error")
             return False
         name = nick_key(self.PU_PROFILES[n][0])
         t0 = time.time()
         while True:
-            self.win.activate(ph)                 # иначе шапку Purple может закрывать окно игры
+            self.win.activate(ph)                 # otherwise a game window may cover the Purple header
             self.log.sleep(0.6)
             cur = nick_key(self.pu_profile(ph).replace(" ", ""))
             if name in cur:
                 return True
             if cur.strip() or time.time() - t0 > 30:
-                return False                      # имя прочиталось и оно другое (или так и не появилось)
+                return False                      # the name was read and it is different (or never appeared)
             self.log.sleep(2)
 
     def pu_switch_profile(self, ph, n):
-        """Переключить учётную запись Purple: аватарка -> «Смена аккаунта» -> почта -> «Войти через другую?» OK."""
+        """Switch the Purple account: avatar -> "Switch account" -> mail -> "Sign in with another?" OK."""
         name, mail = self.PU_PROFILES[n]
         if self.pu_is_profile(ph, n):
             return True
@@ -89,7 +89,7 @@ class PurpleMixin:
         for att in range(1, 4):
             self.log(f"запуск L2M: Purple сейчас «{self.pu_profile(ph).strip() or '?'}» - переключаю на профиль {n} ({name}), попытка {att}")
             self.win.activate(ph)
-            self.lclick(ph, 1080, 26, 1266, 820)                       # имя/аватарка в шапке
+            self.lclick(ph, 1080, 26, 1266, 820)                       # name/avatar in the header
             self.log.sleep(1.5)
             p = self._pu_find(ph, ["смена аккаунта"], (760, 420, 500, 240))
             if not p:
@@ -98,8 +98,8 @@ class PurpleMixin:
                 continue
             self.inp.click(p[0], p[1], hover=True, after=0)
             self.log.sleep(1.5)
-            # Список других учётных записей. ВАЖНО: строка «Войти через другой аккаунт» над почтой РАЗЛОГИНИВАЕТ Purple -
-            # поэтому никаких кликов «по месту»: жмём только строку, в которой прочитана почта, и только почту из настроек.
+            # List of other accounts. IMPORTANT: the "Sign in with another account" line above the mail LOGS Purple OUT -
+            # so no clicks "by place": we press only the line in which the mail was read, and only the mail from the settings.
             q = self._pu_find_mail(ph, mail)
             if not q:
                 self._pu_escape()
@@ -107,7 +107,7 @@ class PurpleMixin:
                 self.log(f"запуск L2M: в «Смене аккаунта» не прочитал почту {mail}*** - ничего не нажимаю", level="warn", shot=shot)
                 continue
             self.inp.click(q[0], q[1], hover=True, after=0)
-            # подтверждение «Войти через другую учетную запись?» - ждём до 6 с и жмём только найденную кнопку OK
+            # confirmation "Sign in with another account?" - we wait up to 6 s and press only the found OK button
             okb = None
             t0 = time.time()
             while time.time() - t0 < 6 and not okb:
@@ -134,19 +134,19 @@ class PurpleMixin:
         return False
 
     def _pu_escape(self):
-        """Закрыть открытое меню Purple клавишей Esc (кликать «в пустое место» рискованно)."""
+        """Close the open Purple menu with the Esc key (clicking "on an empty place" is risky)."""
         import ctypes
         if not self._front(getattr(self, "_ph", 0)):
-            return                                     # Esc ушёл бы в окно игры
+            return                                     # Esc would go to the game window
         ctypes.windll.user32.keybd_event(0x1B, 0, 0, 0)
         time.sleep(0.05)
         ctypes.windll.user32.keybd_event(0x1B, 0, 2, 0)
         self.log.sleep(0.8)
 
     def _pu_find_mail(self, ph, mail):
-        """Строка с почтой нужной учётной записи в подменю «Смена аккаунта» -> (x, y) экрана или None.
-        Почта со звёздочками серым шрифтом - читаем по чёрно-белой увеличенной копии. Только строка, где прочитаны
-        «@»/домен и начало почты из настроек. Строки «Войти через другой аккаунт» и «Выход» не трогаем никогда."""
+        """The line with the needed account's mail in the "Switch account" submenu -> screen (x, y) or None.
+                A mail with asterisks in grey font - we read from an enlarged black-and-white copy. Only a line where the
+                "@"/domain and the start of the mail from the settings were read. The "Sign in with another account" and "Log out" lines are never touched."""
         from core.diamond_ocr import binarize
         ocr = self.ctx.ocr
         if not (ocr and ocr.available):
@@ -171,18 +171,18 @@ class PurpleMixin:
             if hit:
                 return hit
             if len({round(cy / 10) for _, _, cy in mails}) == 1 and mails:
-                # в списке одна почта (вторая учётная запись) - это она, даже если начало прочиталось криво
+                # the list has one mail (the second account) - it is that one, even if the start was read crookedly
                 return mails[0][1:]
         self.log(f"запуск L2M: в подменю прочитано: {' | '.join(t for t, _, _ in found)[:200] or 'ничего'}")
         return None
 
     def pu_panel_open(self, ph):
-        """Панель «Многоаккаунтная учетная запись» открыта? (по тексту заголовка - картинка-якорь тут ненадёжна,
-        а лишний клик по кнопке с человечками панель ЗАКРЫВАЕТ)."""
+        """Is the "Multi-account" panel open? (by the title text - the picture anchor is unreliable here,
+                and an extra click on the people button CLOSES the panel)."""
         return bool(self._pu_find(ph, ["многоаккаунт", "учетная запись"], (800, 495, 460, 70)))
 
     def pu_open_panel(self, ph):
-        """Открыть панель многоаккаунта, только если она закрыта (кнопка с человечками - переключатель)."""
+        """Open the multi-account panel only if it is closed (the people button is a toggle)."""
         if self.pu_panel_open(ph):
             return True
         self.lclick(ph, 1215, 719, 1266, 820)
@@ -200,7 +200,7 @@ class PurpleMixin:
         return ("running" if prun else ""), prun
 
     def pu_main_running(self, ph, raw, timeout=150):
-        """Довести страницу игры до «основной запущен» (нажать «Запустить», если надо). True - основной идёт."""
+        """Bring the game page to "main running" (press "Launch" if needed). True - the main one is running."""
         t0 = time.time()
         clicked = False
         before = len(raw())
@@ -210,16 +210,16 @@ class PurpleMixin:
             self.win.activate(ph)
             self.log.sleep(0.6)
             if self._pu_gear_open(ph):
-                # окно шестерёнки осталось открытым (например, прогон остановили посреди выбора) - закрываем Esc
+                # the gear window stayed open (for example the run was stopped in the middle of a choice) - we close it with Esc
                 self.log("запуск L2M: окно шестерёнки осталось открытым - закрываю")
                 self._pu_close_gear(ph)
                 continue
             st, prun = self.pu_state(ph)
             if st == "multi" and not clicked:
-                prun = True          # панель многоаккаунта есть только при запущенном основном аккаунте
+                prun = True          # the multi-account panel exists only while the main account is running
             if prun:
                 if clicked:
-                    # «Запущено» появляется сразу, а окно игры - через 20-40 с: ждём его, иначе следующее окно спутаем
+                    # "Running" appears at once, and the game window - after 20-40 s: we wait for it, otherwise we will confuse the next window
                     t1 = time.time()
                     while time.time() - t1 < 90 and len(raw()) <= before:
                         self.log.sleep(1)
@@ -231,7 +231,7 @@ class PurpleMixin:
                 self.log.sleep(1.5)
             elif st == "play" and not clicked:
                 if getattr(self, "main_off", lambda: False)():
-                    # 01.12 (ваша поправка): строки шестерёнки открываются и без основного - его не запускаем, идём дальше
+                    # 01.12 (your correction): the gear rows open without the main one too - we do not launch it, we go on
                     self.log("запуск L2M: основной аккаунт в офлайн-каче - не запускаю его, открываю остальные из шестерёнки")
                     return True
                 before = len(raw())
@@ -256,13 +256,13 @@ class PurpleMixin:
         return False
 
     def _pu_rows(self, ph):
-        """Окно шестерёнки: строки аккаунтов [(y экрана, отмечен?)] сверху вниз."""
+        """Gear window: account rows [(screen y, checked?)] from top to bottom."""
         x, y, _w, _h = self.win.rect(ph)
         scr = self.grab()
         rows = []
         for t, sx, sy in self._pu_lines(ph, 380, 40, 560, 740):
-            # строка аккаунта - это любая строка с квадратом-галочкой слева (почта или имя, например Google «Mage»);
-            # заголовок, «Добавить аккаунт», подсказка «Нельзя выбрать более 1», OK - не строки
+            # an account row is any row with a checkbox square on the left (mail or name, for example a Google account name);
+            # the title, "Add account", the hint "Cannot select more than 1", OK - are not rows
             if any(w in t for w in ("управление", "добавить", "нельзя", "выбрать более")) or t.strip() in ("ок", "ok", "оk"):
                 continue
             px = [scr.pixel(x + 450 + dx, int(sy) + dy) for dx in (-3, 0, 3) for dy in (-3, 0, 3)]
@@ -270,11 +270,11 @@ class PurpleMixin:
             bright = sum(int(min(p[:3])) for p in px) / max(1, len(px))
             edge = max((int(min(p[:3])) for p in (scr.pixel(x + 450 + dx, int(sy)) for dx in range(6, 12))
                         if p is not None), default=0)
-            if bright > 110 or edge >= 40:               # отмечен (белый ~240) или пустой квадрат со светлой рамкой (~56)
+            if bright > 110 or edge >= 40:               # checked (white ~240) or an empty square with a light frame (~56)
                 if not any(abs(int(sy) - r[0]) < 20 for r in rows):
                     rows.append((int(sy), bright > 110, ""))
         rows.sort()
-        # метка каждой строки - по отдельной чёрно-белой полоске справа от значка «nc» (общий OCR дробит почту)
+        # each row's mark - by a separate black-and-white strip to the right of the "nc" icon (the common OCR splits the mail)
         scr2 = self.grab()
         return [(ry, on, self._row_key(ph, ry) or self.mail_key(t0), self._row_sig(scr2, ph, ry)) for (ry, on, t0) in rows]
 
@@ -286,8 +286,8 @@ class PurpleMixin:
             return 999
 
     def _row_sig(self, scr, ph, ry):
-        """«Отпечаток» строки шестерёнки по картинке текста почты (без OCR): одна и та же строка рисуется одинаково,
-        где бы Purple её ни поставил. 96x10 точек -> 240 hex."""
+        """"Fingerprint" of a gear row by the picture of the mail text (without OCR): the same row is drawn the same,
+                wherever Purple puts it. 96x10 points -> 240 hex."""
         import numpy as np
         from PIL import Image
         x, _y, _w, _h = self.win.rect(ph)
@@ -297,7 +297,7 @@ class PurpleMixin:
         if a is None:
             return ""
         g = np.clip(np.asarray(a).astype(int).min(axis=2), 0, 255)
-        strong = g > 150                                      # рамка текста - по ярким точкам (устойчиво к шуму)
+        strong = g > 150                                      # text frame - by bright points (robust to noise)
         cols, rws = np.where(strong.any(axis=0))[0], np.where(strong.any(axis=1))[0]
         if not len(cols):
             return ""
@@ -326,28 +326,28 @@ class PurpleMixin:
 
     @staticmethod
     def latin(t):
-        """Почты - латиницей: OCR путает похожие буквы (м-a-д-е -> mage)."""
+        """Mails - in Latin letters: OCR confuses similar letters (Cyrillic look-alikes -> Latin)."""
         return (t or "").lower().translate(PurpleMixin._LAT)
 
     @staticmethod
     def mail_key(t):
-        """Метка строки шестерёнки: начало почты до звёздочек («sh», «moraine_ba», «corgi.yello») или имя («mage»)."""
+        """Gear row mark: the start of the mail up to the asterisks (a short prefix) or a name (a short name)."""
         t = (t or "").lower().strip()
-        t = re.sub(r"^(nc|пс|g|[^\w])+\s*", "", t)             # значок «nc»/«G» перед почтой
+        t = re.sub(r"^(nc|пс|g|[^\w])+\s*", "", t)             # the "nc"/"G" icon before the mail
         t = re.split(r"[*•@\s]", t)[0]
-        k = PurpleMixin.latin(re.sub(r"[^\w.]", "", t))[:16]   # «маде» и «mage» - одно и то же
+        k = PurpleMixin.latin(re.sub(r"[^\w.]", "", t))[:16]   # a Cyrillic look-alike spelling and the Latin one are the same thing
         if re.search(r"(cl|c1|ci)[o0]ud|\.(com|ru|net)$|mail\.", k):
-            return ""                                         # прочитался только домен - не метка
+            return ""                                         # only the domain was read - not a mark
         return k
 
     def _pu_gear(self, ph):
-        """Открыть «Управление многоаккаунтной учетной записью» (шестерёнка в панели). True - открыто."""
+        """Open "Manage multi-account" (the gear in the panel). True - opened."""
         for att in range(3):
             self.win.activate(ph)
             self.log.sleep(0.5)
-            if self._pu_gear_open(ph):            # окно уже открыто (осталось с прошлого шага)
+            if self._pu_gear_open(ph):            # the window is already open (left over from the previous step)
                 return True
-            self.pu_open_panel(ph)                # шестерёнка живёт в панели многоаккаунта - сначала открыть панель
+            self.pu_open_panel(ph)                # the gear lives in the multi-account panel - first open the panel
             self.lclick(ph, 1208, 532, 1266, 820)
             self.log.sleep(1.5)
             if self._pu_gear_open(ph):
@@ -357,7 +357,7 @@ class PurpleMixin:
         return False
 
     def _pu_close_gear(self, ph):
-        """Закрыть оставшееся окно шестерёнки: Esc, а если Purple Esc не понял - OK (только смена выбранной строки)."""
+        """Close the leftover gear window: Esc, and if Purple did not understand Esc - OK (only a change of the selected row)."""
         self._pu_escape()
         if self._pu_gear_open(ph):
             self._pu_ok(ph)
@@ -365,11 +365,11 @@ class PurpleMixin:
         return not self._pu_gear_open(ph)
 
     def _pu_gear_open(self, ph):
-        """Открыто ли окно «Управление многоаккаунтной учетной записью» (с 8 строками оно выше - ищем широко)."""
+        """Is the "Manage multi-account" window open (with 8 rows it is taller - we search widely)."""
         return bool(self._pu_find(ph, ["управление много", "добавить аккаунт"], (300, 0, 700, 420)))
 
     def pu_play_ready(self, ph):
-        """Кнопка запуска выбранного аккаунта в панели многоаккаунта активна (ярко-синяя/фиолетовая), а не серая."""
+        """The launch button of the selected account in the multi-account panel is active (bright blue/violet), not grey."""
         x, y, _w, _h = self.win.rect(ph)
         a = self.grab().crop(x + 1165, y + 592, 62, 62)
         if a is None:
@@ -379,14 +379,14 @@ class PurpleMixin:
         return blue >= 25
 
     def _pu_panel_name(self, ph):
-        """Ник выбранного аккаунта в панели «Многоаккаунтная учетная запись» (строка с кнопкой запуска)."""
+        """The nick of the selected account in the "Multi-account" panel (the row with the launch button)."""
         from core.diamond_ocr import binarize
         ocr = self.ctx.ocr
         if not (ocr and ocr.available):
             return ""
         x, y, _w, _h = self.win.rect(ph)
         scr = self.grab()
-        a = scr.crop(x + 893, y + 598, 290, 28)          # только строка ника (правее значка «nc», выше сервера)
+        a = scr.crop(x + 893, y + 598, 290, 28)          # only the nick row (to the right of the "nc" icon, above the server)
         if a is None:
             return ""
         from PIL import Image
@@ -398,19 +398,19 @@ class PurpleMixin:
                 return ls[0]
         return ""
 
-    # ---------- защита: опасные нажатия в Purple запрещены кодом ----------
-    # Табу: корзинки (удалить аккаунт) в конце строк шестерёнки, «Выход», «Войти через другой аккаунт», любые
-    # подтверждения удаления/выхода. Если такое окно всё же появилось - только «Отмена»/Esc, никогда OK.
+    # ---------- protection: dangerous presses in Purple are forbidden by code ----------
+    # Taboo: the trash cans (delete account) at the end of the gear rows, "Log out", "Sign in with another account", any
+    # confirmations of deletion/log out. If such a window still appeared - only "Cancel"/Esc, never OK.
     DANGER = ("удал", "выход", "выйти", "разлогин", "войти через другой", "другую учетную", "другую учётную",
               "отвяз", "logout", "log out", "delete", "remove")
 
     def pu_danger(self, ph):
-        """На экране Purple вопрос об удалении/выходе? -> текст или ''."""
+        """A deletion/log-out question on the Purple screen? -> text or ''."""
         txt = " ".join(t for t, _, _ in self._pu_lines(ph, 250, 150, 800, 560))
         return next((d for d in self.DANGER if d in txt), "") and txt[:160]
 
     def pu_cancel_danger(self, ph):
-        """Опасный вопрос на экране - отвечаем «Отмена» (или Esc). True - был такой вопрос."""
+        """A dangerous question on the screen - we answer "Cancel" (or Esc). True - there was such a question."""
         why = self.pu_danger(ph)
         if not why:
             return False
@@ -427,7 +427,7 @@ class PurpleMixin:
         return True
 
     def _pu_gear_click(self, ph, x, y):
-        """Клик в окне шестерёнки: только колонка галочек (корзинки справа в строках - табу)."""
+        """A click in the gear window: only the checkmark column (the trash cans on the right of the rows are taboo)."""
         wx, _wy, _w, _h = self.win.rect(ph)
         if x > wx + 450 + 40:
             self.log(f"запуск L2M: клик ({x},{y}) вне колонки галочек - отменён (защита от корзинок)", level="error")
@@ -438,7 +438,7 @@ class PurpleMixin:
         return True
 
     def _pu_ok(self, ph):
-        """OK внизу окна шестерёнки - только если это и правда окно шестерёнки и в нём нет вопроса об удалении/выходе."""
+        """OK at the bottom of the gear window - only if it really is the gear window and has no deletion/log-out question."""
         if self.pu_danger(ph):
             self.pu_cancel_danger(ph)
             raise RuntimeError("Purple показал вопрос об удалении/выходе - запуск остановлен")
@@ -455,8 +455,8 @@ class PurpleMixin:
             self._pu_escape()
 
     def _pu_ok_sure(self, ph, tries=3):
-        """OK в шестерёнке и убедиться, что окно закрылось: под нагрузкой Purple иногда «съедает» клик,
-        окно остаётся открытым, а выбор не применяется (так Thyone в 11:56 «запустили» под закрытым окном)."""
+        """OK in the gear and make sure the window closed: under load Purple sometimes "eats" the click,
+                the window stays open and the choice is not applied (that is how one account was once "launched" under a closed window)."""
         for _ in range(tries):
             if not self._pu_gear_open(ph):
                 return True
@@ -469,8 +469,8 @@ class PurpleMixin:
         return not self._pu_gear_open(ph)
 
     def pu_select_row(self, ph, i):
-        """Сделать активной строку i (0..): снять старую галочку, поставить новую, OK; Purple может «тупить» -
-        после OK открываем окно ещё раз и проверяем, что отмечена именно она. -> (ок?, всего строк)."""
+        """Make row i (0..) active: remove the old tick, put the new one, OK; Purple may "lag" -
+                after OK we open the window once more and check that exactly this row is ticked. -> (ok?, total rows)."""
         for att in range(1, 4):
             if not self._pu_gear(ph):
                 self.log("запуск L2M: окно шестерёнки не открылось", level="warn")
@@ -484,7 +484,7 @@ class PurpleMixin:
             self._pu_changed = True
             if rows[i][1] and sum(r[1] for r in rows) == 1:
                 self._pu_changed = False
-                self._pu_ok(ph)                       # нужная строка уже выбрана - просто закрываем окно
+                self._pu_ok(ph)                       # the needed row is already selected - we just close the window
                 self.log.sleep(1.2)
                 return True, len(rows)
             for j, r in enumerate(rows):
@@ -504,13 +504,13 @@ class PurpleMixin:
                          f"{[j + 1 for j, r in enumerate(rows2) if r[1]] or 'ни одна'}", level="warn")
             if not good:
                 self.log(f"запуск L2M: галочки встали не так (попытка {att}) - исправляю", level="warn")
-                continue                              # окно не закрываем - на следующей попытке поправим галочки в нём же
+                continue                              # we do not close the window - on the next attempt we fix the ticks in it
             if not self._pu_ok_sure(ph):
                 self.log.shot(self.grab(), f"purple_ok_stuck{i + 1}")
                 self.log(f"запуск L2M: после OK окно шестерёнки не закрылось (попытка {att}) - повторяю", level="warn")
                 continue
             self.log.sleep(1.2)
-            # что Purple переключился, проверяем по нику у кнопки запуска (launch_l2m_profile2), без переоткрытия меню
+            # that Purple switched is checked by the nick at the launch button (launch_l2m_profile2), without reopening the menu
             return True, len(rows)
         self._pu_escape()
         return False, 0
@@ -528,7 +528,7 @@ class PurpleMixin:
 
     def _pu_rowmap_set(self, k, i):
         import json
-        m = {kk: v for kk, v in self._pu_rowmap().items() if v != i}     # строка i теперь у этого ника
+        m = {kk: v for kk, v in self._pu_rowmap().items() if v != i}     # row i now belongs to this nick
         m[k] = i
         with open(self._pu_rowmap_path(), "w", encoding="utf-8") as f:
             json.dump(m, f, ensure_ascii=False, indent=1)
@@ -540,15 +540,15 @@ class PurpleMixin:
                    "пароль", "password")
 
     def pu_login_prompt(self, ph):
-        """Purple просит войти заново (аккаунт давно не авторизовался): окно «Глобально / Идентификатор / QR-код»."""
+        """Purple asks to sign in again (the account has not authorised for long): the "Global / ID / QR code" window."""
         txt = " ".join(t for t, _, _ in self._pu_lines(ph, 150, 60, 950, 700))
         return sum(w in txt for w in self.LOGIN_WORDS) >= 2
 
     def pu_dismiss_login(self, ph, nick):
-        """Закрыть окно входа (Esc, затем крестик окна) - пароли агент не вводит никогда."""
+        """Close the sign-in window (Esc, then the window cross) - the agent never types passwords."""
         self._pu_escape()
         if self.pu_login_prompt(ph):
-            self.lclick(ph, 849, 172, 1266, 820)              # крестик в правом верхнем углу окна входа
+            self.lclick(ph, 849, 172, 1266, 820)              # the cross in the top right corner of the sign-in window
             self.log.sleep(1.2)
         shot = self.log.shot(self.grab(), "purple_login")
         self.log(f"запуск L2M: {nick or 'аккаунт'} - Purple просит войти заново (пароль). Пропускаю", level="warn", shot=shot)
@@ -556,8 +556,8 @@ class PurpleMixin:
             self.say(f"L2M {nick}: Purple просит войти заново (пароль) - пропустил. Зайдите в этот аккаунт вручную один раз.")
 
     def launch_selected(self, ph, raw, nick):
-        """Запуск выбранной строки: кнопка -> ждём окно. Purple просит пароль - пропуск с сообщением.
-        Окно не открылось - ещё одна попытка, потом снимок и сообщение (а не молча к следующему)."""
+        """Launching the selected row: button -> wait for the window. Purple asks for a password - skip with a message.
+                The window did not open - one more attempt, then a shot and a message (not silently on to the next)."""
         for att in (1, 2):
             if self._pu_gear_open(ph) and not self._pu_ok_sure(ph):
                 shot = self.log.shot(self.grab(), "purple_gear_stuck")
@@ -603,7 +603,7 @@ class PurpleMixin:
         return os.path.join(AGENT_ROOT, "purple_accounts.json")
 
     def _emap_lookup(self, emap, sig):
-        """Ник по отпечатку строки (допускаем мелкие отличия отрисовки)."""
+        """Nick by the row fingerprint (we allow small rendering differences)."""
         if not sig:
             return ""
         best = min(((self._sig_dist(sig, k), v.get("nick", "")) for k, v in emap.items() if isinstance(v, dict)),
@@ -617,7 +617,7 @@ class PurpleMixin:
         self._pu_emap_save(emap)
 
     def _app_nick(self, label, names):
-        """Ник по логину из приложения: метка строки - начало почты. Только однозначное совпадение."""
+        """Nick by the login from the app: the row mark is the start of the mail. Only an unambiguous match."""
         try:
             rows = (getattr(self, "accounts", None) or (lambda: []))() or []
         except Exception:
@@ -629,7 +629,7 @@ class PurpleMixin:
         return (self.canon(hits[0], names) or hits[0]) if len(hits) == 1 else ""
 
     def _pu_emap(self):
-        """Метка почты -> ник (выучено по нику у кнопки запуска; можно поправить руками в purple_emails.json)."""
+        """Mail mark -> nick (learned by the nick at the launch button; can be fixed by hand in purple_emails.json)."""
         import json
         try:
             with open(self._pu_emap_path(), encoding="utf-8") as f:
@@ -643,8 +643,8 @@ class PurpleMixin:
             json.dump(m, f, ensure_ascii=False, indent=1)
 
     def _pu_emap_from_app(self, emap, keys, names):
-        """Связь «почта -> ник» из приложения (логины аккаунтов L2M): метка строки - начало почты. Берём только
-        однозначные совпадения и только для строк, которые агент ещё не проверял по нику у кнопки."""
+        """The "mail -> nick" link from the app (L2M account logins): the row mark is the start of the mail. We take only
+                unambiguous matches and only for rows the agent has not yet checked by the nick at the button."""
         try:
             rows = (getattr(self, "accounts", None) or (lambda: []))() or []
         except Exception:
@@ -667,31 +667,31 @@ class PurpleMixin:
                      + ", ".join(f"{k}={v}" for k, v in emap.items()))
 
     def _pu_wait_name(self, ph, names, prev="", timeout=6):
-        """Ник у кнопки запуска после выбора строки: ждём, пока Purple его обновит, и читаем дважды одинаково.
-        -> (ник из списка или '', как прочитано)."""
+        """The nick at the launch button after choosing a row: we wait until Purple updates it and read twice the same.
+                -> (nick from the list or '', as read)."""
         last, raw_name = None, ""
         t0 = time.time()
         while time.time() - t0 < timeout:
             self.log.sleep(0.6)
-            self.pu_open_panel(ph)                               # после OK панель могла закрыться
+            self.pu_open_panel(ph)                               # after OK the panel could have closed
             raw_name = self._pu_panel_name(ph)
             cn = self.canon(raw_name, names)
             if cn and cn == prev and time.time() - t0 < 3:
-                continue                                         # Purple ещё показывает прошлый ник - ждём смены
+                continue                                         # Purple still shows the previous nick - we wait for the change
             if cn and cn == last:
                 return cn, raw_name
             last = cn
         return last or "", raw_name
 
     def _handover(self, raw, before_set):
-        """Новое окно сразу доводим до охоты и усыпляем (on_new от Runner), и только потом запускаем следующее -
-        иначе несколько проснувшихся клиентов грузят ПК одновременно."""
+        """A new window is at once brought to hunting and put to sleep (on_new from Runner), and only then the next one is launched -
+                otherwise several awakened clients load the PC at the same time."""
         cb = getattr(self, "on_new", None)
         if not cb:
             return
         new = [w for w in raw() if w not in before_set]
         if getattr(self, "_pending", None) is not None:
-            self._pending_new = new               # запуск «наперёд»: окно доведём позже, пока грузятся следующие
+            self._pending_new = new               # launch "ahead": we bring the window up later, while the next ones load
             return
         for h in new:
             try:
@@ -702,8 +702,8 @@ class PurpleMixin:
                 self.log(f"запуск L2M: новое окно {h} довести не удалось ({e!r})", level="warn")
 
     def launch_l2m_profile2(self, raw, missing, nick_of, on_new=None):
-        """Аккаунты второго профиля Purple: основной + все из шестерёнки, чьих окон нет. missing - ники без окон.
-        raw() - все окна L2M; nick_of(h) - ник из заголовка окна. В конце Purple возвращается на профиль 1."""
+        """Accounts of the second Purple profile: the main one + all from the gear whose windows are missing. missing - nicks without windows.
+                raw() - all L2M windows; nick_of(h) - the nick from the window title. At the end Purple returns to profile 1."""
         from core.cycle import nick_key
         ph = self.find_launcher(PURPLE_EXE, 600, 400, 90, PURPLE_PATH)
         if not ph:
@@ -723,7 +723,7 @@ class PurpleMixin:
                 if not self.pu_switch_profile(ph, 2):
                     return False
             elif not self.pu_is_profile(ph, 1):
-                # все аккаунты в шестерёнке NickName; меню учётных записей агент не трогает никогда
+                # all accounts in the gear are NickName; the agent never touches the account menu
                 shot = self.log.shot(self.grab(), "purple_profile")
                 self.log("запуск L2M: Purple не на NickName - аккаунты из шестерёнки не запускаю (меню учётных записей "
                          "не трогаю, зайдите в NickName сами)", level="error", shot=shot)
@@ -733,9 +733,9 @@ class PurpleMixin:
                 return False
             self.log("запуск L2M: Purple на NickName, основной аккаунт запущен - иду по строкам шестерёнки")
             self.log.sleep(3)
-            # По порядку персонажей. Строки в шестерёнке Purple пересортировывает (почты смещаются), поэтому
-            # строку ищем по МЕТКЕ ПОЧТЫ («sh», «moraine_ba», «mage»), а связь «почта -> ник» проверяем и учим
-            # по нику у кнопки запуска.
+            # In character order. Purple re-sorts the rows in the gear (mails shift), so
+            # we look for the row by the MAIL MARK (a short prefix of the mail), and the "mail -> nick" link is checked and learned
+            # by the nick at the launch button.
             names = list(getattr(self, "l2m_order", []) or [])
             for n in missing:
                 if n not in names:
@@ -744,8 +744,8 @@ class PurpleMixin:
             emap = self._pu_emap()
             queue = list(todo)
             requeued = set()
-            # [purple] launch_ahead = N: пока новое окно грузится, Purple уже запускает следующие (до N окон
-            # ждут своей очереди). Окно доводится до охоты и сна в порядке запуска. 1 - строго по одному.
+            # [purple] launch_ahead = N: while a new window loads, Purple already launches the next ones (up to N windows
+            # wait for their turn). A window is brought to hunting and sleep in launch order. 1 - strictly one by one.
             ahead = max(1, int(getattr(self, "launch_ahead", 1) or 1))
             self._pending = [] if ahead > 1 and on_new else None
 
@@ -759,7 +759,7 @@ class PurpleMixin:
                     self.log(f"запуск L2M: в «{tag}» оказался {other}, а не {nick} - связь исправлена", level="warn")
                     if nick not in requeued:
                         requeued.add(nick)
-                        queue.append(nick)             # нужный аккаунт ещё не запущен - поищем его ещё раз
+                        queue.append(nick)             # the needed account is not launched yet - we look for it once more
                 else:
                     self._emap_store(emap, sig, nick, label)
 
@@ -795,7 +795,7 @@ class PurpleMixin:
                         self.log("запуск L2M: окно шестерёнки не открылось", level="warn")
                         break
                     rows = self._pu_rows(ph)
-                    # кто в какой строке: по отпечатку строки (выучено), иначе по логину из приложения (метка почты)
+                    # who is in which row: by the row fingerprint (learned), otherwise by the login from the app (mail mark)
                     who = []
                     for r in rows:
                         label, sig = (r[2] if len(r) > 2 else ""), (r[3] if len(r) > 3 else "")
@@ -822,15 +822,15 @@ class PurpleMixin:
                     if cn and sig:
                         self._emap_store(emap, sig, cn, label)
                     if cn == nick or (not cn and known == nick):
-                        # ник у кнопки не прочитался, но строка известна как нужная - запускаем; окно проверим по заголовку
+                        # the nick at the button was not read, but the row is known as the needed one - we launch; the window is checked by the title
                         found = True
                         if not cn:
                             self.log(f"запуск L2M: ник у кнопки не прочитался, но «{tag}» - это {nick} по прошлому опыту - запускаю")
                         break
                     if not cn and not known:
-                        # строка незнакомая и ник у кнопки не читается (бывает у ников с редкими буквами). 07.12 (ваше
-                        # правило): запускать её можно, только если это точно не уже открытый аккаунт - то есть каждый
-                        # открытый аккаунт известен в ДРУГОЙ строке. Иначе не трогаем: двойной вход выбьет работающее окно.
+                        # the row is unfamiliar and the nick at the button is not readable (happens with nicks with rare letters). 07.12 (your
+                        # rule): it may be launched only if it is surely not an already open account - that is, every
+                        # open account is known in ANOTHER row. Otherwise we do not touch it: a double login would knock out a working window.
                         running = {self.canon(nick_of(h), names) for h in raw()} - {""}
                         located = {who[j][0] for j in range(len(who)) if j != i and who[j][0]}
                         if running <= located:
@@ -856,13 +856,13 @@ class PurpleMixin:
                         self.log(f"запуск L2M: {nick} грузится, пока запускаю следующего (в очереди {len(self._pending) + 1})")
                         self._pending.append((nick, sig, label, tag, list(self._pending_new)))
                     elif self._grey and nick not in requeued:
-                        # серая кнопка: строка не переключилась (29.11 у кнопки остался «Мұха») - ещё раз в конце очереди
+                        # grey button: the row did not switch (29.11 the button kept the previous nick) - once more at the end of the queue
                         requeued.add(nick)
                         queue.append(nick)
                         self.log(f"запуск L2M: {nick} - строка не переключилась, повторю в конце очереди")
                     continue
                 if self.launch_selected(ph, raw, nick) and sig:
-                    # проверка по заголовку нового окна: кто открылся на самом деле - то и запоминаем
+                    # check by the new window's title: whoever really opened is the one we remember
                     new = {self.canon(nick_of(h), names) for h in raw()} - had - {""}
                     if new and nick not in new:
                         other = sorted(new)[0]
@@ -870,7 +870,7 @@ class PurpleMixin:
                         self.log(f"запуск L2M: в «{tag}» оказался {other}, а не {nick} - связь исправлена", level="warn")
                         if nick not in requeued:
                             requeued.add(nick)
-                            queue.append(nick)             # нужный аккаунт ещё не запущен - поищем его ещё раз
+                            queue.append(nick)             # the needed account is not launched yet - we look for it once more
                     elif nick in new:
                         self._emap_store(emap, sig, nick, label)
             return all(self._opened(n, raw, nick_of, names) for n in missing)
@@ -879,7 +879,7 @@ class PurpleMixin:
             self._pending = None
             try:
                 if switching:
-                    self.pu_switch_profile(ph, 1)                         # следующий запуск начинается с профиля 1
+                    self.pu_switch_profile(ph, 1)                         # the next launch starts from profile 1
             except Exception as e:
                 if isinstance(e, Stopped):
                     raise
@@ -923,10 +923,10 @@ class PurpleMixin:
         if getattr(self, "main_off", lambda: False)():
             self.log("запуск L2M: основной аккаунт в офлайн-каче - не запускаю", level="warn")
             return len(clients()) > 0
-        # второй профиль Purple открывается только при запущенном основном, поэтому «только 2-й» = запускаем оба
+        # the second Purple profile opens only while the main one is running, so "only the 2nd" = we launch both
         need = 2 if 2 in want else 1
         if getattr(self, "rows_mode", False):
-            need = 1                                   # второй и остальные - строками шестерёнки (launch_l2m_profile2)
+            need = 1                                   # the second and the others - by gear rows (launch_l2m_profile2)
         if len(clients()) >= need:
             self.log("запуск L2M: нужные клиенты уже открыты")
             return True
@@ -943,7 +943,7 @@ class PurpleMixin:
         if self._pu_gear_open(ph):
             self.log("запуск L2M: окно шестерёнки осталось открытым - закрываю")
             self._pu_close_gear(ph)
-        # Муха и Отто - в профиле 1 (NickName); Purple мог остаться на профиле 2 после ручной игры
+        # two accounts are in profile 1 (NickName); Purple could have stayed on profile 2 after a manual game
         if not self.pu_switch_profile(ph, 1):
             self.log("запуск L2M: Purple не на профиле NickName - Муху и Отто не запускаю, чтобы не открыть чужие аккаунты",
                      level="error")
@@ -970,9 +970,9 @@ class PurpleMixin:
             if not st:
                 unk += 1
                 if unk % 8 == 0:
-                    # 07.12 07:03-07:11: Purple только что запустился, обновился и перерисовал окно - тот же экран «Мои игры»
-                    # 8 мин не узнавался по старому окну, а вторая попытка (окно найдено заново) узнала его сразу.
-                    # Не узнаём - ищем окно Purple заново и ставим на место
+                    # 07.12 07:03-07:11: Purple had just started, updated and redrew the window - the same "My games" screen
+                    # was not recognised by the old window for 8 min, while the second attempt (window found anew) recognised it at once.
+                    # Not recognised - we look for the Purple window anew and put it in place
                     ph2 = self.find_launcher(PURPLE_EXE, 600, 400, 90, PURPLE_PATH)
                     if ph2:
                         if ph2 != ph:

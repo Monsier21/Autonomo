@@ -1,9 +1,9 @@
-"""Алмазы Lineage2M без OCR: число в верхней панели [💎 N (+) 🪙 золото] читается по шаблонам цифр игры.
+"""Lineage2M diamonds without OCR: the number in the top panel [💎 N (+) 🪙 gold] is read by the game's digit templates.
 
-Панель выровнена так, что кнопка «+» стоит на месте (x≈953 при окне 1920x1080), а число прижато к ней справа:
-чем больше цифр, тем левее значок алмаза. Поэтому фиксированная область (как в v1) теряла короткие числа (0, 56, 81).
-Здесь: берём полосу слева от «+», режем на отдельные белые знаки и сравниваем каждый с шаблоном цифры
-(шаблоны сняты с самой игры - с суммы золота). Без Windows OCR, за доли секунды.
+The panel is aligned so that the "+" button stays in place (x≈953 at a 1920x1080 window) and the number is pressed to it on the right:
+the more digits, the further left the diamond icon. So a fixed area (as in v1) lost short numbers (0, 56, 81).
+Here: take the strip to the left of "+", cut it into separate white glyphs and compare each with the digit template
+(the templates were taken from the game itself - from the gold amount). No Windows OCR, in fractions of a second.
 """
 import json
 import os
@@ -12,10 +12,10 @@ import numpy as np
 from PIL import Image
 
 BASE_W, BASE_H = 1920, 1080
-STRIP = (760, 0, 1000, 64)        # x0, y0, x1, y1 при 1920x1080: значок, число и «+»
-PLUS_X = (940, 975)               # где ищем кнопку «+» (белый крест 14x14)
-MAX_DIST = 26.0                   # дальше - знак не похож ни на одну цифру
-MIN_GAP = 8.0                     # второй по похожести вариант должен быть заметно хуже
+STRIP = (760, 0, 1000, 64)        # x0, y0, x1, y1 at 1920x1080: the icon, the number and "+"
+PLUS_X = (940, 975)               # where we search for the "+" button (a white cross 14x14)
+MAX_DIST = 26.0                   # further on - the glyph looks like no digit
+MIN_GAP = 8.0                     # the second most similar variant must be noticeably worse
 
 _T = None
 
@@ -35,7 +35,7 @@ def _mask(a):
 
 
 def _norm(g):
-    """Знак -> 14x9. Узкая «1» не растягивается, а ставится по центру."""
+    """Glyph -> 14x9. A narrow "1" is not stretched but placed in the centre."""
     g = g.astype(float)
     im = Image.fromarray((g * 255).astype(np.uint8))
     if g.shape[1] * 14 / g.shape[0] < 6.5:
@@ -62,7 +62,7 @@ def _segments(m):
 
 
 def strip_of(img):
-    """img - снимок окна L2M (numpy HxWx3 RGB) любого размера -> полоса панели в масштабе 1920x1080."""
+    """img - an L2M window snapshot (numpy HxWx3 RGB) of any size -> the panel strip at 1920x1080 scale."""
     h, w = img.shape[:2]
     if (w, h) != (BASE_W, BASE_H):
         sx, sy = w / BASE_W, h / BASE_H
@@ -75,7 +75,7 @@ def strip_of(img):
 
 
 def _is_icon(strip, m, seg):
-    """Значок алмаза: 25x23, белого в нём ~40%, голубого ~15% (белое пятно от всплывашки сюда не подходит)."""
+    """Diamond icon: 25x23, about 40% white in it, ~15% light blue (a white spot from a popup does not fit here)."""
     x0, x1, y0, y1 = seg
     if not (21 <= x1 - x0 <= 29 and 19 <= y1 - y0 <= 27):
         return False
@@ -87,19 +87,19 @@ def _is_icon(strip, m, seg):
 
 
 def read_strip(strip):
-    """Полоса (64x240) -> (число или None, пояснение)."""
+    """Strip (64x240) -> (number or None, explanation)."""
     m = _mask(strip)
     segs = _segments(m)
     px0, px1 = PLUS_X[0] - STRIP[0], PLUS_X[1] - STRIP[0]
     plus = [s for s in segs if px0 <= s[0] <= px1 and 11 <= s[1] - s[0] <= 18 and 11 <= s[3] - s[2] <= 18]
     if not plus:
-        # светлый фон (туман, небо) делает белым и кольцо вокруг «+», и крест сливается с ним в пятно ~30x30
-        # (30.11, Hanniba/Лушпайка): принимаем и такое пятно - ближе всего к месту кнопки, почти квадратное
+        # a light background (fog, sky) makes the ring around "+" white too, and the cross merges with it into a ~30x30 spot
+        # (30.11, two windows): we accept such a spot too - the one closest to the button place, almost square
         plus = [s for s in segs if px0 <= s[0] <= px1 and 11 <= s[1] - s[0] <= 34 and 11 <= s[3] - s[2] <= 34
                 and abs((s[1] - s[0]) - (s[3] - s[2])) <= 12]
     if not plus:
-        # 06.12 Hanniba (туман): кольцо «+» рвётся на куски разной высоты (14x30 и обрывки рядом), ни один не похож на крест.
-        # Склеиваем всё, что лежит в зоне кнопки, в одно пятно: если оно почти квадратное - это и есть «+»
+        # 06.12 (fog): the "+" ring breaks into pieces of different heights (14x30 and fragments nearby), none looks like a cross.
+        # We glue everything in the button zone into one spot: if it is almost square, that is the "+"
         zone = [sg for sg in segs if px0 - 6 <= sg[0] <= px1 and sg[3] - sg[2] >= 6]
         if zone:
             bx = (min(sg[0] for sg in zone), max(sg[1] for sg in zone), min(sg[2] for sg in zone), max(sg[3] for sg in zone))
@@ -107,9 +107,9 @@ def read_strip(strip):
                 plus = [bx]
     if not plus:
         return None, "панель не видна (нет кнопки «+»)"
-    left = [s for s in segs if s[1] <= plus[0][0] and (s[3] - s[2]) >= 8]       # обрывки кольца мельче 8 px - не знаки
+    left = [s for s in segs if s[1] <= plus[0][0] and (s[3] - s[2]) >= 8]       # ring fragments smaller than 8 px are not glyphs
     digits = []
-    for s in reversed(left):                     # от «+» влево, пока идут знаки высотой с цифру
+    for s in reversed(left):                     # from "+" to the left, while glyphs the height of a digit go on
         x0, x1, y0, y1 = s
         hh, ww = y1 - y0, x1 - x0
         if 11 <= hh <= 17 and 2 <= ww <= 12:
@@ -142,7 +142,7 @@ def read_image(img):
 
 
 def asleep(img):
-    """Режим экономии энергии - почти чёрное окно (как WindowAsleep в v1: 12 точек, >=75% тёмных)."""
+    """Energy-saving mode - an almost black window (like WindowAsleep in v1: 12 points, >=75% dark)."""
     a = np.asarray(img)
     h, w = a.shape[:2]
     dark = 0
@@ -152,6 +152,6 @@ def asleep(img):
             dark += int(max(p[:3]) < 40)
     if dark < 9:
         return False
-    # 12 точек мало: тёмная трава/скала на переднем плане давала «сон» (29.11 Lakemoredi). Экран сна тёмный почти
-    # целиком (~94%), мир даже в тени - до ~55%: плотная сетка, порог 80%
+    # 12 points are too few: dark grass/rock in the foreground gave "sleep" (29.11). The sleep screen is dark almost
+    # entirely (~94%), the world even in shade - up to ~55%: a dense grid, threshold 80%
     return float((a[::6, ::6, :3].max(2) < 40).mean()) >= 0.80

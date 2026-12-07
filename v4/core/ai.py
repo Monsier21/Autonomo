@@ -1,15 +1,15 @@
-"""Локальные ИИ-агенты: нейросеть на вашей видеокарте (Ollama), под вашим контролем и с обучением.
+"""Local AI agents: a neural network on your video card (Ollama), under your control and with learning.
 
-Как устроено:
-  * Модель запускается только на время вопроса и выгружается через keep_alive - в простое видеокарта свободна.
-  * Ответ модели - строго JSON с одним действием из БЕЛОГО СПИСКА агента. Всё вне списка отбрасывается кодом.
-  * Уровень доверия задаётся в приложении (страница «ПК» -> ИИ-агенты):
-      off      - выключен;
-      watch    - наблюдает: решение записывается в журнал, но НЕ выполняется;
-      suggest  - предлагает: не выполняет, пока вы не отметите «верно» (дальше похожий случай берётся из памяти);
-      auto     - действует сам, вы проверяете задним числом.
-  * Обучение: решения, отмеченные вами «верно» или исправленные, становятся памятью агента. В похожей ситуации
-    агент берёт ответ из памяти мгновенно и без нейросети; ваши исправления и ошибки попадают в подсказку модели.
+How it works:
+  * The model is started only for the duration of a question and unloaded through keep_alive - the video card is free when idle.
+  * The model's answer is strictly JSON with one action from the agent's WHITELIST. Anything outside the list is dropped by the code.
+  * The trust level is set in the app ("PC" page -> AI agents):
+      off      - disabled;
+      watch    - observes: the decision is written to the journal but NOT executed;
+      suggest  - proposes: does not execute until you mark it "correct" (afterwards a similar case is taken from memory);
+      auto     - acts by itself, you check afterwards.
+  * Learning: decisions you marked "correct" or corrected become the agent's memory. In a similar situation
+    the agent takes the answer from memory instantly and without the neural network; your corrections and mistakes go into the model's prompt.
 """
 import base64
 import io
@@ -22,7 +22,7 @@ LEVELS = ("off", "watch", "suggest", "auto")
 
 
 def dhash(pil_img, size=8):
-    """Отпечаток картинки: похожие экраны дают близкие отпечатки (мелкие цифры и анимация почти не влияют)."""
+    """Picture fingerprint: similar screens give close fingerprints (small digits and animation hardly matter)."""
     g = pil_img.convert("L").resize((size + 1, size))
     px = list(g.getdata())
     bits = 0
@@ -48,7 +48,7 @@ def thumb_b64(pil_img, w=640):
 
 
 class LocalAI:
-    """Клиент Ollama на этом ПК (http://localhost:11434)."""
+    """Ollama client on this PC (http://localhost:11434)."""
 
     def __init__(self, url="http://localhost:11434", model="qwen3-vl:8b", keep_alive="90s"):
         self.url = url.rstrip("/")
@@ -57,7 +57,7 @@ class LocalAI:
         self.error = ""
 
     def lower_priority(self):
-        """Ollama - с пониженным приоритетом процессора: игры важнее (видеопамять модель отдаёт сама через 90 с)."""
+        """Ollama - with lowered CPU priority: the games matter more (the model releases video memory by itself after 90 s)."""
         try:
             import psutil
             for p in psutil.process_iter(["name"]):
@@ -69,7 +69,7 @@ class LocalAI:
             pass
 
     def status(self):
-        """(готов?, пояснение) - установлен ли Ollama и скачана ли модель."""
+        """(ready?, explanation) - whether Ollama is installed and the model downloaded."""
         try:
             tags = requests.get(self.url + "/api/tags", timeout=5).json()
         except Exception:
@@ -80,8 +80,8 @@ class LocalAI:
         return True, "готов"
 
     def ensure_running(self, log=None, wait=40):
-        """Ollama не отвечает - запускаем его сами (приложение Ollama в трее, иначе «ollama serve» скрыто)
-        и ждём до wait секунд. Не чаще раза в 10 минут. Возвращает (готов?, пояснение)."""
+        """Ollama does not answer - start it ourselves (the Ollama tray app, otherwise "ollama serve" hidden)
+                and wait up to wait seconds. At most once per 10 minutes. Returns (ready?, explanation)."""
         ok, why = self.status()
         if ok or "не запущен" not in why:
             return ok, why
@@ -98,8 +98,8 @@ class LocalAI:
         exe = next(((e, a) for e, a in cands if os.path.exists(e)), None)
         if not exe:
             return False, "Ollama не установлен (не нашёл ollama app.exe)"
-        # ПК только включился: автозагрузка Windows запускает Ollama позже агента - даём ей до 3 минут,
-        # иначе агент успевает запустить свой экземпляр и в трее два значка Ollama
+        # the PC has just been switched on: Windows autostart launches Ollama later than the agent - give it up to 3 minutes,
+        # otherwise the agent manages to start its own instance and there are two Ollama icons in the tray
         try:
             import ctypes
             uptime = ctypes.windll.kernel32.GetTickCount64() / 1000
@@ -112,7 +112,7 @@ class LocalAI:
                 if ok or "не запущен" not in why:
                     return ok, why
                 time.sleep(5)
-        # Ollama уже запускается сам (автозагрузка Windows), просто ещё не отвечает - второй не запускаем, ждём его
+        # Ollama is already starting by itself (Windows autostart), it just does not answer yet - we do not start a second one, we wait for it
         try:
             import psutil
             running = any((p.info.get("name") or "").lower() in ("ollama app.exe", "ollama.exe")
@@ -145,7 +145,7 @@ class LocalAI:
         return False, "Ollama не ответил после запуска"
 
     def ask(self, prompt, image=None, timeout=180):
-        """Вопрос модели; ответ - dict из JSON или None. Вопросы по одному (два агента сразу - двойная нагрузка)."""
+        """A question to the model; the answer is a dict from JSON or None. Questions one at a time (two agents at once - double load)."""
         import threading
         if not hasattr(LocalAI, "_lock"):
             LocalAI._lock = threading.Lock()
@@ -155,7 +155,7 @@ class LocalAI:
 
     @staticmethod
     def vram_free_mb():
-        """Свободная видеопамять (МБ) или None, если nvidia-smi недоступна."""
+        """Free video memory (MB) or None if nvidia-smi is unavailable."""
         try:
             import subprocess
             r = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
@@ -169,14 +169,14 @@ class LocalAI:
         if image is not None:
             b = io.BytesIO()
             im = image.copy()
-            im.thumbnail((1280, 1280))     # меньше картинка - быстрее ответ; мелкий текст даём модели отдельно (OCR)
+            im.thumbnail((1280, 1280))     # a smaller picture - a faster answer; small text is given to the model separately (OCR)
             im.convert("RGB").save(b, "PNG")
             msg["images"] = [base64.b64encode(b.getvalue()).decode()]
         opts = {"temperature": 0}
         free = self.vram_free_mb()
         if free is not None and free < 7000:
-            # видеопамяти мало (игры заняли). Раньше модель шла на процессор - и минутами грузила его на 100%:
-            # игры тормозили, прогон «висел» без реакции на Стоп. Теперь без подсказки ИИ (вопрос - вам в приложение).
+            # little video memory (the games took it). The model used to run on the CPU - and loaded it at 100% for minutes:
+            # the games lagged, the run "hung" without reacting to Stop. Now without an AI hint (the question goes to you in the app).
             self.cpu_mode = True
             return None
         self.cpu_mode = False
@@ -196,7 +196,7 @@ class Decision:
     def __init__(self, action, args, why, source, do, rec_id=None):
         self.action, self.args, self.why = action, args or {}, why or ""
         self.source = source            # memory | ai
-        self.do = do                    # выполнять ли действие сейчас
+        self.do = do                    # whether to perform the action now
         self.id = rec_id
 
     def __repr__(self):
@@ -204,17 +204,17 @@ class Decision:
 
 
 class AiAgent:
-    """Базовый ИИ-агент: решает только из своего белого списка действий, всё пишет в журнал, учится на ваших оценках."""
+    """Base AI agent: decides only from its whitelist of actions, writes everything to the journal, learns from your ratings."""
 
     def __init__(self, name, title, actions, ai, api, log, role=""):
         self.name, self.title = name, title
-        self.actions = actions          # {"действие": "описание для модели"}
-        self.role = role                # кто он и что делает - начало подсказки
+        self.actions = actions          # {"action": "description for the model"}
+        self.role = role                # who it is and what it does - the start of the prompt
         self.ai, self.api, self.log = ai, api, log
         self._lvl, self._lvl_t = "watch", 0.0
         self._mem, self._mem_t = [], 0.0
 
-    # --- контроль с телефона
+    # --- control from the phone
     def level(self):
         if time.time() - self._lvl_t > 60:
             r = self.api._req("GET", "/api/agent/ai/levels") if self.api else None
@@ -232,7 +232,7 @@ class AiAgent:
         return self._mem
 
     def recall(self, key, max_dist=6):
-        """Ближайший случай из памяти (по отпечатку экрана или точному ключу)."""
+        """The nearest case from memory (by screen fingerprint or exact key)."""
         best, bd = None, max_dist + 1
         pre, _, h = key.rpartition(":")
         for m in self.memory():
@@ -244,7 +244,7 @@ class AiAgent:
                 best, bd = m, d
         return best
 
-    # --- решение
+    # --- decision
     def prompt(self, question, context, mem):
         lines = [self.role, "", "Разрешённые действия (выбери ровно одно):"]
         lines += [f'- "{a}": {d}' for a, d in self.actions.items()]

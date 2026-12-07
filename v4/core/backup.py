@@ -1,9 +1,9 @@
-"""Бэкап базы приложения вне ПК: раз в сутки последняя копия базы (её делает контейнер backup приложения)
-шифруется WinRAR (AES-256, пароль на весь архив, даже имена файлов не видны) и уходит вам в Telegram.
+"""App database backup off the PC: once a day the latest database copy (made by the app's backup container)
+is encrypted with WinRAR (AES-256, one password for the whole archive, even file names are hidden) and sent to you in Telegram.
 
-Пароль задаёте вы сами в config.ini, раздел [backup], password = ...  и храните ещё где-то, кроме этого ПК
-(менеджер паролей, бумажка). Без пароля бэкап не отправляется: незашифрованную базу в Telegram не шлём.
-Восстановить: скачать архив из Telegram, открыть WinRAR с паролем, внутри - обычный .sql файл.
+You set the password yourself in config.ini, section [backup], password = ...  and keep it somewhere besides this PC
+(password manager, a piece of paper). Without a password the backup is not sent: an unencrypted database is never sent to Telegram.
+To restore: download the archive from Telegram, open WinRAR with the password, inside is a plain .sql file.
 """
 import glob
 import os
@@ -21,7 +21,7 @@ def latest_dump(folder):
 
 
 def make_archive(rar, src, dst, password):
-    """RAR5 + шифрование заголовков (-hp). True - если архив создан."""
+    """RAR5 + header encryption (-hp). True - if the archive was created."""
     if os.path.exists(dst):
         safedel.remove_file(dst, os.path.dirname(os.path.abspath(dst)), "прежний временный архив бэкапа", audit=False)
     r = subprocess.run([rar, "a", "-ma5", "-m5", "-ep1", "-idq", f"-hp{password}", dst, src],
@@ -36,10 +36,10 @@ class Backup:
         self.last_try = 0.0
 
     def opt(self, key, default=""):
-        return self.cfg.get("backup", key, fallback=default, raw=True).strip()   # raw: в пароле может быть %
+        return self.cfg.get("backup", key, fallback=default, raw=True).strip()   # raw: the password may contain %
 
     def due(self):
-        """Раз в сутки, после времени из настроек (по умолчанию 04:00)."""
+        """Once a day, after the time from the settings (04:00 by default)."""
         if self.opt("enabled", "on") == "off":
             return False
         try:
@@ -47,7 +47,7 @@ class Backup:
                 last = f.read().strip()[:10]
         except OSError:
             last = ""
-        if time.time() - self.last_try < 3600:      # после неудачи - повтор не чаще раза в час
+        if time.time() - self.last_try < 3600:      # after a failure - retry at most once an hour
             return False
         return last != time.strftime("%Y-%m-%d") and time.strftime("%H:%M") >= self.opt("time", "04:00")
 

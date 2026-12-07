@@ -1,4 +1,4 @@
-"""Vampir: «персонаж погиб», быстрый режим экономии, пробуждение. Перенесено из core/cycle.py дословно."""
+"""Vampir: "character died", fast saving mode, waking. Moved from core/cycle.py verbatim."""
 import time  # noqa: F401
 
 from core import vision  # noqa: F401
@@ -7,7 +7,7 @@ from core.errors import Stopped  # noqa: F401
 
 class VampirRunnerMixin:
     def vampir_dead(self, h):
-        """Полоска здоровья вверху слева пустая (0/...) - персонаж убит. Красная полоса: x 104..380, y 45..54."""
+        """The health bar at the top left is empty (0/...) - the character is dead. Red bar: x 104..380, y 45..54."""
         self.win.activate(h)
         self.games["vampir"].normalize(self.win, h)
         scr = self.ctx.grab()
@@ -21,8 +21,8 @@ class VampirRunnerMixin:
         return red < 3
 
     def vampir_quick_eco(self, h):
-        """Vampir проснулся в мире. Сначала просто жмём экономный режим (без меню): если на спящем экране написано
-        «Режим поддержки» - поддержка и так шла, готово. Иначе вернёт False - тогда пойдём полным путём через меню."""
+        """Vampir woke in the world. First we just press the saving mode (without the menu): if the sleeping screen says
+                "Support mode" - support was running anyway, done. Otherwise returns False - then we take the full path through the menu."""
         gd = self.games["vampir"]
         self.win.activate(h)
         gd.normalize(self.win, h)
@@ -43,5 +43,5 @@ class VampirRunnerMixin:
         return False
 
     def vampir_wake(self, h):
-        """Выход из спящего режима - общий wake."""
+        """Exit from sleep mode - the common wake."""
         self.wake("vampir", h)

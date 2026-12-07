@@ -1,14 +1,14 @@
-"""L2M: разделы меню (бонусы, сезонный, аукцион, почта), сумка, карты/души, магазин, повторные заходы.
-Перенесено из core/collector.py дословно (этап 2 шаг 4c); Collector получает эти методы через L2MSectionsMixin."""
+"""L2M: menu sections (bonuses, season, auction, mail), bag, cards/souls, shop, repeat visits.
+Moved from core/collector.py verbatim (stage 2 step 4c); the Collector gets these methods through L2MSectionsMixin."""
 from core.collector_common import NickMap, SectionStop, Stopped, TITLE, json, np, os, re, reddots, time  # noqa: F401
 
 
 class L2MSectionsMixin:
     def claim_all_button(self, g, h, where, title, button=("получить все", "получить всё"), limit=8,
                          box=(0.7, 0.85, 1.0, 1.0)):
-        """Раздел с одной кнопкой «Получить все» (почта L2M - как вы показали): убедиться, что раздел открыт
-        (заголовок сверху), жать «Получить все», пока она активна, на вопросе про энергию Эйнхасад - «ОК»
-        (так в записи). Письма по одному не открываем."""
+        """A section with one "Receive all" button (L2M mail - as you showed): make sure the section is open
+                (the title at the top), press "Receive all" while it is active, on the Einhasad energy question - "OK"
+                (as in the recording). Letters are not opened one by one."""
         x, y, w, hh = self.rect(h)
         t0 = time.time()
         while title not in self.full_text(self.words(g, h, (0.6, 0.0, 0.95, 0.12))):
@@ -29,7 +29,7 @@ class L2MSectionsMixin:
                 continue
             n = count(lines)
             if presses and not asked and n is not None and n == last_n:
-                idle += 1                                # нажали, вопроса не было, писем столько же
+                idle += 1                                # pressed, there was no question, the same number of letters
                 if idle >= 2:
                     self.log(f"сборщик: {where} - «Получить все» больше ничего не забирает, осталось писем: {n}",
                              level="warn")
@@ -42,17 +42,17 @@ class L2MSectionsMixin:
             b = [q for q in self.phrase(lines, button)
                  if x + w * box[0] <= q[1] <= x + w * box[2] and y + hh * box[1] <= q[2] <= y + hh * box[3]]
             if not b or presses >= limit or not self.active(b[0][4]):
-                break                                   # кнопки нет / серая - всё забрано
+                break                                   # no button / grey - all collected
             presses += 1
             if self.click(b[0][1], b[0][2], f"{where}: «Получить все»" + (f" ({presses})" if presses > 1 else ""),
                           g, h, where, "получить все", "claim"):
                 got += 1
-                self._mail_t = time.time()              # игра: «Получить все» - не чаще раза в минуту
+                self._mail_t = time.time()              # the game: "Receive all" - at most once a minute
         return got
 
     def auction_claim(self, g, h, where):
-        """L2M «Аукцион» (как вы показали 29.11): вкладка «Продано» (красная точка) -> внизу справа «Получить» -
-        алмазы за проданное приходят сразу. Только эта кнопка: «Продажа», «Поиск», «История», перевыставление - нет."""
+        """L2M "Auction" (as you showed on 29.11): the "Sold" tab (red dot) -> bottom right "Receive" -
+                the diamonds for what was sold arrive at once. Only this button: "Sell", "Search", "History", relisting - no."""
         x, y, w, hh = self.rect(h)
         t0 = time.time()
         while "аукцион" not in self.full_text(self.words(g, h, (0.6, 0.0, 0.95, 0.12))):
@@ -62,7 +62,7 @@ class L2MSectionsMixin:
             self.log.sleep(0.5)
         tab = []
         t1 = time.time()
-        while True:                                          # экран грузится («Поиск информации…», затемнён) - ждём вкладку
+        while True:                                          # the screen is loading ("Searching for information…", dimmed) - wait for the tab
             tab = [q for q in self.phrase(self.words(g, h, (0.0, 0.08, 0.9, 0.22)), ("продано",), exact=True)]
             if tab or time.time() - t1 > 8 * self.k(h):
                 break
@@ -74,7 +74,7 @@ class L2MSectionsMixin:
         self.click(tab[0][1], tab[0][2], f"{where}: вкладка «Продано»", g, h, where, "продано", "nav")
         self.nap(1.0)
         got = 0
-        for _ in range(3):                                   # пачками: после «Получить» может остаться ещё
+        for _ in range(3):                                   # in batches: after "Receive" there may be more left
             self.log.check_stop()
             lines = self.words(g, h)
             p = self.handle_popup(g, h, lines)
@@ -93,13 +93,13 @@ class L2MSectionsMixin:
             b = [q for q in self.phrase(self.words(g, h, (0.7, 0.85, 1.0, 1.0)), ("получить",))
                  if x + w * 0.7 <= q[1] and y + hh * 0.85 <= q[2]]
             if b and not self.active(b[0][4]):
-                break                                       # кнопка серая - всё забрано
+                break                                       # the button is grey - all collected
             if b:
                 bx, by = b[0][1], b[0][2]
             elif "общий доход" in txt and (m is None or int(m.group(1)) > 0):
-                bx, by = x + w * 0.8875, y + hh * 0.9019    # подпись не прочиталась (курсор сверху) - место из записи
+                bx, by = x + w * 0.8875, y + hh * 0.9019    # the caption was not read (the cursor is on top) - the place from the recording
             else:
-                break                                       # кнопки нет - забирать нечего
+                break                                       # no button - nothing to collect
             inc = re.search(r"доход\D{0,6}(\d[\d ,.]*)", txt)
             if self.click(bx, by, f"{where}: «Получить» (доход {inc.group(1).strip() if inc else '?'})",
                           g, h, where, "получить", "claim"):
@@ -108,11 +108,11 @@ class L2MSectionsMixin:
         return got
 
     def side_tabs_claim(self, g, h, where, limit=24):
-        """L2M «Ежедневная помощь» (как вы показали в записи): справа список вкладок, у вкладки с наградой красная
-        точка. Вкладка -> «Получить бонус» -> «ОК» на вопросе про энергию Эйнхасад (бонус дневной: не забрать -
-        пропадёт) -> следующая. Видимых точек нет - список листается вверх (до 2 раз), потом выход."""
+        """L2M "Daily help" (as you showed in the recording): a list of tabs on the right, the tab with a reward has a red
+                dot. Tab -> "Receive bonus" -> "OK" on the Einhasad energy question (the bonus is daily: not collected -
+                lost) -> next. No visible dots - the list is scrolled up (up to 2 times), then exit."""
         x, y, w, hh = self.rect(h)
-        # это точно «Ежедневная помощь»? Нет заголовка - ничего не трогаем (не листать и не жать в мире/меню)
+        # is this really "Daily help"? No title - we touch nothing (do not scroll or press in the world/menu)
         t0 = time.time()
         while "ежедневная помощь" not in self.full_text(self.words(g, h, (0.6, 0.0, 0.95, 0.12))):
             if time.time() - t0 > 4 * self.k(h):
@@ -120,7 +120,7 @@ class L2MSectionsMixin:
                 return 0
             self.log.sleep(0.8)
         got, tried, presses, swipes, cur, revealed = 0, {}, {}, 0, "первая", False
-        CENTER = (0.2, 0.22, 0.86, 0.8)                 # кнопка «Получить бонус» и всплывающие окна - здесь
+        CENTER = (0.2, 0.22, 0.86, 0.8)                 # the "Receive bonus" button and popup windows - here
         for _ in range(limit):
             self.log.check_stop()
             lines = self.words(g, h, CENTER)
@@ -133,8 +133,8 @@ class L2MSectionsMixin:
             b = [q for q in self.phrase(lines, ("получить бонус", "бонус получить")) if q[1] < x + w * 0.86]
             n = presses.get(cur, 0)
             if b and n < 3 and self.active(b[0][4]):
-                # кнопка ещё активна: из-за лага прошлое нажатие не прошло - жмём её же снова (до 3 раз),
-                # а не возвращаемся к красной точке вкладки
+                # the button is still active: because of lag the last press did not go through - press the same one again (up to 3 times),
+                # rather than return to the tab's red dot
                 presses[cur] = n + 1
                 if self.click(b[0][1], b[0][2], f"{where}: «Получить бонус»" + (f" (ещё раз, {n})" if n else ""),
                               g, h, where, "получить бонус", "claim") and n == 0:
@@ -142,7 +142,7 @@ class L2MSectionsMixin:
                 continue
             a = self.ctx.grab().crop(x, y, w, hh)
             dots = reddots.find_dots(a, scale=w / 2560, game=g) if a is not None else []
-            # вкладка засчитана, только когда её точка пропала; осталась - вернёмся (до 2 заходов на вкладку)
+            # a tab counts only when its dot has gone; if it stays - we return (up to 2 visits to a tab)
             side = [(x + d[0], y + d[1]) for d in dots if d[0] > w * 0.95 and hh * 0.12 < d[1] < hh * 0.98
                     and tried.get((round(d[0] / 25), round(d[1] / 25)), 0) < 2]
             if side:
@@ -151,15 +151,15 @@ class L2MSectionsMixin:
                 tried[key] = tried.get(key, 0) + 1
                 presses.pop(key, None)
                 revealed = swipes > 0
-                # точка - справа у края, название вкладки левее: жмём в название
+                # the dot is on the right at the edge, the tab name is to the left: press the name
                 if self.click(x + w * 0.909, dy + hh * 0.012, f"{where}: вкладка с красной точкой", g, h, where,
                               "вкладка с точкой", "dot"):
                     cur = key
                     self.log.sleep(1.0)
                 continue
-            if swipes < 2 and (swipes == 0 or revealed):  # вкладки ниже - листаем, как в записи; ещё раз - если открылись новые
+            if swipes < 2 and (swipes == 0 or revealed):  # tabs below - scroll, as in the recording; once more - if new ones opened
                 swipes += 1
-                tried.clear()                           # после прокрутки точки на других местах
+                tried.clear()                           # after scrolling, dots in other places
                 sx = x + w * 0.89
                 self.log(f"сборщик: {where} - листаю список вкладок ({swipes})")
                 if getattr(self, "film", None):
@@ -169,35 +169,35 @@ class L2MSectionsMixin:
                 before = col()
                 self.ctx.inp.swipe(int(sx), int(y + hh * 0.78), int(sx), int(y + hh * 0.29), steps=30, dur=0.5)
                 self.log.sleep(1.0 * self.k(h))
-                if local_diff(before, col()) < 6:            # список не сдвинулся - он кончился, дальше не листаем
+                if local_diff(before, col()) < 6:            # the list did not move - it has ended, we do not scroll further
                     break
                 continue
             break
         return got
 
-    SEASON_TABS = (None, "башня испытаний", "памятный миг")    # по записи 29.11: первая вкладка открыта сразу
+    SEASON_TABS = (None, "башня испытаний", "памятный миг")    # by the 29.11 recording: the first tab is open at once
 
     def season_claim(self, g, h, where):
-        """Сезонный пропуск L2M по записи показом: в каждой вкладке - верхнее «Получить» в списке заданий, пока есть
-        (выполненные уходят вниз, следующие поднимаются), затем «Получить награду» внизу. Никогда: «Перейти»,
-        «Активировать премиум»."""
+        """L2M season pass by a recording by demonstration: in each tab - the top "Receive" in the task list while there is one
+                (completed ones go down, the next ones rise), then "Receive reward" at the bottom. Never: "Go",
+                "Activate premium"."""
         x, y, w, hh = self.rect(h)
-        task_reg = (x + w * 0.60, y + hh * 0.08, x + w * 0.76, y + hh * 0.88)   # кнопки «Получить» у заданий
+        task_reg = (x + w * 0.60, y + hh * 0.08, x + w * 0.76, y + hh * 0.88)   # "Receive" buttons at the tasks
         got = 0
         for tab in self.SEASON_TABS:
             self.log.check_stop()
             if tab:
-                # после «Получить награду» игра 3-5 с показывает «Поиск информации…» и анимацию награды
-                # на весь экран (29.11 Hanniba) - ждём покоя и ищем вкладку до 3 раз
+                # after "Receive reward" the game shows "Searching for information…" and the reward animation for 3-5 s
+                # full screen (29.11) - we wait for calm and look for the tab up to 3 times
                 pace = getattr(self.ctx, "pace", None)
                 c = None
                 for _i in range(3):
                     lines_ = self.words(g, h)
-                    c = self.phrase(lines_, (tab,))      # сначала смотрим сразу: вкладка обычно уже видна
+                    c = self.phrase(lines_, (tab,))      # first look at once: the tab is usually already visible
                     if c:
                         break
-                    # 07.12 (пауза ~10 с у каждого окна): вкладки «башня испытаний» в этом сезоне нет. Если соседняя вкладка
-                    # видна - экран уже загружен, ждать нечего
+                    # 07.12 (a ~10 s pause at every window): there is no "trial tower" tab this season. If a neighbouring tab
+                    # is visible - the screen is already loaded, nothing to wait for
                     if any(self.phrase(lines_, (o,)) for o in self.SEASON_TABS if o and o != tab):
                         break
                     if pace:
@@ -212,18 +212,18 @@ class L2MSectionsMixin:
                 if not self.click(c[0][1], c[0][2], f"{where}: вкладка «{tab}»", g, h, where, tab, "nav"):
                     continue
                 self.log.sleep(1.0)
-            for sub in range(4):                    # подвкладки слева (значки столбцом) - у каждой своя красная точка
+            for sub in range(4):                    # sub-tabs on the left (icons in a column) - each has its own red dot
                 if sub:
                     self.log.sleep(1.0)
                 claimed, prev_n, stuck = 0, None, 0
                 for _ in range(15):
                     if getattr(self, "_bag_full", False):
                         break
-                    # кнопки заданий - по оранжевому цвету (надпись бывает закрыта сообщением чата, 29.11);
-                    # не нашли по цвету - по надписи
+                    # task buttons - by the orange colour (the caption is sometimes covered by a chat message, 29.11);
+                    # not found by colour - by the caption
                     ob = self._orange_buttons(h, (0.645, 0.735), (0.10, 0.88))
                     if ob:
-                        # то же задание всё ещё вверху с кнопкой - игра не дала забрать (сумка, перегруз...)
+                        # the same task is still at the top with a button - the game did not let it be collected (bag, overweight...)
                         row = self._row_strip(h, ob[0][1])
                         if prev_n is not None and row is not None and prev_n.shape == row.shape and \
                                 abs(row.astype(int) - prev_n.astype(int)).mean() < 6:
@@ -242,18 +242,18 @@ class L2MSectionsMixin:
                                if not re.search(r"получить\s+наград", c[0])]
                         if not btn:
                             break
-                        b = sorted(btn, key=lambda c: c[2])[0]          # верхнее
+                        b = sorted(btn, key=lambda c: c[2])[0]          # the top one
                         bx, by = b[1], b[2]
                     if not self.click(bx, by, f"{where}: «Получить» (задание)", g, h, where, "получить", "claim"):
                         break
                     claimed += 1
                     got += 1
-                # «Получить награду» (уровни пропуска): после заданий - один раз; ещё - пока у кнопки красная точка
+                # "Receive reward" (pass levels): after the tasks - once; more - while the button has a red dot
                 for k in range(3):
                     if getattr(self, "_bag_full", False):
                         break
                     lines = self.words(g, h)
-                    # мелкая надпись читается рвано («награду- л и ь») - ищем по слову «награду» внизу справа
+                    # a small caption is read in pieces ("награду- л и ь") - look for the word "награду" at the bottom right
                     r = self.phrase(lines, ("получить награду", "награду"),
                                     region=(x + w * 0.74, y + hh * 0.84, x + w * 0.88, y + hh))
                     if not r:
@@ -262,7 +262,7 @@ class L2MSectionsMixin:
                     if not (k == 0 and claimed) and not self._dot_near(g, h, r[4], right=140):
                         break
                     rx0, _, rx1, _ = r[4]
-                    cx = r[1] if r[3] == "получить награду" else rx0 - (rx1 - rx0) * 0.1   # прочитано одно «награду» - центр кнопки левее
+                    cx = r[1] if r[3] == "получить награду" else rx0 - (rx1 - rx0) * 0.1   # only "награду" was read - the button's centre is further left
                     if not self.click(cx, r[2], f"{where}: «Получить награду»", g, h, where, "получить награду", "claim"):
                         break
                     got += 1
@@ -272,8 +272,8 @@ class L2MSectionsMixin:
         return got
 
     def _season_subtab(self, g, h, where):
-        """Сезонный пропуск: слева столбцом значки подвкладок (кадр 29.11 22:48, «Памятный миг» - их две). Нажать ту, у
-        которой красная точка: точка у ЛЕВОГО ВЕРХНЕГО угла значка (1920: точка 67,340 -> центр значка 100,372). True - нажали."""
+        """Season pass: on the left a column of sub-tab icons (frame 29.11 22:48, "Memorable moment" - there are two). Press the one that
+                has a red dot: the dot is at the TOP LEFT corner of the icon (1920: dot 67,340 -> icon centre 100,372). True - pressed."""
         x, y, w, hh = self.rect(h)
         a = self.ctx.grab().crop(x, y, w, hh)
         dots = reddots.find_dots(a, scale=w / 2560, game=g) if a is not None else []
@@ -285,7 +285,7 @@ class L2MSectionsMixin:
                                g, h, where, "подвкладка точка", "nav"))
 
     def _row_strip(self, h, cy):
-        """Полоса с названием задания в строке кнопки (слева от неё) - чтобы понять, ушло ли задание."""
+        """The strip with the task name in the button's row (to its left) - to understand whether the task went away."""
         x, y, w, hh = self.rect(h)
         a = self.ctx.grab().crop(x, y, w, hh)
         if a is None:
@@ -297,8 +297,8 @@ class L2MSectionsMixin:
         return a[max(0, r - H // 40):r + H // 40, int(W * 0.05):int(W * 0.55)]
 
     def _orange_buttons(self, h, xr, yr):
-        """Оранжевые кнопки («Получить») в полосе окна: [(cx, cy)] сверху вниз. Строки, где >35% полосы оранжевые;
-        соседние куски одной кнопки (надпись посередине) склеиваются."""
+        """Orange buttons ("Receive") in the window strip: [(cx, cy)] top to bottom. Rows where >35% of the strip is orange;
+                neighbouring pieces of one button (a caption in the middle) are glued together."""
         import numpy as np
         x, y, w, hh = self.rect(h)
         a = self.ctx.grab().crop(x, y, w, hh)
@@ -312,7 +312,7 @@ class L2MSectionsMixin:
         rows = np.where(((R > 200) & (G > 80) & (G < 175) & (B < 90)).mean(1) > 0.35)[0]
         grp = []
         for r in rows:
-            if grp and r - grp[-1][-1] <= max(3, H // 25):   # половинки одной кнопки (надпись посередине)
+            if grp and r - grp[-1][-1] <= max(3, H // 25):   # halves of one button (a caption in the middle)
                 grp[-1].append(r)
             else:
                 grp.append([r])
@@ -320,7 +320,7 @@ class L2MSectionsMixin:
         return [(x + (x0 + x1) / 2 * sx, y + (y0 + (g[0] + g[-1]) / 2) * sy) for g in grp if len(g) >= H // 60]
 
     def _dot_near(self, g, h, box, right=120):
-        """Красная точка у правого верхнего края кнопки (box - x0, y0, x1, y1 экрана)."""
+        """A red dot at the top right edge of the button (box - x0, y0, x1, y1 of the screen)."""
         x, y, w, hh = self.rect(h)
         a = self.ctx.grab().crop(x, y, w, hh)
         dots = reddots.find_dots(a, scale=w / 2560, game=g) if a is not None else []
@@ -330,8 +330,8 @@ class L2MSectionsMixin:
     NEWS_Q = ("сегодня больше не показывать", "больше не показывать")
 
     def close_news(self, g, h, lines):
-        """Окно новостей («Сведения о новых товарах…» + «Сегодня больше не показывать»): как в записи - галочка
-        слева от надписи (закрывает окно на сегодня). True - нажали."""
+        """News window ("Information about new goods…" + "Do not show again today"): as in the recording - a checkbox
+                to the left of the caption (closes the window for today). True - pressed."""
         c = self.phrase(lines or [], self.NEWS_Q)
         if not c:
             return False
@@ -340,18 +340,18 @@ class L2MSectionsMixin:
         self.log.sleep(1.0)
         return True
 
-    # ---------- память магазина: обновляется раз в сутки, лишний раз не открываем ----------
-    SHOP_RESET_UTC = (6, 0)          # сутки магазина L2M начинаются в 06:00 UTC (config.ini [collector] shop_reset_utc = ЧЧ:ММ)
+    # ---------- shop memory: refreshes once a day, we do not open it needlessly ----------
+    SHOP_RESET_UTC = (6, 0)          # the L2M shop day starts at 06:00 UTC (config.ini [collector] shop_reset_utc = HH:MM)
 
     def _shop_path(self):
         return os.path.join(os.path.dirname(self.mem_path), "shop_memory.json")
 
     def _shop_reset_ts(self, now=None):
-        """Время последнего обновления магазина (unix) - ближайшее 06:00 UTC (или из config.ini) в прошлом."""
+        """Time of the shop's last refresh (unix) - the nearest 06:00 UTC (or from config.ini) in the past."""
         now = time.time() if now is None else now
         hh, mm = self.SHOP_RESET_UTC
         try:
-            if getattr(self, "crew", None):                  # сверщик времени: по наблюдениям, иначе значение по умолчанию
+            if getattr(self, "crew", None):                  # timekeeper: by observations, otherwise the default value
                 hh, mm = self.crew.time.reset_utc()
         except Exception:
             pass
@@ -373,7 +373,7 @@ class L2MSectionsMixin:
             return NickMap()
 
     def shop_done(self, nick, now=None):
-        """True - магазин этого окна уже обработан после последнего обновления (всё куплено или покупать нечего)."""
+        """True - this window's shop has already been handled after the last refresh (all bought or nothing to buy)."""
         t = self._shop_load().get(nick, {}).get("done")
         return isinstance(t, (int, float)) and t >= self._shop_reset_ts(now)
 
@@ -386,9 +386,9 @@ class L2MSectionsMixin:
         except OSError:
             pass
 
-    # ---------- место в сумке: «занято/ёмкость» под вкладкой «Все» (кадр 29.11: 128/128) ----------
+    # ---------- room in the bag: "used/capacity" under the "All" tab (frame 29.11: 128/128) ----------
     def _bag_count(self, h):
-        """(занято, ёмкость) или None. Сумка должна быть открыта."""
+        """(used, capacity) or None. The bag must be open."""
         try:
             lines = self.words("l2m", h, region=(0.74, 0.16, 0.83, 0.24), fast=True)
             m = re.search(r"(\d{1,3})\s*/\s*(\d{2,3})", self.full_text(lines))
@@ -421,14 +421,14 @@ class L2MSectionsMixin:
             pass
 
     def _bag_tight(self, nick):
-        """В прошлый раз сумка была забита (мало места или награды упирались в неё) - карты и души открываем первыми."""
+        """(a flag) Last time the bag was full (little room or rewards hit its limit) - we open cards and souls first."""
         e = self._bag_state().get(nick) or {}
         if e.get("full_hit"):
             return True
         used, cap = e.get("used"), e.get("cap")
         return bool(used is not None and cap and cap - used <= 3)
 
-    # ---------- память карт/душ: уже всё открыли - пока ничего нового не получали, сумку не ищем ----------
+    # ---------- card/soul memory: all already opened - while nothing new was received, we do not look in the bag ----------
     def _packs_path(self):
         return os.path.join(os.path.dirname(self.mem_path), "packs_memory.json")
 
@@ -440,7 +440,7 @@ class L2MSectionsMixin:
             return NickMap()
 
     def packs_mark(self, nick, words):
-        """Поиск в сумке закончился пустым: карт/душ (words) нет. Действует до новой выдачи и до конца игровых суток."""
+        """The search in the bag ended empty: no cards/souls (words). Holds until a new issue and until the end of the game day."""
         d = self._packs_load()
         cur = d.get(nick, {})
         have = set(cur.get("words", [])) if self._packs_fresh(cur) else set()
@@ -459,7 +459,7 @@ class L2MSectionsMixin:
         return isinstance(t, (int, float)) and t >= self._shop_reset_ts()
 
     def alch_short_mark(self, nick):
-        """Алхимия не нашла материала: запоминаем до новой выдачи (почта/пропуск/магазин/открытые карты) и до конца суток."""
+        """Alchemy found no material: remember until a new issue (mail/pass/shop/opened cards) and until the end of the day."""
         if getattr(self, "only", None) and self.only[1] != "morning":
             return
         try:
@@ -483,7 +483,7 @@ class L2MSectionsMixin:
         except Exception:
             pass
 
-    ALCH_SHORT_MEMORY = False        # 30.11 (ваш ответ): предметы для алхимии падают с мобов, пока окно качается - память не годится
+    ALCH_SHORT_MEMORY = False        # 30.11 (your answer): alchemy items drop from mobs while the window farms - memory does not fit
 
     def alch_skip(self, nick):
         if not self.ALCH_SHORT_MEMORY:
@@ -499,7 +499,7 @@ class L2MSectionsMixin:
             return False
 
     def packs_touch(self):
-        """Получили что-то новое: пометка «всё открыто» снимается сразу и в файле (если прогон оборвётся до открытия)."""
+        """Received something new: the "all opened" mark is removed at once, also in the file (if the run breaks off before opening)."""
         self._packs_dirty = True
         try:
             nick = getattr(self, "_nick", None)
@@ -512,9 +512,9 @@ class L2MSectionsMixin:
             pass
 
     def packs_clean(self, nick, words):
-        """True - в эти игровые сутки карты/души (words) уже все открыты и после этого ничего не получали."""
+        """True - in this game day the cards/souls (words) are already all opened and nothing was received after that."""
         only = getattr(self, "only", None)
-        if getattr(self, "_packs_dirty", False) or (only and only[1] != "morning"):   # «утренний прогон» - обычный, с памятью
+        if getattr(self, "_packs_dirty", False) or (only and only[1] != "morning"):   # "morning run" - the ordinary one, with memory
             return False
         try:
             rec = self._packs_load().get(nick, {})
@@ -523,26 +523,26 @@ class L2MSectionsMixin:
             return False
 
     def _open_packs(self, g, h, nick):
-        """Карты и души из сумки (одним заходом: сначала карты, потом души - поиск в том же поле). 0 - навыки выключены."""
+        """Cards and souls from the bag (in one visit: cards first, then souls - the search in the same field). 0 - the skills are off."""
         if not (self.on(g, "cards") or self.on(g, "souls")):
             return 0
         items = tuple(it for sk, it in (("cards", self.CARDS), ("souls", self.SOULS)) if self.on(g, sk))
         if self.packs_clean(nick, tuple(w for w, _ in items)):
-            # 30.11: открывать нечего - меню НЕ закрываем (следующий шаг, алхимия, откроет его же заново: лишний круг)
+            # 30.11: nothing to open - we do NOT close the menu (the next step, alchemy, will open it again: an extra round)
             self.log(f"сборщик: L2M {nick} - карты и души уже открыты, новых не получали - сумку не ищу")
             return 0
         self.close_menu(g, h)
         self.back(g, h, 3)
         got = self._cards_safe(h, nick, items)
         if got:
-            self._alch_short_clear(nick)                   # открыли карты/души - могли выпасть вещи для алхимии
-        self._packs_dirty = False                          # поиск прошёл (пометка «чисто» ставится внутри, если всё кончилось)
+            self._alch_short_clear(nick)                   # opened cards/souls - items for alchemy could have dropped
+        self._packs_dirty = False                          # the search went through (the "clean" mark is set inside if everything ended)
         return got
 
     def _claim_again(self, g, h, nick, labels):
-        """Второй заход после освобождения места (карты/души/алхимия): разделы, где сумка кончилась. Один раз -
-        если места снова нет, не крутимся: в сводку про сумку остаётся. Не открылось меню - один повторный заход
-        (29.11 22:36: «сезонный» с красной точкой так и остался несобранным)."""
+        """A second visit after freeing room (cards/souls/alchemy): the sections where the bag ran out. Once -
+                if there is no room again, we do not loop: the bag warning stays in the summary. The menu did not open - one repeat visit
+                (29.11 22:36: "season" with a red dot stayed uncollected)."""
         got = 0
         self._bag_full = False
         self.log(f"сборщик: L2M {nick} - добираю разделы, где не хватило места: {', '.join(labels)}")
@@ -570,16 +570,16 @@ class L2MSectionsMixin:
         if pending:
             self.log(f"сборщик: L2M {nick} - не добрал: {', '.join(pending)} (меню не открылось или снова нет места)",
                      level="warn")
-        elif not getattr(self, "_bag_full", False):        # места хватило - предупреждение про сумку снимаем
+        elif not getattr(self, "_bag_full", False):        # there was room - remove the bag warning
             notes = self.stats.get("notes", [])
             self.stats["notes"] = [n for n in notes if not (n.startswith("🎒") and nick in n)]
             self.log(f"сборщик: L2M {nick} - место освободилось, пропущенное забрано")
         return got
 
     def _mail_again(self, g, h, nick):
-        """Ваше решение 06.12 (1715: «В игре произошла ошибка. Попробуйте снова через несколько минут», письмо осталось):
-        точка почты не погасла - в конце окна заходим в почту ещё раз и жмём «Получить все» (игра разрешает раз в минуту,
-        поэтому ждём остаток минуты). Один раз на окно. Письма по одному не открываем."""
+        """Your decision 06.12 (an account: "An error occurred in the game. Try again in a few minutes", the letter stayed):
+                the mail dot did not go out - at the end of the window we enter the mail once more and press "Receive all" (the game allows once a minute,
+                so we wait out the rest of the minute). Once per window. Letters are not opened one by one."""
         self._mail_retry, self._mail_second = False, True
         got = 0
         try:
@@ -600,7 +600,7 @@ class L2MSectionsMixin:
                 pass
             self._verify_menu(g, h, nick, ["почта"], {"почта"}, [])
             if got:
-                got += self._open_packs(g, h, nick)         # из почты приходят карты/души
+                got += self._open_packs(g, h, nick)         # cards/souls arrive from the mail
         except Exception as e:
             if isinstance(e, Stopped):
                 raise

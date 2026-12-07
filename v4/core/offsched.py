@@ -1,7 +1,7 @@
-"""Расписание офлайна: какие правила пора выполнить.
+"""Offline schedule: which rules are due.
 
-Правило из приложения: {"id", "time": "ЧЧ:ММ", "days": [1..7] (1 - понедельник), "enabled", "accounts": [{game, nick}] | []}.
-Срабатывает один раз в день, в течение WINDOW_MIN минут после своего времени (ПК мог быть занят или перезапускаться).
+A rule from the app: {"id", "time": "HH:MM", "days": [1..7] (1 - Monday), "enabled", "accounts": [{game, nick}] | []}.
+Fires once a day, within WINDOW_MIN minutes after its time (the PC may have been busy or restarting).
 """
 import time
 
@@ -9,9 +9,9 @@ WINDOW_MIN = 30
 
 
 def due(rules, now, fired):
-    """now - time.struct_time (местное время ПК); fired - {id правила: "ГГГГ-ММ-ДД" последнего срабатывания}."""
+    """now - time.struct_time (the PC's local time); fired - {rule id: "YYYY-MM-DD" of the last firing}."""
     today = time.strftime("%Y-%m-%d", now)
-    wd = now.tm_wday + 1                       # 1 - понедельник
+    wd = now.tm_wday + 1                       # 1 - Monday
     mins = now.tm_hour * 60 + now.tm_min
     out = []
     for r in rules or []:

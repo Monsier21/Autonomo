@@ -1,10 +1,10 @@
-"""Сборщик, RF: аукцион (красные точки), событие, разбор инвентаря. Методы подмешиваются в Collector."""
+"""Collector, RF: auction (red dots), event, inventory analysis. The methods are mixed into Collector."""
 from core.collector_common import (CLAIM, SectionStop, Stopped, TAP_CLOSE, np, re, reddots, time)
 from plugins.rf.layout import RB, RF_BOARD, RF_EVENT_CLOSE, RF_EVENT_DOT, RF_EVENT_ICON
 
 
 def rf_auc_dots(arr, y0, y1, xmax=0.55):
-    """Красные точки в полосе [y0, y1) по высоте и до xmax по ширине: [(x, y)] в долях. Мягкая маска красного."""
+    """Red dots in the strip [y0, y1) by height and up to xmax by width: [(x, y)] in fractions. A soft red mask."""
     import numpy as np
     H, W = arr.shape[:2]
     s = W / 2560.0
@@ -37,7 +37,7 @@ def rf_auc_dots(arr, y0, y1, xmax=0.55):
             out.append(((min(px) + bw / 2) / W, (min(py) + bh / 2) / H))
     return sorted(out)
 def rf_auc_active(arr):
-    """Какой раздел аукциона открыт по шапке: у активного заголовок белый, у неактивного серый. 'world' / 'usual' / None."""
+    """Which auction section is open by the header: the active one has a white title, the inactive a grey one. 'world' / 'usual' / None."""
     import numpy as np
     H, W = arr.shape[:2]
 
@@ -52,8 +52,8 @@ def rf_auc_active(arr):
 
 
 class RFMixin:
-    # RF «Розыгрыш благодарности»: «Имеется N» - число шрифтом игры OCR не читает (проверено по записи),
-    # поэтому так: жмём закрытое серое поле; поле открылось - купон был, повторяем; не открылось - купонов нет.
+    # RF "Thanksgiving raffle": "Have N" - the number in the game font is not read by OCR (checked by the recording),
+    # so: we press the closed grey field; the field opened - there was a coupon, we repeat; did not open - no coupons.
     def rf_grey_cells(self, h):
         import numpy as np
         x, y, w, hh = self.rect(h)
@@ -71,13 +71,13 @@ class RFMixin:
                 sat = float((a.max(axis=2) - a.min(axis=2)).mean())
                 bright = float(np.percentile(a.max(axis=2), 99))
                 mean = float(a.mean())
-                if sat < 35 and bright < 215 and mean > 70:     # серое закрытое поле (не тёмное открытое с галочкой)
+                if sat < 35 and bright < 215 and mean > 70:     # a grey closed field (not the dark open one with a tick)
                     out.append((cx, cy))
         return out
     def rf_draw(self, g, h, lines, where):
         txt = self.full_text(lines)
         only = getattr(self, "only", None)
-        board_ok = self.on("rf", "board") or bool(only and tuple(only[:2]) == ("rf", "events"))   # проверка «событий» - доска в их записи
+        board_ok = self.on("rf", "board") or bool(only and tuple(only[:2]) == ("rf", "events"))   # the "events" check - the board in their recording
         if g != "rf" or not board_ok or "благодарности" not in txt or "имеется" not in txt \
                 or getattr(self, "_draw_done", False):
             return False
@@ -96,16 +96,16 @@ class RFMixin:
             self._draw_done = True
             return False
         return True
-    # ---------- события RF (запись 30.11 19:47): список справа с красными ромбами, внутри - календари и доска ----------
+    # ---------- RF events (recording 30.11 19:47): the list on the right with red diamonds, inside - calendars and a board ----------
     def rf_list_dots(self, h):
-        """Красные ромбы у пунктов списка событий справа: [(x, y)] на экране (своя маска - find_dots пропускал часть)."""
+        """Red diamonds at the items of the events list on the right: [(x, y)] on screen (its own mask - find_dots skipped some)."""
         from plugins.rf.rf_calendar import list_diamonds
         x, y, w, hh = self.rect(h)
         a = self.ctx.grab().crop(x, y, w, hh)
         return [(x + dx, y + dy) for dx, dy in list_diamonds(a, w)] if a is not None else []
 
     def rf_ready_cell(self, h, lines, skip):
-        """Календарь «День N»: ячейка со светлой рамкой (награда доступна сегодня) - не красная точка, а подсветка."""
+        """"Day N" calendar: a cell with a light frame (the reward is available today) - not a red dot, but a highlight."""
         from plugins.rf.rf_calendar import ready_cells
         x, y, w, hh = self.rect(h)
         a = self.ctx.grab().crop(x, y, w, hh)
@@ -121,7 +121,7 @@ class RFMixin:
         return None
 
     def rf_event_content(self, g, h, where):
-        """Внутри открытого события: доска (билеты), подсвеченная награда дня, кнопки «получить». Окно наград закрываем."""
+        """Inside an open event: a board (tickets), the day's highlighted reward, "receive" buttons. We close the rewards window."""
         x, y, w, hh = self.rect(h)
         got, skip, retried = 0, set(), False
         for _ in range(8):
@@ -152,7 +152,7 @@ class RFMixin:
                     got += 1
                     self.log.sleep(1.0)
                 continue
-            if not got and not retried:                 # страница пункта могла ещё не прорисоваться - один повтор
+            if not got and not retried:                 # the item's page may not have been drawn yet - one repeat
                 retried = True
                 self.log.sleep(1.5)
                 continue
@@ -163,11 +163,11 @@ class RFMixin:
         return got
 
     def rf_events_walk(self, g, h, where="RF «событие»"):
-        """Окно событий: пункты списка с красным ромбом - по очереди (список листаем вверх, как в записи), в каждом
-        забираем всё доступное. (забрано, пунктов открыто)."""
+        """Events window: list items with a red diamond - one by one (we scroll the list up, as in the recording), in each
+                we collect everything available. (collected, items opened)."""
         x, y, w, hh = self.rect(h)
         k = w / 2000.0
-        if self.in_world(g, h):                 # окно событий не открылось - в мире красные ромбы квестов, их не трогаем
+        if self.in_world(g, h):                 # the events window did not open - in the world there are red quest diamonds, we do not touch them
             return 0, 0
         got = items = scrolls = 0
         tried = set()
@@ -204,8 +204,8 @@ class RFMixin:
         return got, items
 
     def rf_event_bar(self, h, nick):
-        """RF: значок «Событие» в верхней панели - если у него красная точка: зайти, забрать (точки/кнопки/доска),
-        закрыть крестиком окна (Esc в RF такие окна не закрывает)."""
+        """RF: the "Event" icon in the top panel - if it has a red dot: go in, collect (dots/buttons/board),
+                close with the window cross (Esc does not close such windows in RF)."""
         g = "rf"
         x, y, w, hh = self.rect(h)
         a = self.ctx.grab().crop(x, y, w, hh)
@@ -221,7 +221,7 @@ class RFMixin:
         got = 0
         try:
             got, items = self.rf_events_walk(g, h)
-            if not items:                    # ромбов в списке не нашли - прежний общий обход (кнопки/точки)
+            if not items:                    # no diamonds found in the list - the former common walk (buttons/dots)
                 got = self.crawl(g, h, "RF «событие»")
         except SectionStop:
             pass
@@ -230,8 +230,8 @@ class RFMixin:
             self.nap(1.0)
         return got
     def paid_rf(self, h, nick, only=None, lines=None):
-        """Аукцион: вкладка «Оплата» -> «Оплатить» (алмазы за проданные вещи, запись 30.11); «Все заново» - перевыставить
-        непроданное (комиссия)."""
+        """Auction: the "Payment" tab -> "Pay" (diamonds for sold items, recording 30.11); "Relist all" - relist
+                the unsold (commission)."""
         pay, relist = self.on("rf", "auction_pay"), self.on("rf", "auction_relist")
         if not (pay or relist) or only not in (None, "аукцион") or not self.go("rf", h, "аукцион", lines=lines if only else None):
             return
@@ -243,9 +243,9 @@ class RFMixin:
         finally:
             self.back("rf", h, 3)
     def _rf_auction_pay(self, h, nick):
-        """Вкладка «Оплата» по подписи (точка красная только рядом - жать по ней вслепую нельзя), кнопка «Оплатить» -
-        внизу справа, пока есть неоплаченные предметы («Нет неоплаченных предметов» - готово)."""
-        # у «Мирового рынка» и «Обычного аукциона» своя вкладка «Оплата»; жмём только там, где красная точка (запись 30.11)
+        """The "Payment" tab by its caption (the dot is red only beside it - pressing it blindly is not allowed), the "Pay" button -
+                at the bottom right while there are unpaid items ("No unpaid items" - done)."""
+        # "World market" and "Ordinary auction" each have their own "Payment" tab; we press only where there is a red dot (recording 30.11)
         total = 0
         sec_dots = self._rf_auc_dots(h, 0.0, 0.075)
         worlds = [d for d in sec_dots if d[0] < 0.31]
@@ -254,8 +254,8 @@ class RFMixin:
                  f"обычный аукцион={'да' if usual else 'нет'}")
         for sec, has in (("мировой рынок", worlds), ("обычный аукцион", usual)):
             self.log.check_stop()
-            # 05.12: точка «обычного аукциона» в шапке тусклая и не находилась (обычный=нет при точке в меню) - раздел
-            # пропускали. Заходим в него всегда: нет точки на вкладке «Оплата» - _rf_auction_pay_tab вернётся сразу
+            # 05.12: the "ordinary auction" dot in the header is dim and was not found (ordinary=no with a dot in the menu) - the section
+            # was skipped. We always enter it: no dot on the "Payment" tab - _rf_auction_pay_tab returns at once
             if not has and sec != "обычный аукцион":
                 continue
             if sec == "обычный аукцион" and not self._rf_auc_open_usual(h, nick):
@@ -266,15 +266,15 @@ class RFMixin:
             total += self._rf_auction_pay_tab(h, nick, sec)
         return total
     def _rf_auc_open_usual(self, h, nick):
-        """Переход в «Обычный аукцион». Макет шапки постоянный: заголовок левее своей точки, по высоте на уровне
-        значка (30.11 13:05: клик «от точки» попадал ниже надписи). Перешли - красная точка «Мирового рынка» гаснет
-        (точка активного раздела не рисуется); не перешли - второй клик по слову «обычный» из OCR."""
+        """Switch to the "Ordinary auction". The header layout is constant: the title is to the left of its dot, at the height of
+                the icon (30.11 13:05: a click "from the dot" landed below the caption). Switched - the "World market" red dot goes out
+                (the active section's dot is not drawn); not switched - a second click on the word "ordinary" from OCR."""
         x, y, w, hh = self.rect(h)
         import numpy as np
         for att in range(3):
             img = self.ctx.grab().crop(x, y, w, hh)
             if img is not None and rf_auc_active(np.asarray(img)) == "usual":
-                return True                     # уже в обычном аукционе - больше не жмём (30.11 13:11: лишние клики)
+                return True                     # already in the ordinary auction - we do not press any more (30.11 13:11: extra clicks)
             if att == 0:
                 cx, cy = x + w * 0.34, y + hh * 0.07
             else:
@@ -290,9 +290,9 @@ class RFMixin:
         img = self.ctx.grab().crop(x, y, w, hh)
         return img is not None and rf_auc_active(np.asarray(img)) == "usual"
     def _rf_auc_dots(self, h, y0, y1):
-        """Красные точки аукциона в полосе по высоте окна [y0, y1): [(x в долях ширины, y в долях высоты)].
-        Точка неактивного раздела тусклая и наполовину под текстом - обычный поиск кругов её не видит, поэтому
-        мягкая маска красного + размер пятна; правее 55% ширины не смотрим (там оранжевый налог «3%»)."""
+        """Auction red dots in the strip by window height [y0, y1): [(x in width fractions, y in height fractions)].
+                The dot of an inactive section is dim and half under the text - the ordinary circle search does not see it, hence
+                a soft red mask + blob size; we do not look right of 55% of the width (there is the orange tax "3%")."""
         import numpy as np
         x, y, w, hh = self.rect(h)
         a = self.ctx.grab().crop(x, y, w, hh)
@@ -302,7 +302,7 @@ class RFMixin:
     def _rf_auction_pay_tab(self, h, nick, sec):
         g = "rf"
         x, y, w, hh = self.rect(h)
-        # точка должна стоять именно на «Оплате» (ближайшая вкладка слева от точки), иначе платить нечего
+        # the dot must stand exactly on "Payment" (the nearest tab to the left of the dot), otherwise there is nothing to pay
         lines = self.words(g, h)
         centers = {}
         for lab in ("покупки", "продажи", "оплата", "история"):
@@ -339,13 +339,13 @@ class RFMixin:
             c = hits[0]
             ok = self.click(c[1], c[2], f"RF {nick} аукцион ({sec}): «Оплатить»", g, h, "аукцион", "оплатить", "claim")
             n += 1
-            if not ok:                                   # 05.12: «не отреагировала» - ложное (хроника); нажато было, перечитываем экран
+            if not ok:                                   # 05.12: "did not react" is false (history); it was pressed, we reread the screen
                 self.log.sleep(1.0)
                 continue
             self.log.sleep(1.5)
         if n:
-            # 06.12: итог оплаты было не видно в логе (только «Оплатить», потом «экран не мир и не меню»). Подтверждаем
-            # по надписи «Нет неоплаченных предметов»; не появилась - предупреждаем, платить повторно не пытаемся
+            # 06.12: the payment result was not visible in the log (only "Pay", then "screen is neither world nor menu"). We confirm
+            # by the caption "No unpaid items"; did not appear - we warn, we do not try to pay again
             done = False
             for _ in range(3):
                 if "нет неоплаченных" in self.full_text(self.words(g, h)).lower():
@@ -358,8 +358,8 @@ class RFMixin:
                 self.log(f"сборщик: RF {nick} аукцион ({sec}): после «Оплатить» не вижу «Нет неоплаченных предметов» - оплата не подтверждена", level="warn")
         return n
     def _rf_header(self, h, scale=3, fast=True):
-        """(открыт ли инвентарь, (занято, ёмкость) или None) по шапке «ИНВЕНТАРЬ 184/160+». Шрифт RF распознаётся с
-        ошибками («В4/1Б0+» вместо «184/160+», 30.11 запись) - похожие буквы переводим в цифры."""
+        """(is the inventory open, (used, capacity) or None) by the header "INVENTORY 184/160+". The RF font is recognised with
+                errors ("B4/1B0+" instead of "184/160+", recording 30.11) - similar letters are turned into digits."""
         try:
             lines = self.words("rf", h, region=RB["count"], fast=fast, scale=scale)
             txt = self.full_text(lines)
@@ -374,11 +374,11 @@ class RFMixin:
                 raise
         return False, None
     def _rf_count(self, h):
-        """(занято, ёмкость) из «ИНВЕНТАРЬ 184/160+» или None."""
+        """(used, capacity) from "INVENTORY 184/160+" or None."""
         return self._rf_header(h)[1]
     def rf_dismantle(self, h, nick):
-        """Инвентарь RF: «Переработка» в окне «Ручной разбор» - ваши фильтры ранга/типа не меняем. Только когда инвентарь
-        заполнен - всегда, без порога (решение 30.11). Сколько действий сделано."""
+        """RF inventory: "Recycle" in the "Manual disassembly" window - your rank/type filters are not changed. Only when the inventory is
+                full - always, without a threshold (decision 30.11). How many actions were done."""
         g = "rf"
         if not (self.on(g, "dismantle") and "dismantle" in self.allow):
             return 0
@@ -388,9 +388,9 @@ class RFMixin:
         t0 = time.time()
         only = getattr(self, "only", None)
         test = bool(only) and len(only) > 1 and only[1] == "dismantle"
-        # 30.11 13:05: инвентарь открылся (в плёнке «149/160+»), а шапку OCR не прочитал на выезде - разбор пропустили.
-        # Теперь не ждём чтения: пауза на выезд, число читаем «если получится» (для лога), дальше сразу к переработке;
-        # открылось ли окно «Ручной разбор» - проверяется ниже по его подписи.
+        # 30.11 13:05: the inventory opened (in the film "149/160+"), but OCR did not read the header while it slid out - the analysis was skipped.
+        # Now we do not wait for reading: a pause for the slide-out, the number is read "if it works" (for the log), then straight to recycling;
+        # whether the "Manual disassembly" window opened is checked below by its caption.
         self.log.sleep(min(2.5, 1.2 * self.k(h)))
         for sc, fast in ((3, True), (2, False)):
             opened, cnt = self._rf_header(h, scale=sc, fast=fast)
@@ -404,7 +404,7 @@ class RFMixin:
             if self.click(*self._vp(h, RB["recycle"]), f"RF {nick}: инвентарь - значок переработки", g, h, "инвентарь", "значок переработки", "nav"):
                 self.log.sleep(1.2)
                 if not self.phrase(self.words(g, h), ("ручной разбор",)):
-                    # инвентарь мог ещё выезжать - ещё раз нажимаем переработку после паузы
+                    # the inventory could still be sliding out - we press recycling once more after a pause
                     self.log.sleep(2.0)
                     self.click(*self._vp(h, RB["recycle"]), f"RF {nick}: инвентарь - значок переработки (ещё раз)", g, h, "инвентарь", "значок переработки", "nav")
                     self.log.sleep(1.2)
@@ -413,7 +413,7 @@ class RFMixin:
                 elif self.click(*self._vp(h, RB["go"]), f"RF {nick}: «Переработка» (инвентарь {cnt[0]}/{cnt[1]})" if cnt[1] else f"RF {nick}: «Переработка»", g, h, "инвентарь", "переработка", "paid"):
                     got = 1
                     self.log.sleep(1.2)
-                    if self.phrase(self.words(g, h), ("переработка предмета",)):     # «Предмет R класса или выше выбран...»
+                    if self.phrase(self.words(g, h), ("переработка предмета",)):     # "An item of class R or higher is selected..."
                         self.click(*self._vp(h, RB["confirm"]), f"RF {nick}: подтверждаю переработку", g, h, "инвентарь", "подтвердить переработку", "paid")
                     for _ in range(6):
                         self.log.sleep(1.2)

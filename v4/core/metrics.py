@@ -1,7 +1,7 @@
-"""Табло качества: метрики прогона по журналу агента (logs/*.jsonl) по четырём целям команды -
-быстрая (время цикла и этапов), точная (сколько раз агент угадывал, а не знал), обучаемая (новые правила
-и применённые выученные ответы), автономная (сколько раз понадобился человек). Плюс «слабые места» -
-самые частые угадывания, чтобы чинить самое дорогое первым."""
+"""Quality board: run metrics from the agent journal (logs/*.jsonl) by the team's four goals -
+fast (cycle and stage time), accurate (how many times the agent guessed rather than knew), learnable (new rules
+and applied learned answers), autonomous (how many times a human was needed). Plus "weak spots" -
+the most frequent guesses, to fix the most expensive first."""
 import datetime as dt
 import json
 import os
@@ -9,26 +9,26 @@ import re
 
 from .layout import GAMES, LOG_TITLE, SHORT_BY_LOG, TITLE, game
 
-GUESS = {                       # точность: каждое такое событие - агент не узнал, а угадал или повторил
+GUESS = {                       # accuracy: each such event - the agent did not recognise but guessed or repeated
     "blind": r"вслепую",
     "retry": r"попытка [2-9] из|с \d-й попытки|повторю|вторая попытка|ещё раз",
     "unknown": r"экран не узнан",
     "ai": r"^ИИ Оператор:",
     "fail": r"ПРОВАЛ",
 }
-# узнал по тексту - НЕ угадывание (экран сна L2M узнаётся только текстом, выбор персонажа текстом раньше картинки):
-# считается отдельно, для справки
+# recognised by text - NOT a guess (the L2M sleep screen is recognised only by text, character selection by text before the picture):
+# counted separately, for reference
 TEXT = r"по тексту\)"
 LEARN = {
     "new": r"предложил новую картинку|связь исправлена|выучил|выучен|запомнил",
     "reused": r"как вы ответили в прошлый раз|из памяти|по прошлому опыту",
 }
-HUMAN = {                       # автономность: человек понадобился
+HUMAN = {                       # autonomy: a human was needed
     "asked": r"жду вашего ответа|спрашиваю вас",
     "stop": r"прогон остановлен",
-    "manual": r"вручную|сами\b|зайдите",        # только в предупреждениях/ошибках
+    "manual": r"вручную|сами\b|зайдите",        # only in warnings/errors
 }
-STAGES = [                      # этап длится от своей отметки до следующей отметки (или конца прогона)
+STAGES = [                      # a stage lasts from its mark to the next mark (or the end of the run)
     *[(game(g).get("stage_name", TITLE[g]), rf"^--- {re.escape(LOG_TITLE[g])}: попытка 1 из") for g in GAMES],
     *[tuple(m) for g in GAMES for m in (game(g).get("stage_marks") or [])],
     ("алмазы", r"^алмазы: (читаю|\d+ прочитаны во время цикла)"),
@@ -46,7 +46,7 @@ def _ts(s):
 
 
 def read_entries(logdir, t0, t1=None):
-    """Записи журнала с t0 по t1 (datetime), из файлов этих суток (прогон может перейти через полночь)."""
+    """Journal records from t0 to t1 (datetime), from the files of those days (a run may cross midnight)."""
     t1 = t1 or dt.datetime.now()
     out, day = [], t0.date()
     while day <= t1.date():
@@ -67,17 +67,17 @@ def read_entries(logdir, t0, t1=None):
 
 
 def weak_key(msg):
-    """Одинаковые по смыслу события - один ключ: числа и тексты с экрана убираем, имена экранов оставляем."""
+    """Events equal in meaning - one key: numbers and screen texts are removed, screen names are kept."""
     m = re.sub(r"«[^»]*»", "«…»", msg)
     m = re.sub(r"\(\d+ с\)", "", m)
-    m = re.sub(r"(?<![A-Za-zА-Яа-яЁё_])\d+(?![A-Za-zА-Яа-яЁё_])", "#", m)   # l2m_tap2, Lineage2M - не трогаем
+    m = re.sub(r"(?<![A-Za-zА-Яа-яЁё_])\d+(?![A-Za-zА-Яа-яЁё_])", "#", m)   # l2m_tap2, Lineage2M - not touched
     m = re.sub(r"\s+", " ", m).strip()
     return m[:120]
 
 
 def compute(entries):
-    """Метрики прогона: {"secs", "stages": {этап: с}, "clients": {игра: средн. с}, "guess": {...},
-    "learn": {...}, "human": {...}, "weak": [[ключ, раз], ...]}."""
+    """Run metrics: {"secs", "stages": {stage: s}, "clients": {game: avg s}, "guess": {...},
+        "learn": {...}, "human": {...}, "weak": [[key, times], ...]}."""
     res = {"guess": {k: 0 for k in GUESS}, "learn": {k: 0 for k in LEARN}, "human": {k: 0 for k in HUMAN}, "text": 0}
     if not entries:
         return dict(res, secs=0, stages={}, clients={}, weak=[])
@@ -133,7 +133,7 @@ def for_run(logdir, t0, t1=None):
 
 
 def backfill(api, logdir, log=None):
-    """Метрики для прошлых прогонов (до табло): по журналу, один раз. Время сервера - в местное."""
+    """Metrics for past runs (before the board): from the journal, once. Server time - to local."""
     n = 0
     for r in api.runs_without_metrics() or []:
         try:

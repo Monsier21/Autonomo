@@ -1,19 +1,19 @@
-"""Надёжное хранение состояния агента в JSON-файлах.
+"""Reliable storage of agent state in JSON files.
 
-Зачем: раньше каждый модуль писал файл через open(..., "w") + json.dump.
-Обрыв питания или падение посреди записи оставляли обрезанный файл, а два
-потока могли писать один файл одновременно.
+Why: every module used to write its file via open(..., "w") + json.dump.
+A power cut or a crash in the middle of a write left a truncated file, and two
+threads could write the same file at once.
 
-Что даёт модуль:
-  * atomic_write_json — запись во временный файл рядом, fsync, os.replace:
-    читатель видит либо старую версию целиком, либо новую целиком;
-  * read_json — чтение, которое не падает на пустом или битом файле;
-  * JsonStore — объект над одним файлом: блокировка (потоки + файл-замок
-    между процессами), версия схемы и миграции, update() «прочитал-изменил-записал».
+What the module gives:
+  * atomic_write_json — write to a temporary file next to it, fsync, os.replace:
+    the reader sees either the old version whole or the new one whole;
+  * read_json — reading that does not fail on an empty or broken file;
+  * JsonStore — an object over one file: a lock (threads + a lock file
+    between processes), schema version and migrations, update() "read-modify-write".
 
-Модуль ничего не делает сам: существующие файлы он не трогает, пока модуль-хозяин
-явно не перейдёт на него. Версия схемы хранится в словарях под ключом "_schema";
-файл без ключа считается версией 0, так что старые файлы читаются как есть.
+The module does nothing by itself: it does not touch existing files until the owner module
+explicitly switches to it. The schema version is kept in dicts under the "_schema" key;
+a file without the key counts as version 0, so old files are read as they are.
 """
 import json
 import os
@@ -39,8 +39,8 @@ def _thread_lock(path):
 
 
 def atomic_write_json(path, data, indent=None, ensure_ascii=False):
-    """Записывает data в path атомарно. Бросает исключение, если не вышло;
-    старый файл при этом остаётся нетронутым."""
+    """Writes data to path atomically. Raises if it fails;
+        the old file stays untouched."""
     path = os.path.abspath(path)
     d = os.path.dirname(path)
     os.makedirs(d, exist_ok=True)
@@ -60,7 +60,7 @@ def atomic_write_json(path, data, indent=None, ensure_ascii=False):
 
 
 def read_json(path, default=None):
-    """Читает JSON; при отсутствии, пустом или битом файле возвращает default."""
+    """Reads JSON; if the file is missing, empty or broken, returns default."""
     try:
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -69,8 +69,8 @@ def read_json(path, default=None):
 
 
 class _FileLock:
-    """Межпроцессный замок через создание файла (O_EXCL). Зависший замок
-    старше stale секунд считается брошенным и снимается."""
+    """Inter-process lock via file creation (O_EXCL). A stuck lock
+        older than stale seconds is considered abandoned and is removed."""
 
     def __init__(self, path, timeout=10.0, stale=30.0):
         self.path = path + ".lock"
@@ -108,12 +108,12 @@ class _FileLock:
 
 
 class JsonStore:
-    """Состояние одного файла.
+    """State of one file.
 
-    version    — текущая версия схемы (для словарей).
-    migrations — {из_версии: функция(data) -> data}; применяются по цепочке.
-    default    — фабрика значения по умолчанию (по умолчанию dict).
-    """
+        version    — current schema version (for dicts).
+        migrations — {from_version: function(data) -> data}; applied as a chain.
+        default    — factory of the default value (dict by default).
+        """
 
     def __init__(self, path, version=1, migrations=None, default=dict, indent=1):
         self.path = path
@@ -153,8 +153,8 @@ class JsonStore:
                 lk.release()
 
     def update(self, fn):
-        """Читает, вызывает fn(data) (может изменить на месте или вернуть новое),
-        записывает. Всё под одним замком."""
+        """Reads, calls fn(data) (it may change in place or return a new one),
+                writes. All under one lock."""
         with _thread_lock(self.path):
             lk = _FileLock(self.path)
             lk.acquire()

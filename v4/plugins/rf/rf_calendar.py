@@ -1,18 +1,18 @@
-"""RF, события-календари («День N»): доступная сегодня награда выделена светлой рамкой, а не красной точкой.
-Нашли по записи 30.11 (Посещение для вернувшихся, WELCOME, Ежедневное событие входа): верхняя кромка рамки
-доступной ячейки светло-серая (R≈G≈B, яркость 180-220), у забранных и будущих она тёмная (до 100), у золотых
-будущих (дни 7/14/21) - золотистая (разброс каналов больше 30). Каждый день открывается ещё одна ячейка."""
+"""RF, calendar events ("Day N"): the reward available today is outlined by a light frame, not a red dot.
+Found from the 30.11 recording (Return visit, WELCOME, Daily login event): the top edge of the frame of the
+available cell is light grey (R≈G≈B, brightness 180-220), for collected and future ones it is dark (up to 100), for golden
+future ones (days 7/14/21) - golden (channel spread above 30). One more cell opens each day."""
 import numpy as np
 
 
 def ready_cells(a, words, w, info=None):
-    """a - кадр окна (H,W,3); words - слова OCR [{t,x,y,w,h}] в пикселях кадра; w - ширина окна.
-    Возвращает [(x, y)] - куда нажать (центр иконки доступной ячейки). Нужны хотя бы 3 подписи «День» левее
-    правого списка событий - иначе это не календарь.
-    Доступна: (а) светлая рамка - сегодняшний день обычной ячейки; (б) золотая рамка у ячейки (дни 7/14/21) с
-    цветной иконкой, если ВСЕ ячейки до неё уже забраны (иконка тёмная с галочкой); (в) подпись «День N» у золотой
-    ячейки OCR не прочитал (20:37: 6 из 7) - тогда следующая за последней забранной ячейка строки, если там цветная
-    иконка. Золотая «будущая» ячейка после ещё не забранных не считается."""
+    """a - the window frame (H,W,3); words - OCR words [{t,x,y,w,h}] in frame pixels; w - the window width.
+        Returns [(x, y)] - where to press (the centre of the available cell's icon). At least 3 "Day" captions are needed to the left of
+        the right-hand event list - otherwise it is not a calendar.
+        Available: (a) a light frame - today's day of an ordinary cell; (b) a golden frame on a cell (days 7/14/21) with
+        a coloured icon, if ALL cells before it are already collected (the icon is dark with a tick); (c) the "Day N" caption of a golden
+        cell was not read by OCR (20:37: 6 of 7) - then the cell after the last collected one in the row, if it has a coloured
+        icon. A golden "future" cell after not-yet-collected ones does not count."""
     k = w / 2000.0
     H, W = a.shape[:2]
     labels = [wd for wd in words if str(wd["t"]).lower().startswith("ден") and len(str(wd["t"])) <= 5
@@ -56,7 +56,7 @@ def ready_cells(a, words, w, info=None):
     for i, c in enumerate(cells):
         if c["gold"] and not c["claimed"] and all(q["claimed"] for q in cells[:i]):
             return [(c["x"], c["y"])]
-    # (в) непрочитанная подпись в конце строки: после забранных - ещё одна ячейка справа
+    # (c) an unread caption at the end of the row: after the collected ones - one more cell on the right
     rows = {}
     for c in cells:
         rows.setdefault(c["row"], []).append(c)
@@ -64,13 +64,13 @@ def ready_cells(a, words, w, info=None):
         if len(r_cells) < 3 or not all(c["claimed"] for c in r_cells):
             continue
         pitch = float(np.median(np.diff([c["x"] for c in r_cells])))
-        nx = r_cells[-1]["x"] + 1.13 * pitch          # у золотой ячейки зазор шире обычного (запись: 1.26 шага)
+        nx = r_cells[-1]["x"] + 1.13 * pitch          # a golden cell has a gap wider than usual (recording: 1.26 steps)
         top = r_cells[-1]["ly"] - 143 * k
         edge = max((a[int(top + dy), int(nx - 30 * k):int(nx + 30 * k), :3].astype(float).mean()
                     for dy in range(int(-8 * k), int(18 * k)) if 0 <= int(top + dy) < H), default=0)
         if info is not None:
             info.append(f"край следующей {edge:.0f}")
-        if 0 < pitch and nx + 40 * k < W * 0.70 and icon_mean(nx, top) > 65 and edge > 148:   # будущая золотая - около 137
+        if 0 < pitch and nx + 40 * k < W * 0.70 and icon_mean(nx, top) > 65 and edge > 148:   # a future golden one - about 137
             if info is not None:
                 info.append("следующая ячейка без подписи")
             return [(int(nx), r_cells[-1]["y"])]
@@ -78,9 +78,9 @@ def ready_cells(a, words, w, info=None):
 
 
 def list_diamonds(a, w):
-    """Красные ромбы у пунктов списка событий справа (столбец x 0.82-0.875, y 0.17-0.88): [(x, y)] в пикселях кадра.
-    Готовый reddots.find_dots пропускал часть ромбов (запись 19:47: у невыбранного «Розыгрыша» и у WELCOME) -
-    здесь простая красная маска и группировка по вертикали."""
+    """Red diamonds at the items of the events list on the right (column x 0.82-0.875, y 0.17-0.88): [(x, y)] in frame pixels.
+        The ready reddots.find_dots skipped some diamonds (recording 19:47: at the unselected "Raffle" and at WELCOME) -
+        here a simple red mask and vertical grouping."""
     H, W = a.shape[:2]
     k = w / 2000.0
     x0, x1 = int(W * 0.82), int(W * 0.875)

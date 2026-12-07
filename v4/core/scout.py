@@ -1,12 +1,12 @@
-"""ИИ-агент «Разведчик»: следит за официальными объявлениями игр и находит техработы.
+"""AI agent "Scout": watches the games' official announcements and finds maintenance windows.
 
-Источники (официальные, только чтение, европейский/глобальный регион):
-  RF Online NEXT - форум Netmarble rfonlinenext_gl (Notice, Update)
-  Vampir         - форум Netmarble vampir_gb (Announcements)
-  Lineage2M      - сообщество NCSOFT l2mru (Объявления), RU
-Обычный код отбирает «похожие на техработы» объявления, нейросеть читает текст и достаёт время начала и конца.
-Время модель только переписывает как в тексте (+ часовой пояс); перевод во время Киева делает код - так надёжнее.
-Пока идут техработы, агент не чинит окна этой игры (сервер всё равно закрыт), а после - сам запускает проверку.
+Sources (official, read-only, European/global region):
+  RF Online NEXT - Netmarble forum rfonlinenext_gl (Notice, Update)
+  Vampir         - Netmarble forum vampir_gb (Announcements)
+  Lineage2M      - NCSOFT community l2mru (Announcements), RU
+Ordinary code selects announcements "that look like maintenance", the neural network reads the text and extracts the start and end times.
+The model only copies the time as in the text (+ time zone); converting to Kyiv time is done by code - more reliable.
+While maintenance goes on, the agent does not repair this game's windows (the server is closed anyway), and afterwards starts a check itself.
 """
 import html
 import json
@@ -39,7 +39,7 @@ def strip_html(s):
 
 
 def to_local(stamp, tz):
-    """'2026-11-27 06:00' + 'UTC'/'МСК'/'UTC+1' -> unix-время. None - если не разобрать."""
+    """'2026-11-27 06:00' + 'UTC'/'MSK'/'UTC+1' -> unix time. None - if it cannot be parsed."""
     try:
         dt = datetime.strptime(stamp.strip()[:16], "%Y-%m-%d %H:%M")
     except (ValueError, AttributeError):
@@ -52,7 +52,7 @@ def to_local(stamp, tz):
         off = TZ[t]
     else:
         return None
-    if off is None:                       # уже местное (Киев) время
+    if off is None:                       # already local (Kyiv) time
         return time.mktime(dt.timetuple())
     return dt.replace(tzinfo=timezone(timedelta(hours=off))).timestamp()
 
@@ -60,7 +60,7 @@ def to_local(stamp, tz):
 class Scout:
     def __init__(self, base, ai, api, log, say):
         self.path = os.path.join(base, "scout.json")
-        self.log, self.say = log, say      # say(text) - Секретарь, срочное сообщение
+        self.log, self.say = log, say      # say(text) - the Secretary, an urgent message
         self.agent = AiAgent(
             "scout", "Разведчик", {
                 "maintenance": "это объявление о техработах (обслуживании) серверов; args: start, end - "
@@ -88,9 +88,9 @@ class Scout:
         except OSError:
             pass
 
-    # --- источники
+    # --- sources
     def latest(self, g, n=8):
-        """[(id, заголовок, время публикации, ссылка, функция-текст)]"""
+        """[(id, title, publication time, link, text function)]"""
         src, out = SOURCES[g], []
         if src["kind"] == "netmarble":
             base = NM.format(game=src["game"], forum=src["forum"])
@@ -111,7 +111,7 @@ class Scout:
             r = self.s.get(f"{api}/article/search/moreArticle", timeout=20, params={
                 "isVote": "true", "moreSize": n * 2, "moreDirection": "BEFORE", "previousArticleId": 0}).json()
             for a in r.get("contentList") or []:
-                if "Lang:en" in (a.get("metaTags") or []):        # у L2M каждое объявление дублируется на английском
+                if "Lang:en" in (a.get("metaTags") or []):        # in L2M every announcement is duplicated in English
                     continue
                 aid = a.get("id")
                 out.append((f"{g}/{aid}", a.get("title", ""), 0,
@@ -120,7 +120,7 @@ class Scout:
                                                                   .get("article") or {}).get("content") or {}).get("content", ""))))
         return out
 
-    # --- работа
+    # --- work
     def run_once(self):
         new_windows = []
         ok_games, fresh = 0, 0
@@ -145,7 +145,7 @@ class Scout:
                 d = self.agent.decide(f"{g}:{aid}", f"Игра: {TITLES[g]}. Заголовок: {title}\n\nТекст:\n{body}",
                                       context=f"Сегодня {time.strftime('%Y-%m-%d')}.")
                 if d is None:
-                    continue                    # нейросеть недоступна или выключена - попробуем в следующий раз
+                    continue                    # the neural network is unavailable or off - try next time
                 self.st["seen"][aid] = d.action
                 if d.action != "maintenance":
                     continue
@@ -161,7 +161,7 @@ class Scout:
         self.st["windows"] = [w for w in self.st["windows"] if w["end"] > time.time() - 86400]
         if len(self.st["seen"]) > 500:
             self.st["seen"] = dict(list(self.st["seen"].items())[-300:])
-        # пульс: видно, что разведчик работает, даже когда нового нет
+        # pulse: shows the scout is working even when there is nothing new
         self.st["last"] = {"at": time.strftime("%H:%M"), "games": ok_games, "of": len(SOURCES), "new": fresh,
                            "maint": len(new_windows)}
         self.log(f"Разведчик: проверил объявления {ok_games} из {len(SOURCES)} игр - "
@@ -182,7 +182,7 @@ class Scout:
                 + (f". {w['note']}" if w.get("note") else "") + f"\nВ это время окна {TITLES[w['game']]} не чиню. {w['url']}")
 
     def active(self, g, now=None):
-        """Окно техработ, идущее сейчас (с запасом 10 мин до и 15 мин после), если агенту разрешено действовать."""
+        """The maintenance window going on now (with a 10 min margin before and 15 min after), if the agent is allowed to act."""
         now = now or time.time()
         for w in self.st["windows"]:
             if w["game"] == g and w.get("act") and w["start"] - 600 <= now <= w["end"] + 900:

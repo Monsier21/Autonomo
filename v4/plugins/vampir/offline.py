@@ -1,4 +1,4 @@
-"""Vampir: остаток офлайна на экране экономии («Осталось ...»). Перенесено из core/collector.py дословно."""
+"""Vampir: the offline remainder on the saving screen ("Remaining ..."). Moved from core/collector.py verbatim."""
 
 
 class VampirOfflineMixin:

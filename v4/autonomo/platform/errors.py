@@ -1,24 +1,24 @@
-"""Исключения агента - в одном месте.
+"""Agent exceptions - in one place.
 
-Stopped      - пользователь остановил работу (F12 / меню трея). Наследует Exception сознательно: фоновые потоки
-               ловят общие Exception и должны пережить остановку одного задания; поэтому в `except Exception`
-               блоках остановку пропускают дальше явно: `if isinstance(e, Stopped): raise`.
-SectionStop  - ответ «Закончить раздел» в приложении: выходим из текущего раздела Сборщика.
+Stopped      - the user stopped the work (F12 / tray menu). It inherits Exception on purpose: background threads
+               catch generic Exception and must survive the stop of a single job; so in `except Exception`
+               blocks the stop is passed on explicitly: `if isinstance(e, Stopped): raise`.
+SectionStop  - the "Finish section" answer in the app: leave the Collector's current section.
 """
 
 
 class Stopped(Exception):
-    """Остановка по F12 / из меню."""
+    """Stop by F12 / from the menu."""
 
 
 class GameTimeout(Exception):
-    """Игра в полном цикле не уложилась в лимит времени - её пропускаем, остальные идут дальше (не остановка по F12)."""
+    """A game in the full cycle did not fit the time limit - skip it, the others go on (not an F12 stop)."""
 
 
 class SectionStop(Exception):
-    """Вы ответили «Закончить раздел» - выходим из текущего раздела."""
+    """You answered "Finish section" - leave the current section."""
 
 
 class ClientDropped(Exception):
-    """Клиент игры выбило (окно «Не удалось переместиться… перезапустите клиент», экран выбора персонажа): аккаунт
-    пропускаем, окно поднимет проверка после прогона."""
+    """The game client was kicked (the "Не удалось переместиться… перезапустите клиент" window, character selection screen): the account
+        is skipped, the window is brought up by the check after the run."""

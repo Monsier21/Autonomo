@@ -1,7 +1,7 @@
-"""RF Online - плагин Autonomo (этап RF, шаг 2: обёртка над нынешним кодом сборщика).
+"""RF Online - an Autonomo plugin (RF stage, step 2: a wrapper over the current collector code).
 
-Крючки прогона окна перенесены из Collector._one дословно (ветки `g == "rf"`). Код навыков - plugins/rf/skills.py.
-Включается в config.ini: [autonomo] rf = on (по умолчанию - прежний Collector._one).
+The window-run hooks are moved from Collector._one verbatim (the `g == "rf"` branches). Skill code - plugins/rf/skills.py.
+Enabled in config.ini: [autonomo] rf = on (by default - the former Collector._one).
 """
 from autonomo.contracts import GamePlugin
 from core.collector_common import SectionStop, Stopped
@@ -13,7 +13,7 @@ class RFPlugin(GamePlugin, GameHooks):
     title = "RF Online"
     launcher = "netmarble"
 
-    # ---------- GamePlugin (на этом шаге - через нынешний код) ----------
+    # ---------- GamePlugin (at this step - through the current code) ----------
     def detect(self, screen, window):
         return None
 
@@ -26,32 +26,32 @@ class RFPlugin(GamePlugin, GameHooks):
     def skills(self):
         return []
 
-    # ---------- сон и пробуждение ----------
+    # ---------- sleep and waking ----------
     wake_swipe = 0.22
     sleep_anchors = ("rf_sleep", "rf_done")
 
-    # ---------- меню, разделы, возврат в мир ----------
+    # ---------- menu, sections, return to the world ----------
     def label_on(self, col, label):
         if label == "аукцион":
             return col.on("rf", "auction_pay") or col.on("rf", "auction_relist")
         return None
 
     def safe_nav(self, key):
-        # 30.11: открыть пункт списка событий - просмотр (запись 19:47), награды - отдельное «получить»;
-        # открыть инвентарь/окно разбора - только просмотр, ничего не тратит
+        # 30.11: opening an item of the events list - viewing (recording 19:47), rewards - a separate "receive";
+        # open the inventory/analysis window - view only, spends nothing
         return key.startswith("rf|RF «событие»|") or key.startswith("rf|инвентарь|")
 
     def popup(self, col, h, lines, txt):
         if "итоги расписания" in txt:
-            # 05.12: окно итогов расписания развед. (как у лаунчера - кнопка «Проверка», она же закрывает). Раньше «Нет» из
-            # надписи «Нет смертей» принималось за кнопку и жалось 7 раз впустую
+            # 05.12: the schedule results window was scouted (like the launcher's - the "Check" button, which also closes it). Before, the "No" from the
+            # caption "No deaths" was taken for a button and pressed 7 times in vain
             chk = col.phrase(lines, ("проверка",), exact=True)
             if chk:
                 col.click(chk[0][1], chk[0][2], "RF: окно итогов расписания - «Проверка»")
-                if h:                                   # расписание кончилось - при укладке окна запустить его заново
+                if h:                                   # the schedule ended - when putting the window to rest, start it again
                     col.__dict__.setdefault("_rf_sched_over", set()).add(h)
-                # 06.12 (журнал шагов, кадры 0210-0215): итоги висели ПОВЕРХ экрана энергосбережения - после «Проверка»
-                # окно спит («Проведите, чтобы выйти…»), а сбор жал меню/инвентарь по спящему экрану. Будим ещё раз.
+                # 06.12 (step journal, frames 0210-0215): the results hung OVER the energy-saving screen - after "Check"
+                # the window sleeps ("Swipe to exit…"), and the collection pressed the menu/inventory on the sleeping screen. We wake once more.
                 try:
                     if h and col.asleep_text("rf", h):
                         col.log("сборщик: RF - под итогами расписания экран сна, бужу")
@@ -65,21 +65,21 @@ class RFPlugin(GamePlugin, GameHooks):
     def crawl_extra(self, col, g, h, lines, where):
         return col.rf_draw(g, h, lines, where)
 
-    # ---------- офлайн-кач ----------
-    # меню ≡ -> «Вне сети» -> окно «Выйти из игры?» (время «Время режима вне игры 12:56:24») -> «Режим вне игры»
+    # ---------- offline farming ----------
+    # menu ≡ -> "Offline" -> the "Leave the game?" window (time "Offline mode time 12:56:24") -> "Offline mode"
     off_open = ("вне сети",)
     off_go = ("режим вне игры",)
     off_dialog = ("выйти из игры",)
-    off_confirm = ("начать сейчас",)        # по записям показом 28.11: «Начать сейчас» в окне «Скоро начнется режим вне игры!»
+    off_confirm = ("начать сейчас",)        # by the 28.11 demonstration recordings: "Start now" in the "Offline mode starts soon!" window
     off_need = ("крестик окна", "режим вне игры", "подтвердить офлайн")
     off_by_cross = True
 
     def offline_prepare(self, col, h, nick, where):
         x, y, w, hh = col.rect(h)
-        # RF: крестик окна (как в записи) - игра перехватывает закрытие и спрашивает «Выйти из игры?»
+        # RF: the window cross (as in the recording) - the game intercepts the closing and asks "Leave the game?"
         col.log(f"сборщик: RF {nick} - крестик окна → жду вопрос «Выйти из игры?»")
-        # именно НАЖАТИЕ крестика (как в записи): на системную команду «закрыть» игра закрывается без вопроса
-        # (28.11 RF Hanniba так закрылась). Место крестика - по записи: 34 px от правого края рамки, 18 px от верха
+        # exactly PRESSING the cross (as in the recording): on the system "close" command the game closes without a question
+        # (28.11 an RF window closed that way). The cross place is by the recording: 34 px from the frame's right edge, 18 px from the top
         col.click(x + w - 34, y + 18, f"RF {nick}: крестик окна (офлайн)", "rf", h, where, "крестик окна", "offline")
         dlg0 = None
         for _ in range(int(6 * col._k(h)) + 4):
@@ -103,10 +103,10 @@ class RFPlugin(GamePlugin, GameHooks):
     def read_offline_left(self, col, h, nick):
         return col._left_rf(h, nick)
 
-    # ---------- окно: чьё и в каком состоянии ----------
+    # ---------- window: whose it is and in what state ----------
     short = "RF"
     app_name = "RF online"
-    title_has_nick = False                   # у RF в заголовке окна нет ника - окна различаем по карте запуска
+    title_has_nick = False                   # RF has no nick in the window title - we tell windows apart by the launch map
     launch_by_profile_slots = True
     good_screens = ('rf_done', 'rf_sleep')
     bad_screens = ('rf_patch', 'rf_tap', 'rf_hero', 'rf_results', 'rf_sched_on', 'rf_sched_on2')
@@ -121,25 +121,25 @@ class RFPlugin(GamePlugin, GameHooks):
         'rf_results': 'висели итоги офлайн-охоты → закрыл, расписание запущено',
     }
 
-    # ---------- запуск ----------
+    # ---------- launch ----------
     def launch(self, runner, want, need=None, names=None):
         return runner.launch.launch_rf(lambda: runner.clients("rf"), runner.save_map, want, need)
 
-    # ---------- уровень агента ----------
-    reads_offline_left = True                # остаток офлайна виден только в окне игры - читаем сами
+    # ---------- agent level ----------
+    reads_offline_left = True                # the offline remainder is visible only in the game window - we read it ourselves
 
-    # ---------- алмазы (фасад для Runner) ----------
+    # ---------- diamonds (a facade for Runner) ----------
     def read_diamonds(self, runner, idx, game, nick, h, inline=False):
         return runner.read_rf_diamond(idx, game, nick, h)
 
-    # ---------- крючки прогона окна ----------
+    # ---------- window-run hooks ----------
     def before_menu(self, col, g, h, nick, st):
         only = getattr(col, "only", None)
-        if only and only[1] == "dismantle":            # проверка одного навыка из трея
+        if only and only[1] == "dismantle":            # a check of one skill from the tray
             st.got += col.rf_dismantle(h, nick)
             col.stats[g]["ok"] += 1
             return True
-        if only and only[1] == "events":               # проверка одного навыка: меню не трогаем
+        if only and only[1] == "events":               # a check of one skill: we do not touch the menu
             st.got += col.rf_event_bar(h, nick)
             col.stats[g]["ok"] += 1
             return True
@@ -162,9 +162,9 @@ class RFPlugin(GamePlugin, GameHooks):
 
     def settle(self, col, g, h, nick):
         if h in col.__dict__.get("_rf_sched_over", set()):
-            # 06.12 15:53 RF Brinisbar (вы: «в сон не кинули»): расписание кончилось (было окно итогов), а
-            # укладка увидела «В режиме ожидания» (это сон БЕЗ автобоя) и сочла окно готовым. Если были итоги -
-            # будим и проводим окно обычным путём агента: меню -> расписание -> «Начать» -> сон.
+            # 06.12 15:53 RF (you: "was not put to sleep"): the schedule ended (there was a results window), and
+            # the putting-to-rest saw "In standby mode" (that is sleep WITHOUT auto-battle) and deemed the window ready. If there were results -
+            # we wake and take the window through the agent's ordinary path: menu -> schedule -> "Start" -> sleep.
             col._rf_sched_over.discard(h)
             col.log(f"сборщик: RF {nick} - расписание закончилось (было окно итогов) - запускаю заново")
             col.wake(g, h)
@@ -173,7 +173,7 @@ class RFPlugin(GamePlugin, GameHooks):
             col._verify(g, h, nick, "расписание RF запущено заново", bool(ok_),
                         "движок прошёл до конца" if ok_ else "движок не дошёл до конца")
         else:
-            col._settle_ok = col.r.settle_window(g, h)   # RF: обычным путём агента - расписание/поддержка + сон
+            col._settle_ok = col.r.settle_window(g, h)   # RF: by the agent's ordinary path - schedule/support + sleep
 
 
 PLUGIN = RFPlugin()

@@ -1,10 +1,10 @@
-"""Авторазметка: агент сам копит обучающие кадры для будущего своего детектора (YOLO).
+"""Auto-labelling: the agent itself accumulates training frames for a future own detector (YOLO).
 
-Когда движок узнал экран по картинке-якорю, кадр окна сохраняется вместе с рамками ВСЕХ якорей этой игры,
-найденных на нём (если разметить не всё, детектор учился бы считать неразмеченные кнопки фоном).
-Формат - стандартный YOLO: dataset/images/*.jpg + dataset/labels/*.txt (класс cx cy w h, доли от размера),
-список классов - dataset/classes.txt. Ограничения: один кадр на (игра, экран) раз в 30 минут, всего до 4000 кадров.
-Сохранение идёт в отдельном потоке и не замедляет работу с играми.
+When the engine recognised a screen by an anchor picture, the window frame is saved together with the boxes of ALL anchors of this game
+found on it (if not everything were labelled, the detector would learn to treat unlabelled buttons as background).
+The format is standard YOLO: dataset/images/*.jpg + dataset/labels/*.txt (class cx cy w h, fractions of the size),
+the class list is dataset/classes.txt. Limits: one frame per (game, screen) every 30 minutes, up to 4000 frames in total.
+Saving runs in a separate thread and does not slow down work with the games.
 """
 import os
 import queue
@@ -45,11 +45,11 @@ class Dataset:
         return self.classes.index(name)
 
     def wants(self, game, state):
-        """Нужен ли сейчас кадр этого экрана (проверка до дорогого поиска всех якорей)."""
+        """Whether a frame of this screen is needed now (a check before the expensive search of all anchors)."""
         return self.count < MAX_IMAGES and time.time() - self.last.get((game, state), 0) >= EVERY_SEC
 
     def offer(self, game, state, scr, win_rect, boxes):
-        """boxes: [(имя якоря, x, y, w, h)] в координатах экрана. Ничего не делает, если рано или места нет."""
+        """boxes: [(anchor name, x, y, w, h)] in screen coordinates. Does nothing if it is too early or there is no room."""
         if self.count >= MAX_IMAGES:
             if not self.full_said:
                 self.full_said = True
@@ -75,7 +75,7 @@ class Dataset:
 
     def save(self, game, state, scr, rect, boxes):
         wx, wy, ww, wh = rect
-        # окно игры внутри снимка экрана (обрезаем по краям экрана)
+        # the game window inside the screen snapshot (cropped at the screen edges)
         x0, y0 = max(wx - scr.left, 0), max(wy - scr.top, 0)
         x1, y1 = min(wx - scr.left + ww, scr.w), min(wy - scr.top + wh, scr.h)
         if x1 - x0 < 200 or y1 - y0 < 200:

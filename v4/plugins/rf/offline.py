@@ -1,4 +1,4 @@
-"""RF: остаток офлайна в окне «Выйти из игры?» (крестик окна -> читаем -> «Нет»). Перенесено из core/collector.py дословно."""
+"""RF: the offline remainder in the "Leave the game?" window (the window cross -> read -> "No"). Moved from core/collector.py verbatim."""
 from core.collector_common import Stopped, re  # noqa: F401
 
 
@@ -25,8 +25,8 @@ class RFOfflineMixin:
             return None
         left = self._left_from(dlg)
         if not left:
-            # 07.12: текст окна прочитался, а время справа от «Время режима вне игры» - нет («...вне игры 8 нет»): белые цифры
-            # на тёмной плашке. Дочитываем только этот кусок, крупнее
+            # 07.12: the window text was read, but the time to the right of "Offline mode time" was not ("...offline 8 no"): white digits
+            # on a dark plate. We reread only this piece, larger
             try:
                 ln = next((ws for t, ws in dlg if "вне игры" in t and "время" in t), None)
                 if ln:
@@ -47,15 +47,15 @@ class RFOfflineMixin:
         if not left:
             left = self._left_rf_white(h, nick, dlg)
         if not left:
-            shot = self.log.shot(self.ctx.grab(), "rf_offline_left")      # кадр окна - разобрать, что не прочиталось
+            shot = self.log.shot(self.ctx.grab(), "rf_offline_left")      # window frame - to work out what was not read
             self.log(f"запас офлайна: RF {nick} - время в окне не прочитано; вижу: {self.full_text(dlg)[:200]}", level="warn",
                      shot=shot)
-        # 06.12 (ваш кадр): в окне «Выйти из игры?» кнопки «Нет» / «Да» / «Режим вне игры» - «Отмена» там нет, а прежний
-        # запасной путь (back) мог промахнуться рядом с «Да» (выход из игры). Жмём только «Нет» или «Отмена»; нет их -
-        # крестик самого окна-вопроса справа вверху. «Да» и «Режим вне игры» не трогаем никогда.
+        # 06.12 (your frame): in the "Leave the game?" window the buttons are "No" / "Yes" / "Offline mode" - there is no "Cancel", and the former
+        # fallback (back) could miss next to "Yes" (leaving the game). We press only "No" or "Cancel"; if absent -
+        # the cross of the question window itself at the top right. We never touch "Yes" and "Offline mode".
         cancel = [c for c in self.phrase(dlg, ("нет", "отмена"), exact=True) if self._is_button(c[0])]
         if cancel:
-            c = sorted(cancel, key=lambda c: (-c[2], c[1]))[0]        # нижняя строка кнопок, самая левая
+            c = sorted(cancel, key=lambda c: (-c[2], c[1]))[0]        # the bottom row of buttons, the leftmost
             self.click(c[1], c[2], f"RF {nick}: «{c[3].capitalize()}» (остаток {'прочитан' if left else 'не прочитан'}, "
                                    "из игры не выхожу)")
         else:
@@ -67,11 +67,11 @@ class RFOfflineMixin:
         return left
 
     def _left_rf_white(self, h, nick, dlg):
-        """Остаток RF по белым цифрам «⧗06:09:16» справа от «Время режима вне игры». 07.12 (ваш кадр 13:57): цифры чисто
-        белые (>=215), подпись и значок часов серые - оставляем одно белое, крупно, английским OCR (как алмазы).
-        Где искать: справа от СЛОВА «игры» этой подписи (строка OCR захватывала мусор и «Нет» - конец строки уезжал за
-        цифры), иначе - постоянное место в окне (кадр 2560x1440: цифры x 0.555-0.607, y 0.566-0.587).
-        Обычное чтение окна цифры не видит, зато видит часы игры «3:57» - их не берём."""
+        """The RF remainder by the white digits "⧗06:09:16" to the right of "Offline mode time". 07.12 (your frame 13:57): the digits are purely
+                white (>=215), the caption and clock icon are grey - we keep only the white, large, with English OCR (like diamonds).
+                Where to look: to the right of the WORD "offline" of this caption (the OCR line caught garbage and "No" - the end of the line ran past
+                the digits), otherwise - the permanent place in the window (frame 2560x1440: digits x 0.555-0.607, y 0.566-0.587).
+                Ordinary window reading does not see the digits, but sees the game clock "3:57" - we do not take it."""
         from core import diamond_ocr as DO
         x, y, w, hh = self.rect(h)
         regs = []
@@ -92,8 +92,8 @@ class RFOfflineMixin:
             a_ = self.ctx.grab().crop(X0, Y0, X1 - X0, Y1 - Y0)
             if a_ is None:
                 continue
-            # 07.12 14:03: OCR на этом «электронном» шрифте пуст на всех попытках - сначала разбор по сегментам цифр;
-            # верим, только если два порога дали одно и то же и это правильное время (минуты/секунды < 60)
+            # 07.12 14:03: OCR on this "electronic" font is empty on all attempts - first the segment parse of the digits;
+            # we believe it only if two thresholds gave the same and it is a valid time (minutes/seconds < 60)
             r1, r2 = lcd_digits.read(a_, 215), lcd_digits.read(a_, 200)
             seen.append(f"сегм:{r1}")
             m_ = re.fullmatch(r"(\d{1,2}):([0-5]\d):([0-5]\d)", r1 or "")
@@ -103,7 +103,7 @@ class RFOfflineMixin:
             from PIL import ImageFilter
             for thr, thick in ((215, False), (215, True), (200, False), (230, True)):
                 img = DO.binarize(a_, thr=thr, scale=4)
-                if thick:                                  # штрихи шрифта в 1 пиксель - потолще (чёрное на белом)
+                if thick:                                  # font strokes of 1 pixel - thicker (black on white)
                     img = img.filter(ImageFilter.MinFilter(5))
                 tt = self.r._ocr_text(img, "en")
                 seen.append(tt.replace("\n", " ")[:20])

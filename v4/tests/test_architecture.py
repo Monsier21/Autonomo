@@ -206,3 +206,30 @@ def test_app_copy_has_no_secrets_or_personal_data():
                 if any(w in txt for w in ("Мұха", "Муха", "vladi", "Skopenko", "@gmail", "monsier")):
                     bad.append(p)
     assert not bad, bad
+
+
+def test_no_cyrillic_in_comments_and_docstrings():
+    """Comments and docstrings are English; Russian is allowed only inside quotes (game text the code recognises)."""
+    import ast, io, re, tokenize
+    quoted = re.compile(r'"[^"\n]*"|«[^»\n]*»|\'[^\'\n]*\'')
+    cyr = re.compile("[а-яёА-ЯЁ]")
+    bad = []
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    files = ["agent.py"] + [f for d in ("core", "autonomo", "plugins")
+                            for f in glob.glob(os.path.join(root, d, "**", "*.py"), recursive=True)]
+    for f in files:
+        p = f if os.path.isabs(f) else os.path.join(root, f)
+        src = open(p, encoding="utf-8").read()
+        texts = []
+        for t in tokenize.generate_tokens(io.StringIO(src).readline):
+            if t.type == tokenize.COMMENT:
+                texts.append((t.start[0], t.string))
+        for n in ast.walk(ast.parse(src)):
+            if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                ds = ast.get_docstring(n, clean=False)
+                if ds:
+                    texts.append((getattr(n, "lineno", 1), ds))
+        for ln, tx in texts:
+            if cyr.search(quoted.sub("", tx)):
+                bad.append(f"{os.path.relpath(p, root)}:{ln}")
+    assert not bad, "Cyrillic in comments/docstrings: " + ", ".join(bad[:15])

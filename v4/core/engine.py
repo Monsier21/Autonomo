@@ -1,6 +1,6 @@
-"""Движок: описание игры (YAML) -> автомат состояний «узнал экран -> сделал действие -> проверил, что экран сменился».
+"""Engine: a game description (YAML) -> a state machine "recognised the screen -> did the action -> checked that the screen changed".
 
-Одинаковый для всех игр. Особенности каждой игры - только в plugins/<игра>/game.yaml.
+The same for all games. Each game's specifics are only in plugins/<game>/game.yaml.
 """
 import os
 import re
@@ -14,7 +14,7 @@ from .errors import Stopped
 
 class GameDef:
     def __init__(self, path, anchors_root=None):
-        """Якоря игры лежат в папке плагина рядом с game.yaml (plugins/<игра>/anchors); anchors_root - только для тестов."""
+        """The game's anchors lie in the plugin folder next to game.yaml (plugins/<game>/anchors); anchors_root is for tests only."""
         d = yaml.safe_load(open(path, encoding="utf-8"))
         self.d = d
         self.id = d["id"]
@@ -35,9 +35,9 @@ class GameDef:
         if missing:
             raise ValueError(f"{self.id}: нет картинок якорей {missing}")
 
-    # ---------- геометрия: где на экране ждать якорь и куда кликать ----------
+    # ---------- geometry: where on the screen to expect an anchor and where to click ----------
     def frame(self, win, h, calib=(0, 0)):
-        """Возвращает функции anchor_pos(a) и click_pos(x, y) для окна h."""
+        """Returns the functions anchor_pos(a) and click_pos(x, y) for window h."""
         wx, wy, ww, wh = win.rect(h)
         g = self.geo
         if g["mode"] == "origin":
@@ -64,7 +64,7 @@ class GameDef:
         return False
 
     def detect(self, scr, win, h, names=None, margin=40, calib=(0, 0)):
-        """Первый узнанный экран из order (или names): (имя, (x, y) левого верха) или (None, None)."""
+        """The first recognised screen from order (or names): (name, (x, y) of the top-left) or (None, None)."""
         apos, _ = self.frame(win, h, calib)
         for n in names or self.order:
             a = self.anchors[n]
@@ -72,8 +72,8 @@ class GameDef:
             p = a.find(scr, ex, ey, margin)
             if p:
                 return n, p
-        # значок меню RF лежит поверх живого 3D-мира: цвета плавают (красный ромб, яркость) - точный поиск мимо.
-        # Тогда узнаём его по форме (нормированная корреляция); меню/разделы дают не выше 0.57, мир 0.8-0.9.
+        # the RF menu icon lies over the live 3D world: colours drift (red diamond, brightness) - an exact search misses.
+        # Then we recognise it by shape (normalised correlation); menus/sections give no more than 0.57, the world 0.8-0.9.
         if (names is None or "rf_world" in names) and "rf_world" in self.anchors:
             a = self.anchors["rf_world"]
             ex, ey = apos(a)
@@ -85,7 +85,7 @@ class GameDef:
 
 
 class ClientRun:
-    """Прохождение одного клиента до цели (done) или провала."""
+    """One client's way to the goal (done) or failure."""
 
     def __init__(self, game, h, client_no, ctx):
         self.g = game
@@ -94,8 +94,8 @@ class ClientRun:
         self.ctx = ctx                 # Context: win, inp, grab, ocr, log, shots
         self.log = ctx.log
         self.flags = set()
-        self.marks = {}                # name -> время отметки
-        self.timers = {}               # name -> время последнего действия
+        self.marks = {}                # name -> time of the mark
+        self.timers = {}               # name -> time of the last action
         self.counters = {}
         self.once = set()
         self.calib = (0, 0)
@@ -103,12 +103,12 @@ class ClientRun:
         self.fail_reason = ""
         self.fail_shot = None
 
-    # ---- примитивы
+    # ---- primitives
     def scr(self):
         return self.ctx.grab()
 
     def offer_dataset(self, scr, state):
-        """Авторазметка: кадр окна + рамки всех узнанных якорей игры (для обучения своего детектора)."""
+        """Auto-labelling: the window frame + boxes of all recognised anchors of the game (for training our own detector)."""
         ds = getattr(self.ctx, "dataset", None)
         if not ds or not ds.wants(self.g.id, state):
             return
@@ -122,7 +122,7 @@ class ClientRun:
                     boxes.append((name, p[0], p[1], a.w, a.h))
             ds.offer(self.g.id, state, scr, self.ctx.win.rect(self.h), boxes)
         except Exception:
-            pass                                   # разметка никогда не мешает работе с игрой
+            pass                                   # labelling never interferes with working with the game
 
     def click(self, x, y):
         _, cpos = self.g.frame(self.ctx.win, self.h, self.calib)
@@ -135,13 +135,13 @@ class ClientRun:
         return n, p
 
     def k(self):
-        """Во сколько раз растянуть ожидания: игра тормозит - ждём дольше (темп окна)."""
+        """How many times to stretch the waits: the game lags - wait longer (the window's pace)."""
         p = getattr(self.ctx, "pace", None)
         return p.factor(self.h) if p else 1.0
 
     def wait_gone(self, name, sec):
         sec = sec * self.k()
-        if name not in self.g.anchors:   # экран узнаётся только по тексту - просто пауза
+        if name not in self.g.anchors:   # the screen is recognised only by text - just a pause
             self.log.sleep(min(sec, 1.5 * self.k()))
             return True
         t0 = time.time()
@@ -151,7 +151,7 @@ class ClientRun:
             if not n:
                 p = getattr(self.ctx, "pace", None)
                 if p:
-                    p.note(self.h, time.time() - t0)      # сколько игра реагировала на нажатие
+                    p.note(self.h, time.time() - t0)      # how long the game took to react to a press
                 return True
             self.log.sleep(0.1)
         p = getattr(self.ctx, "pace", None)
@@ -161,7 +161,7 @@ class ClientRun:
 
     def wait_appear(self, name, sec):
         sec = sec * self.k()
-        if name not in self.g.anchors:   # экран узнаётся только по тексту - просто пауза
+        if name not in self.g.anchors:   # the screen is recognised only by text - just a pause
             self.log.sleep(min(sec, 1.5 * self.k()))
             return True
         t0 = time.time()
@@ -174,7 +174,7 @@ class ClientRun:
         return False
 
     def stable(self, name, ms):
-        if name not in self.g.anchors:   # экран узнаётся только по тексту - просто пауза
+        if name not in self.g.anchors:   # the screen is recognised only by text - just a pause
             self.log.sleep(min(ms / 1000, 1.5))
             return True
         t0 = time.time()
@@ -196,7 +196,7 @@ class ClientRun:
         return False
 
     def text_state(self, scr, any_text=False):
-        """Запасной способ узнать экран - по тексту (OCR Windows)."""
+        """Fallback way to recognise a screen - by text (Windows OCR)."""
         ocr = self.ctx.ocr
         if not (ocr and ocr.available and (self.g.text_states or any_text)):
             return None, ""
@@ -208,7 +208,7 @@ class ClientRun:
                 return st, txt
         return None, txt
 
-    # ---- шаг действия
+    # ---- action step
     def cond_ok(self, s, same, state_name):
         if "if" in s and s["if"] not in self.flags:
             return False
@@ -229,7 +229,7 @@ class ClientRun:
         return True
 
     def do_step(self, s, state_name, pos):
-        """Выполняет действие шага. Возвращает None (продолжать), True (готово) или False (провал)."""
+        """Performs the step's action. Returns None (continue), True (done) or False (failure)."""
         if "once" in s:
             self.once.add(s["once"])
         if "counter" in s:
@@ -259,7 +259,7 @@ class ClientRun:
             self.wait_appear(nm, ms / 1000)
         return None
 
-    # ---- основной цикл
+    # ---- main loop
     def run(self, total_sec=600):
         g, win, log = self.g, self.ctx.win, self.log
         h = self.h
@@ -281,7 +281,7 @@ class ClientRun:
             g.normalize(win, h)
             loops += 1
             scr = self.scr()
-            # зависание картинки
+            # picture freeze
             if g.freeze:
                 s2 = self.signature(scr)
                 if s2 != sig:
@@ -299,14 +299,14 @@ class ClientRun:
             if n and pos:
                 self.offer_dataset(scr, n)
                 rp = getattr(self.ctx, "replay", None)
-                if rp and n == last and rp.wants(g.id, n):   # Тестировщик копит экраны, узнанные 2 раза подряд
+                if rp and n == last and rp.wants(g.id, n):   # the Tester accumulates screens recognised twice in a row
                     rp.offer(g.id, n, scr, win.rect(h))
             if (not n and g.geo["mode"] == "origin" and time.time() - last_seen > 20
                     and time.time() - self.last_recal > 30):
-                self.last_recal = time.time()      # поиск по всему окну медленный - не чаще раза в 30 с
+                self.last_recal = time.time()      # a search over the whole window is slow - at most once per 30 s
                 n, pos = self.recalibrate(scr)
             via_text = ""
-            if not n and time.time() - last_seen > 1.5 and loops % 2 == 0:   # картинка не узнана - быстро пробуем текст
+            if not n and time.time() - last_seen > 1.5 and loops % 2 == 0:   # the picture is not recognised - quickly try the text
                 n, txt = self.text_state(scr)
                 if n:
                     via_text = " (по тексту)"
@@ -334,18 +334,18 @@ class ClientRun:
                         self.timers[b.get("timer", key)] = time.time()
                         log(f"{g.title} клиент {self.c}: экран не узнан после '{last}' - клик вслепую")
                         self.click(*b["click"])
-                # незнакомый экран дольше 15 с - спрашиваем ИИ-оператора (сначала его выученные правила, потом нейросеть)
+                # an unfamiliar screen for longer than 15 s - ask the AI operator (its learned rules first, then the neural network)
                 fx = getattr(self.ctx, "anchor_fix", None)
-                if fx and time.time() - last_seen > 45 and "fixer" not in self.once:   # только если правда застряли
-                    self.once.add("fixer")                   # Ремонтник якорей: «почти узнанный» экран (раз за прогон)
+                if fx and time.time() - last_seen > 45 and "fixer" not in self.once:   # only if really stuck
+                    self.once.add("fixer")                   # Anchor Fixer: an "almost recognised" screen (once per run)
                     try:
                         fx(g, self.c, h, scr)
                     except Exception as e:
                         if isinstance(e, Stopped):
                             raise
                         log(f"Ремонтник якорей: ошибка {e!r}", level="warn")
-                # после экранов входа незнакомая картинка - обычно просто загрузка: ИИ не зовём раньше времени,
-                # а один снимок сохраняем, чтобы сделать для этого экрана якорь
+                # after the login screens an unfamiliar picture is usually just loading: we do not call the AI too early,
+                # and we save one snapshot to make an anchor for this screen
                 aw = g.d.get("ai_wait") or {}
                 quiet = last in (aw.get("after") or [])
                 if quiet and time.time() - last_seen > 8 and "loadshot" not in self.once:
@@ -358,7 +358,7 @@ class ClientRun:
                 if op and time.time() - last_seen > (aw.get("sec", 15) if quiet else 15):
                     try:
                         if op(g, self.c, h, scr):
-                            last_seen = time.time()        # действие сделано (или вы ответили) - отсчёт «не узнан» заново
+                            last_seen = time.time()        # the action was done (or you answered) - the "not recognised" countdown starts again
                             log.sleep(2.5)
                             continue
                     except Exception as e:
@@ -376,7 +376,7 @@ class ClientRun:
                 seen(g, self.c, n)
             st = g.states.get(n, {})
             if st.get("text_override") and self.ctx.ocr and self.ctx.ocr.available:
-                # картинка одна и та же, а смысл разный (например, расписание уже идёт) - уточняем по тексту экрана
+                # the picture is the same but the meaning differs (for example, the schedule is already running) - clarify by the screen text
                 _, txt = self.text_state(scr, any_text=True)
                 for o in st["text_override"]:
                     if re.search(o["re"], txt):
@@ -413,7 +413,7 @@ class ClientRun:
         return self.fail("общий", f"не дошли до цели за {total_sec // 60} минут")
 
     def recalibrate(self, scr):
-        """L2M: картинка игры могла сместиться в окне - ищем якоря по всему окну и запоминаем сдвиг."""
+        """L2M: the game picture may have shifted in the window - look for anchors across the whole window and remember the shift."""
         x, y, w, hh = self.ctx.win.rect(self.h)
         apos, _ = self.g.frame(self.ctx.win, self.h, (0, 0))
         for n in self.g.order:

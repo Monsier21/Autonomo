@@ -1,8 +1,8 @@
-"""ИИ-агент «Тестировщик»: копит настоящие экраны игр и после каждого изменения агента проверяет, что все они
-по-прежнему узнаются так же. Сломалось узнавание - сразу сообщение со списком экранов (и что откатить).
+"""AI agent "Tester": accumulates real game screens and after each change of the agent checks that all of them
+are still recognised the same way. If recognition broke - an immediate message with the list of screens (and what to roll back).
 
-Снимки: replay/<игра>/<экран>__<время>.png + .json (где было окно). Один снимок на экран раз в 6 часов,
-храним 2 последних на каждый экран. Только экраны, узнанные по картинке (по тексту - нужен OCR, проверяется отдельно).
+Snapshots: replay/<game>/<screen>__<time>.png + .json (where the window was). One snapshot per screen every 6 hours,
+the last 2 per screen are kept. Only screens recognised by picture (by text - OCR is needed, checked separately).
 """
 import glob
 import hashlib
@@ -49,7 +49,7 @@ class ReplayStore:
             os.makedirs(d, exist_ok=True)
             stem = os.path.join(d, f"{state}__{time.strftime('%Y%m%d-%H%M%S')}")
             Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(stem + ".png", optimize=False, compress_level=3)
-            # окно могло частично выходить за экран - запоминаем, где на самом деле начинается снимок
+            # the window could partly go off screen - remember where the snapshot really starts
             x0, y0 = max(wx, scr.left), max(wy, scr.top)
             with open(stem + ".json", "w", encoding="utf-8") as f:
                 json.dump({"game": game, "state": state, "rect": [wx, wy, ww, wh], "origin": [x0, y0]}, f)
@@ -67,7 +67,7 @@ class ReplayStore:
 
 
     def offer_text(self, game, state, txt):
-        """Экран, узнанный по тексту: храним сам текст - проверяем, что правила text_states узнают его так же."""
+        """A screen recognised by text: we store the text itself - and check that the text_states rules recognise it the same way."""
         if not txt or not self.wants(game, "t:" + state):
             return
         self.last[(game, "t:" + state)] = time.time()
@@ -83,7 +83,7 @@ class ReplayStore:
             self.log(f"Тестировщик: текст экрана не сохранён ({e!r})", level="warn")
 
     def trim(self, max_mb=400):
-        """Снимки не больше max_mb: удаляем самые старые."""
+        """Snapshots no larger than max_mb: delete the oldest."""
         files = sorted(glob.glob(os.path.join(self.root, "*", "*.png")), key=os.path.getmtime)
         total = sum(os.path.getsize(p) for p in files)
         while files and total > max_mb * 1024 * 1024:
@@ -105,7 +105,7 @@ class _Win:
 
 
 def check_samples(games, root):
-    """[(файл, ожидали, узнано)] по всем сохранённым экранам. games: id -> GameDef."""
+    """[(file, expected, recognised)] for all saved screens. games: id -> GameDef."""
     out = []
     for js in sorted(glob.glob(os.path.join(root, "*", "*.json"))):
         try:
@@ -123,7 +123,7 @@ def check_samples(games, root):
             out.append((os.path.relpath(png, root), exp, n))
         except Exception as e:
             out.append((os.path.relpath(js, root), "?", f"ошибка {e!r}"))
-    # экраны, узнанные по тексту: правила text_states должны давать тот же экран
+    # screens recognised by text: the text_states rules must give the same screen
     for js in sorted(glob.glob(os.path.join(root, "*", "text", "*.json"))):
         try:
             with open(js, encoding="utf-8") as f:
@@ -174,7 +174,7 @@ class Tester:
             self.log("Тестировщик: сохранённых экранов пока нет - копятся по ходу работы")
             return res
         if bad and set(cur_bad) <= prev_bad and why == "агент обновлён":
-            # 07.12 (вы: «спамит зря»): те же экраны, что и в прошлый раз, - не новость; одной строкой, без Telegram
+            # 07.12 (you: "spams for nothing"): the same screens as last time are not news; one line, no Telegram
             self.log(f"Тестировщик ({why}): экраны - без изменений (по-прежнему не узнаются {len(bad)} из {len(res)})")
         elif bad:
             lines = [f"• {p}: ждал «{e}», узнал «{n or 'ничего'}»" for p, e, n in bad[:12]]
@@ -191,9 +191,9 @@ class Tester:
         return res
 
     def check_alch_results(self, why):
-        """07.12 (диагностика, ничего не меняет): что настоящее распознавание видит на сохранённых экранах результата алхимии
-        (shots/*_alch_result.jpg). Для каждого кадра - строки под заголовком «...получен предмет», их цвет (грейд) и что
-        с ними делает нынешняя логика (есть «+N» / есть в справочнике). Итог - reports/alch_ocr_check.json."""
+        """07.12 (diagnostics, changes nothing): what the real recognition sees on saved alchemy result screens
+                (shots/*_alch_result.jpg). For each frame - the lines under the heading "...item obtained", their colour (grade) and what the
+                current logic does with them (has "+N" / is in the catalogue). Result - reports/alch_ocr_check.json."""
         ocr = getattr(self, "ocr", None)
         if not (ocr and getattr(ocr, "available", False)):
             return
@@ -207,7 +207,7 @@ class Tester:
             with open(out_p, encoding="utf-8") as f:
                 d_ = json.load(f)
                 if len(d_.get("frames", [])) == len(files) and "variants" in d_:
-                    return                                   # те же кадры уже разобраны
+                    return                                   # the same frames are already analysed
         except (OSError, ValueError):
             pass
         frames, n_name, n_hdr = [], 0, 0
@@ -240,7 +240,7 @@ class Tester:
                 frames.append(rec)
             except Exception as e:
                 frames.append({"file": os.path.basename(fp), "error": repr(e)[:120]})
-        # варианты подготовки полосы названия (только диагностика): какой даёт читаемое название чаще
+        # variants of preparing the name strip (diagnostics only): which gives a readable name more often
         variants = {}
         for fp, rec in zip(files, frames):
             try:
@@ -258,7 +258,7 @@ class Tester:
                 band = a[y0:y1, x0:x1, :3]
                 r_, g_, b_ = band[..., 0], band[..., 1], band[..., 2]
                 mx, mn = band.max(2), band.min(2)
-                colorful = (mx - mn > 45) & (mx > 90) & ~((r_ > 150) & (g_ > 140) & (b_ < 120))   # цветное, не жёлтое
+                colorful = (mx - mn > 45) & (mx > 90) & ~((r_ > 150) & (g_ > 140) & (b_ < 120))   # coloured, not yellow
                 bright = mx > 120
                 opts = {
                     "raw_x2": Image.fromarray(band.astype(np.uint8)).resize(((x1 - x0) * 2, (y1 - y0) * 2)),
@@ -290,7 +290,7 @@ class Tester:
                  f"прочитана {n_name}, нынешняя логика принимает {acc} (подробно: reports/alch_ocr_check.json)")
 
     def check_text(self, why):
-        """Снимки распознавания (training/ocr_cases): заново прочитать на ПК и проверить, что подписи находятся."""
+        """Recognition snapshots (training/ocr_cases): re-read on the PC and check that the captions are found."""
         ocr = getattr(self, "ocr", None)
         if not (ocr and getattr(ocr, "available", False)):
             return
@@ -299,7 +299,7 @@ class Tester:
         if not res:
             return
         bad = [(n, u, a) for n, u, a in res if u or a]
-        known = set(self._st().get("text_bad_names") or [])      # «трудные» снимки, что уже не читались раньше
+        known = set(self._st().get("text_bad_names") or [])      # "hard" snapshots that were already unreadable before
         fresh = [b for b in bad if b[0] not in known]
         self._put(text_total=len(res), text_bad=len(bad), text_bad_names=sorted(b[0] for b in bad))
         if not bad:
@@ -309,16 +309,16 @@ class Tester:
                  for n, u, a in bad if not known or n in [f[0] for f in fresh]][:8]
         self._put(text_bad_list=[ln for ln in (f"{n}: не разобраны {u}; не прочитаны {a}" for n, u, a in bad)])
         if known and not fresh:
-            # 07.12: те же известные трудные снимки при каждом обновлении агента - одной строкой, без списка и предупреждений
+            # 07.12: the same known hard snapshots at every agent update - one line, no list and no warnings
             self.log(f"Тестировщик ({why}): текст - без новых проблем (известных трудных снимков {len(bad)} из {len(res)}, "
                      "список в tester.json)")
             return
         self.log(f"Тестировщик ({why}): текст - подписи не находятся на {len(bad)} из {len(res)} снимков "
                  f"(новых: {len(fresh)})", level="warn")
-        for ln in lines:                                   # только новые снимки - в журнал; полный список в tester.json
+        for ln in lines:                                   # only new snapshots - into the journal; the full list in tester.json
             self.log(f"Тестировщик: {ln}", level="warn")
         if time.time() - (self._st().get("text_notified") or 0) < 6 * 3600:
-            return                                              # новые снимки копятся каждый день - не чаще раза в 6 часов
+            return                                              # new snapshots accumulate every day - at most once per 6 hours
         self._put(text_notified=time.time())
         self.notify(f"🧪 Тестировщик ({why}): распознавание текста - подписи не находятся на {len(bad)} из {len(res)} "
                     f"снимков (новых: {len(fresh)}):\n" + "\n".join(lines))
@@ -330,7 +330,7 @@ class Tester:
             json.dump(st, f, ensure_ascii=False)
 
     def check_rehearsals(self, why):
-        """Каждая запись показом готового навыка: настоящий код навыка против кадров записи (без игры)."""
+        """Every recording by demonstration of a ready skill: the real skill code against the recording's frames (without the game)."""
         import glob
         from .collector import SKILLS
         from .rehearsal import rehearse, KNOWN_DIVERGENT
@@ -342,7 +342,7 @@ class Tester:
         bad_names = []
         for d in recs:
             if os.path.basename(d) in KNOWN_DIVERGENT:
-                continue                                    # разобрано и объяснено (см. rehearsal.KNOWN_DIVERGENT)
+                continue                                    # analysed and explained (see rehearsal.KNOWN_DIVERGENT)
             try:
                 rep, w = rehearse(d, self.base)
                 if w.cur < len(w.steps) or w.extra:
@@ -360,13 +360,13 @@ class Tester:
             self.log(f"Тестировщик ({why}): репетиции - не проходят {len(bad)} из {len(recs)} записей (новых: {len(fresh)})",
                      level="warn")
             if known and not fresh:
-                return                                      # те же расхождения, что уже были, - не повторяем в Telegram
+                return                                      # the same discrepancies as before - we do not repeat them in Telegram
             self.notify(f"🧪 Тестировщик ({why}): навыки разошлись с записями показом ({len(bad)} из {len(recs)}):\n"
                         + "\n".join(bad[:6]))
         else:
             self.log(f"Тестировщик ({why}): репетиции - все {len(recs)} записей показом проходят")
 
     def check_on_start(self):
-        """Код/картинки агента поменялись с прошлой проверки - прогон на сохранённых экранах."""
+        """The agent's code/pictures changed since the last check - a run on the saved screens."""
         if self._st().get("hash") != code_hash(self.base):
             self.run("агент обновлён")

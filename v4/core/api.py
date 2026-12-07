@@ -1,4 +1,4 @@
-"""Связь с приложением (бэкенд game-tracker) и Telegram. Сетевые ошибки никогда не останавливают прогон."""
+"""Connection to the app (the game-tracker backend) and Telegram. Network errors never stop a run."""
 import base64
 import json
 import os
@@ -34,7 +34,7 @@ class AppApi:
             pass
         return None
 
-    # --- команды (long-poll: сервер держит запрос до 25 с, команда приходит сразу)
+    # --- commands (long-poll: the server holds the request for up to 25 s, a command arrives at once)
     def next_command(self, state="idle", dseen=""):
         return self._req("GET", f"/api/agent/next?wait=25&state={state}&dseen={dseen}", timeout=35)
 
@@ -50,7 +50,7 @@ class AppApi:
     def diamond_totals(self):
         return self._req("GET", "/api/agent/diamond-totals", timeout=10) or []
 
-    # --- прогоны и события
+    # --- runs and events
     def run_start(self, kind, source):
         r = self._req("POST", "/api/agent/runs", {"kind": kind, "source": source})
         return r and r.get("id")
@@ -99,7 +99,7 @@ class Telegram:
     def __init__(self, token, chat, save_chat):
         self.token = token
         self.chat = chat
-        self.save_chat = save_chat     # функция, сохраняющая найденный chat_id в настройки
+        self.save_chat = save_chat     # function that saves the found chat_id into the settings
         self.last_error = ""
 
     def _url(self, method):
@@ -124,7 +124,7 @@ class Telegram:
         return False
 
     def send_document(self, path, caption=""):
-        """Файл в личный чат с ботом (бэкап). Лимит Telegram для ботов - 50 МБ."""
+        """A file to a private chat with the bot (backup). Telegram's limit for bots is 50 MB."""
         if not self.token or not self._ensure_chat():
             return False
         try:

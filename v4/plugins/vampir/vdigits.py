@@ -1,6 +1,6 @@
-"""Vampir: число алмазов БЕЗ OCR - сопоставление цифр с эталонами шрифта (01.12: Windows OCR на узкой вырезке
-«1 871» стабильно возвращает пустоту, а на кадре число отлично видно). Эталоны - core/data/vampir_digits.json
-(собраны с кадров, где значение известно; цифры без эталона -> None, не угадываем)."""
+"""Vampir: the diamond count WITHOUT OCR - matching digits to the font references (01.12: Windows OCR on a narrow crop
+"1 871" stably returns empty, while the number is perfectly visible on the frame). References - core/data/vampir_digits.json
+(collected from frames where the value is known; a digit without a reference -> None, we do not guess)."""
 import json
 import os
 
@@ -9,7 +9,7 @@ from PIL import Image
 
 W, H = 10, 16
 _T = None
-PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "vampir_digits.json")   # эталоны цифр - рядом с плагином
+PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "vampir_digits.json")   # digit references - beside the plugin
 
 
 def mask(a):
@@ -19,7 +19,7 @@ def mask(a):
 
 
 def glyphs(m):
-    """Список масок отдельных знаков слева направо (разбивка по пустым столбцам), обрезанных по рамке."""
+    """A list of masks of separate characters from left to right (split by empty columns), cropped to the frame."""
     cols = m.any(axis=0)
     out, st = [], None
     for i, v in enumerate(list(cols) + [False]):
@@ -51,7 +51,7 @@ def load():
 
 
 def read(rgb, max_dist=3.2, max_len=7):
-    """Число из вырезки с одним значением (цифры, пробелы-тысячи). '' если знак не узнан / вырезка не та."""
+    """A number from a crop with a single value (digits, thousands spaces). '' if a character is not recognised / the crop is wrong."""
     t = load()
     gs = [g for g in glyphs(mask(rgb)) if g.shape[0] >= 9 and g.shape[1] >= 3]
     if not t or not 1 <= len(gs) <= max_len:
@@ -66,6 +66,6 @@ def read(rgb, max_dist=3.2, max_len=7):
                 if dist < bd:
                     best, bd = d, dist
         if best is None or bd > (max_dist if len(gs) > 1 else min(max_dist, 1.5)):
-            return ""                    # одиночный знак (например «0») - только почти точное совпадение: шум не должен читаться как цифра
+            return ""                    # a single character (for example "0") - only an almost exact match: noise must not be read as a digit
         out += best
     return out

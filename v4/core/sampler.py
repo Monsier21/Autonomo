@@ -1,5 +1,5 @@
-"""Сэмплирующий профайлер прогона: раз в 0.1 с смотрит, где сейчас поток сборщика, и в конце печатает,
-на каких строках и функциях ушло время (включая sleep/ожидания). Заодно временно поднимает приоритет агента."""
+"""Sampling profiler of a run: every 0.1 s looks at where the Collector thread is now and at the end prints
+which lines and functions the time went to (including sleep/waits). At the same time it temporarily raises the agent's priority."""
 import os
 import sys
 import threading
@@ -61,7 +61,7 @@ class RunSampler:
                 continue
             self.n += 1
             leaf = f"{self._short(fr)}:{fr.f_lineno}"
-            if fr.f_code.co_name == "sleep" and fr.f_back is not None:      # кто именно спит: строка вызова sleep
+            if fr.f_code.co_name == "sleep" and fr.f_back is not None:      # who exactly sleeps: the line that calls sleep
                 up = fr.f_back
                 leaf += " <- " + f"{self._short(up)}:{up.f_lineno}"
                 if up.f_back is not None:

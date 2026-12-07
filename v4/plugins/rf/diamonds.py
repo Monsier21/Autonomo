@@ -1,20 +1,20 @@
-"""RF: чтение алмазов с панели (шаблоны цифр RF, запасной список по кружку i). Перенесено из core/cycle.py
-(общий read_rv_diamond разделён по играм дословно: остались только ветки RF). Runner получает метод через RFDiamondsMixin."""
+"""RF: reading diamonds from the panel (RF digit templates, a fallback list by circle i). Moved from core/cycle.py
+(the common read_rv_diamond split by game verbatim: only the RF branches stayed). Runner gets the method through RFDiamondsMixin."""
 import os
 
 from core.errors import Stopped  # noqa: F401
 
 
 class RFDiamondsMixin:
-    # области чтения - как в первой версии (координаты окна при размере ww x wh)
+    # reading areas - as in the first version (window coordinates at size ww x wh)
     RF_DIAMOND = {'ww': 2576, 'wh': 1408, 'rects': [[923, 88, 175, 45], [923, 37, 175, 45], [923, 55, 175, 45], [923, 19, 175, 45], [923, 108, 175, 45], [923, 126, 175, 45]], 'alt': {'open': [1603, 57], 'rect': [1440, 100, 520, 60], 'opts': [[4, 190], [3, 190], [2, 160]]}}
 
     def read_rf_diamond(self, idx, game, nick, h):
-        """RF: тот же способ, что в первой версии (шаблоны цифр RF), внутри агента: окно на место -> разбудить если спит ->
-        прочитать -> отправить. Перенесено из общего read_rv_diamond (ветки kind == "rf")."""
+        """RF: the same method as in the first version (RF digit templates), inside the agent: window into place -> wake if asleep ->
+                read -> send. Moved from the common read_rv_diamond (branches kind == "rf")."""
         kind = "rf"
         from core import diamond_ocr as DO
-        from core import l2m_diamonds as L2      # asleep(): общий признак тёмного экрана
+        from core import l2m_diamonds as L2      # asleep(): the common dark screen sign
         K = self.RF_DIAMOND
         tag = f"алмазы {game} / {nick}: "
         tpl = os.path.join(os.path.dirname(self.base), "rf_digits.txt")
@@ -104,12 +104,12 @@ class RFDiamondsMixin:
         if not val:
             val = read_rf_alt()
         tries = 0
-        while not val and tries < 4:                    # цифры могли закрыть всплывающим сообщением - ждём и читаем снова
+        while not val and tries < 4:                    # the digits could have been covered by a popup message - we wait and read again
             tries += 1
             self.log.sleep(1.0)
             val = read() or (read_rf_alt() if st["alt"] < 3 else "")
         if val and not st["alt_open"]:
-            # верхняя строка RF: число принимаем, только если второе чтение совпало (после пробуждения картинка дорисовывается)
+            # RF top row: we accept the number only if the second reading matched (after waking the picture is still being drawn)
             self.log.sleep(0.3)
             again = read_rf()
             if again != val:

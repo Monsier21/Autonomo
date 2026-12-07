@@ -1,11 +1,11 @@
-"""Три помощника команды, которые НЕ трогают игры и не нагружают ПК: только пишут/читают маленькие файлы.
+"""Three team helpers that do NOT touch the games and do not load the PC: they only write/read small files.
 
-* LogReader («Разборщик логов») - после каждого прогона Сборщика читает журнал за прогон, группирует предупреждения,
-  отмечает повторяющиеся из прогона в прогон, пишет отчёт в reports/ и копит кадры плана алхимии для проверочного набора.
-* Storekeeper («Кладовщик») - ведёт по окнам запас материалов алхимии (бижутерия +1, вещи без заточки): на сколько
-  циклов хватит, и предупреждает заранее.
-* TimeKeeper («Сверщик времени») - по отметкам «в этот момент в магазине было что покупать / всё уже продано»
-  вычисляет время обновления магазина (в игре таймера нет). Подсказывает его Сборщику для памяти магазина."""
+* LogReader ("Log Analyst") - after each Collector run reads the run's journal, groups the warnings,
+  marks those repeating from run to run, writes a report to reports/ and accumulates alchemy-plan frames for the verification set.
+* Storekeeper - keeps per window the stock of alchemy materials (jewellery +1, items with no enhancement): how many
+  cycles it will last, and warns in advance.
+* TimeKeeper - from the marks "at this moment the shop had something to buy / everything was sold"
+  works out the shop refresh time (the game has no timer). Passes it to the Collector for the shop memory."""
 import glob
 import json
 import os
@@ -17,7 +17,7 @@ from .layout import GAMES, NAME_RX
 
 DAY = 86400
 
-from plugins.l2m.crew import Storekeeper, TimeKeeper  # noqa: E402,F401  (помощники L2M - в плагине L2M)
+from plugins.l2m.crew import Storekeeper, TimeKeeper  # noqa: E402,F401  (L2M helpers - in the L2M plugin)
 
 
 def _load(path, default):
@@ -39,11 +39,11 @@ def _save(path, data):
         pass
 
 
-# ---------------- Разборщик логов ----------------
+# ---------------- Log Analyst ----------------
 class LogReader:
-    """После прогона: что нового и что повторяется. Только читает журнал logs/<дата>.jsonl."""
+    """After a run: what is new and what repeats. Only reads the journal logs/<date>.jsonl."""
     KEEP_RUNS = 30
-    REPEAT_RUNS = 3                 # предупреждение в стольких прогонах подряд - «повторяется»
+    REPEAT_RUNS = 3                 # a warning in this many runs in a row - "repeating"
     START, END = "СБОРЩИК НАГРАД начат", "СБОРЩИК НАГРАД закончен"
     IGNORE = ("Тестировщик", "Разведчик", "деплой")
 
@@ -55,7 +55,7 @@ class LogReader:
 
     @staticmethod
     def key(msg):
-        """Предупреждение без чисел и имён окон - чтобы одно и то же в разных окнах считалось одним."""
+        """A warning without numbers and window names - so that the same thing in different windows counts as one."""
         m = re.sub(r"\b(" + NAME_RX + r"|" + "|".join(GAMES) + r")\s+[^\s:«»(),-]+", r"\1 *", msg)
         m = re.sub(r"\d+", "#", m)
         return m.strip()[:100]
@@ -75,7 +75,7 @@ class LogReader:
         return out
 
     def run_records(self, t0):
-        """Записи журнала от последнего «начат» (не раньше t0 - 60 с) до «закончен»."""
+        """Journal records from the last "started" (not earlier than t0 - 60 s) to "finished"."""
         t_from = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0 - 60))
         recs = [r for r in self._records(t0) if str(r.get("ts", "")) >= t_from]
         start = max((i for i, r in enumerate(recs) if self.START in str(r.get("msg", ""))), default=0)
@@ -94,7 +94,7 @@ class LogReader:
                 warns.setdefault(self.key(m), {"n": 0, "example": m[:160], "level": r.get("level")})["n"] += 1
             ms = re.search(r"золотая цель выпала за (\d+) с", m)
             if ms:
-                facts["spin"].append(int(ms.group(1)))      # время круток - отдельной графой, в «шум» не идёт (ваше решение 06.12)
+                facts["spin"].append(int(ms.group(1)))      # roll time as a separate column, does not go into "noise" (your decision 06.12)
             mm = re.search(r"алхимий: (\d+)", m)
             if mm:
                 facts["cycles"] += int(mm.group(1))
@@ -165,9 +165,9 @@ class LogReader:
     CHRONIC_MIN = 3
 
     def update_ledger(self, st, warns, at):
-        """Книга проблем: по каждому предупреждению - в каких из последних прогонов оно было. «Знакомое, не критично»
-        годами скрывало то, что повторяется каждый второй прогон. Хроническое (≥3 из 10) выводится отдельно и пишется в
-        reports/OPEN_ISSUES.md: это очередь на исправление, а не шум. Исчезло на 10 прогонов подряд - убирается само."""
+        """Problem book: for each warning - in which of the last runs it occurred. "Familiar, not critical"
+                for years hid what repeats every second run. A chronic one (≥3 of 10) is shown separately and written to
+                reports/OPEN_ISSUES.md: this is a queue for fixing, not noise. Gone for 10 runs in a row - removed by itself."""
         led = st.setdefault("ledger", {})
         for k in set(led) | set(warns):
             e = led.setdefault(k, {"first": at, "flags": [], "example": ""})
@@ -194,8 +194,8 @@ class LogReader:
         return chronic
 
     def _collect_candidates(self, recs, t0):
-        """Прогон остановился из-за нехватки предметов - кадр плана алхимии кладём в «кандидаты» (вы смотрите и,
-        если это новый случай, добавляете в проверочный набор tests/data/golden)."""
+        """The run stopped for lack of items - the alchemy plan frame goes into "candidates" (you look and,
+                if it is a new case, add it to the verification set tests/data/golden)."""
         if not any("для алхимии не хватает предметов" in str(r.get("msg", "")) for r in recs):
             return 0
         dst = os.path.join(self.base, "training", "golden_candidates")
@@ -216,7 +216,7 @@ class LogReader:
 
 
 class Crew:
-    """Один объект для agent.py: все три помощника."""
+    """One object for agent.py: all three helpers."""
 
     def __init__(self, base, log, say, default_reset=(6, 0)):
         self.time = TimeKeeper(base, default_reset)
@@ -226,5 +226,5 @@ class Crew:
     def after_run(self, t0):
         try:
             self.reader.after_run(t0)
-        except Exception as e:                                   # помощник никогда не ломает сбор
+        except Exception as e:                                   # a helper never breaks collection
             self.reader.log(f"разборщик: отчёт не собран ({e!r})", level="warn")

@@ -1,7 +1,7 @@
-"""ИИ-агент «Ремонтник якорей»: после обновления игры кнопки/надписи чуть меняются, и картинка-якорь перестаёт
-совпадать точно. Ремонтник на незнакомом экране ищет якорь, который «почти совпал» (похож, но не точно или
-немного сдвинулся), вырезает новую картинку из текущего экрана и присылает вам в приложение «было / стало».
-Заменяет картинку только после вашего «Принять» (старая сохраняется в anchors/_backup).
+"""AI agent "Anchor Fixer": after a game update buttons/captions change a little, and an anchor picture stops
+matching exactly. On an unfamiliar screen the Anchor Fixer looks for an anchor that "almost matched" (similar but not exact or
+slightly shifted), cuts a new picture from the current screen and sends you "was / now" in the app.
+It replaces the picture only after your "Accept" (the old one is kept in anchors/_backup).
 """
 import json
 import os
@@ -16,12 +16,12 @@ from . import safedel
 from . import vision
 from .ai import thumb_b64
 
-NEAR = 0.80          # доля пикселей картинки, совпавших с ослабленным допуском, - «почти совпал»
-EVERY_SEC = 6 * 3600  # одно предложение по одному якорю не чаще раза в 6 часов
+NEAR = 0.80          # fraction of the picture's pixels matched with a relaxed tolerance - "almost matched"
+EVERY_SEC = 6 * 3600  # one proposal per anchor at most once per 6 hours
 
 
 def near_match(a, scr, ex, ey, margin=80):
-    """(x, y, доля) лучшего «почти совпадения» якоря a около (ex, ey); None, если ничего похожего."""
+    """(x, y, fraction) of the best "near match" of anchor a around (ex, ey); None if nothing similar."""
     if not len(a.py):
         return None
     tol = a.tol * 1.6
@@ -36,7 +36,7 @@ def near_match(a, scr, ex, ey, margin=80):
     pick = rng.choice(len(a.py), min(300, len(a.py)), replace=False)
     py, px, vals = a.py[pick], a.px[pick], a.vals[pick]
     best = (0.0, 0, 0)
-    # грубо (шаг 2, 60 точек) - быстро, потом точно вокруг лучшего места: процессор занят доли секунды, а не секунды
+    # coarse (step 2, 60 points) - fast, then precise around the best place: the CPU is busy for fractions of a second, not seconds
     q = rng.choice(len(py), min(60, len(py)), replace=False)
     for Y in range(y0, y1 + 1, 2):
         for X in range(x0, x1 + 1, 2):
@@ -47,7 +47,7 @@ def near_match(a, scr, ex, ey, margin=80):
         return None
     _, cx, cy = best
     frac, X, Y = 0.0, cx, cy
-    for dy in range(-3, 4):        # уточнение до пикселя по 300 точкам (вокруг найденного места)
+    for dy in range(-3, 4):        # refinement to the pixel by 300 points (around the found place)
         for dx in range(-3, 4):
             xx, yy = cx + dx, cy + dy
             if 0 <= xx <= scr.w - a.w and 0 <= yy <= scr.h - a.h:
@@ -60,7 +60,7 @@ def near_match(a, scr, ex, ey, margin=80):
 class AnchorFixer:
     def __init__(self, base, games, api, log, notify, win, verify=None):
         self.base, self.games, self.api, self.log, self.notify, self.win = base, games, api, log, notify, win
-        self.verify = verify          # Тестировщик: после замены картинки - сразу проверка сохранённых экранов
+        self.verify = verify          # Tester: after replacing a picture - an immediate check of the saved screens
         self.root = os.path.join(base, "anchors")
         self.prop = os.path.join(self.root, "_proposed")
         self.state_path = os.path.join(base, "anchor_fixer.json")
@@ -78,7 +78,7 @@ class AnchorFixer:
             json.dump(st, f, ensure_ascii=False, indent=1)
 
     def on_unknown(self, g, c, h, scr):
-        """Экран не узнан: ищем «почти совпавший» якорь этой игры. Предложение - в приложение. Ничего не нажимает."""
+        """Screen not recognised: look for an "almost matched" anchor of this game. The proposal goes to the app. Presses nothing."""
         apos, _ = g.frame(self.win, h)
         cands = []
         for name in g.order:
@@ -87,7 +87,7 @@ class AnchorFixer:
                 continue
             ex, ey = apos(a)
             if a.find(scr, ex, ey, 40):
-                return None                  # что-то узнаётся точно - чинить нечего
+                return None                  # something is recognised exactly - nothing to repair
             r = near_match(a, scr, ex, ey)
             if r and r[2] >= NEAR:
                 cands.append((r[2], name, a, r[0], r[1], ex, ey))
@@ -105,13 +105,13 @@ class AnchorFixer:
             return None
         new = np.clip(new, 0, 255).astype(np.uint8)
         old = np.array(Image.open(os.path.join(g.anchors_dir, name + ".png")).convert("RGB"))
-        if a.tb:                                  # якорь «по ярким пикселям»: фон остаётся чёрным, как в старой картинке
+        if a.tb:                                  # "bright pixels" anchor: the background stays black as in the old picture
             new = np.where((old.sum(axis=2) > 0)[:, :, None], new, 0).astype(np.uint8)
         d = os.path.join(self.prop, g.id)
         os.makedirs(d, exist_ok=True)
         p_new = os.path.join(d, name + ".png")
         Image.fromarray(new).save(p_new)
-        # картинка для вас: было | стало, увеличено
+        # picture for you: was | now, enlarged
         k = max(1, min(4, 360 // max(a.w, a.h)))
         pair = Image.new("RGB", (a.w * 2 * k + 12, a.h * k), (40, 40, 40))
         pair.paste(Image.fromarray(old).resize((a.w * k, a.h * k), Image.NEAREST), (0, 0))
@@ -139,7 +139,7 @@ class AnchorFixer:
         return rid
 
     def poll(self):
-        """Ваши ответы из приложения: «Принять» - заменить картинку (старую в _backup), «Не менять» - удалить предложение."""
+        """Your answers from the app: "Accept" - replace the picture (old one into _backup), "Keep" - delete the proposal."""
         st = self._st()
         left = []
         for p in st["pending"]:
@@ -185,11 +185,11 @@ class AnchorFixer:
                 out.append(ln)
             with open(ini, "w", encoding="utf-8") as f:
                 f.write("\n".join(out) + "\n")
-        if g:                                     # подхватываем сразу, без перезапуска агента
+        if g:                                     # picked up at once, without restarting the agent
             g.anchors = vision.load_anchors(folder)
         if self.verify:
             bad = [r for r in self.verify() if r[1] != r[2]]
-            if bad:                               # новая картинка сломала узнавание других экранов - откат
+            if bad:                               # the new picture broke recognition of other screens - rollback
                 shutil.copy2(bk_png, dst)
                 with open(ini, "w", encoding="utf-8") as f:
                     f.write(ini_old)

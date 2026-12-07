@@ -1,4 +1,4 @@
-"""RF: своя раскладка экрана (plugins/rf/layout.yaml) - инвентарь, значок и окно события, доска розыгрыша."""
+"""RF: its own screen layout (plugins/rf/layout.yaml) - inventory, event icon and window, raffle board."""
 from core.layout import _tup, game
 
 _G = game("rf")

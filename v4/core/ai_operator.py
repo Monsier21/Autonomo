@@ -1,17 +1,17 @@
-"""ИИ-агент «Оператор»: что делать на незнакомом экране игры (не узнан ни по картинке, ни по тексту).
+"""AI agent "Operator": what to do on an unfamiliar game screen (not recognised by picture or by text).
 
-Безопасность (код, а не совесть нейросети):
-  * Нажимать можно ТОЛЬКО кнопки из белого списка (ОК, Закрыть, Принять, Продолжить, Воскреснуть...).
-  * «Подтвердить/Да/Получить...» - только если на всём экране нет слов о трате, цене, предметах, улучшении,
-    обмене, удалении, выходе. Если такие слова есть - разрешены только «Отмена/Нет/Закрыть».
-  * Esc в играх не нажимается (он открывает меню игры с «Выходом»).
-Обучение:
-  * Ваши ответы из приложения (уровень «Предлагает») - сразу память на этот экран.
-  * Правило «на экране текст -> кнопка» сохраняется в приложении, когда нажатие помогло (за 30 с агент узнал
-    следующий экран); работать само правило начинает после 2 удачных применений. Всё видно и удаляется в
-    приложении («Чему научились»).
-  * Признак экрана - две разные строки текста (по одной короткой строке легко спутать экраны).
-  * Нажатие, после которого окно провалилось, запоминается как ошибка и попадает в подсказку нейросети.
+Safety (code, not the neural network's conscience):
+  * ONLY buttons from the whitelist may be pressed (OK, Close, Accept, Continue, Resurrect...).
+  * "Confirm/Yes/Receive..." - only if the whole screen has no words about spending, price, items, upgrading,
+    exchange, deletion, exit. If such words exist - only "Cancel/No/Close" are allowed.
+  * Esc is not pressed in games (it opens the game menu with "Exit").
+Learning:
+  * Your answers from the app ("Suggest" level) - at once memory for this screen.
+  * A "screen text -> button" rule is saved in the app when the press helped (within 30 s the agent recognised
+    the next screen); the rule starts working by itself after 2 successful uses. Everything is visible and removable in
+    the app ("What we learned").
+  * The screen's feature is two different text lines (screens are easily confused by a single short line).
+  * A press after which the window crashed is remembered as a mistake and goes into the neural network's prompt.
 """
 import json
 import os
@@ -21,19 +21,19 @@ import time
 from .layout import LOG_TITLE
 from .ai import AiAgent, dhash, thumb_b64
 
-# нажимать можно только такие кнопки (текст кнопки целиком, без регистра)
+# only these buttons may be pressed (the whole button text, case-insensitive)
 ALLOW = ("ок", "ok", "закрыть", "принять", "принять штраф смерти", "продолжить", "далее", "понятно", "воскреснуть",
          "возродиться", "возродиться на месте", "возродиться в деревне", "отмена", "нет", "позже", "пропустить",
          "повторить", "переподключиться", "подключиться", "войти", "в игру", "начать игру", "коснитесь экрана")
-# эти - только если на экране нет «опасных» слов
+# these - only if the screen has no "dangerous" words
 ALLOW_IF_SAFE = ("подтвердить", "да", "согласен", "применить", "получить", "забрать")
 SAFE_ANSWERS = ("отмена", "нет", "закрыть", "позже")
-# опасные слова на ЭКРАНЕ (не только на кнопке): трата, цена, предметы, удаление, выход
+# dangerous words on the SCREEN (not only on the button): spending, price, items, deletion, exit
 SCREEN_DANGER = ("куп", "покуп", "оплат", "приобр", "пополн", "магазин", "цена", "стоимост", "потрат", "списан",
                  "использовать", "улучш", "усилен", "обмен", "распыл", "продать", "продаж", "удал", "выход", "выйти",
                  "разлогин", "войти через другой", "другую учетную", "алмаз", "кристалл", "подписк", "пакет", "акци",
                  "store", "shop", "₽", "$", "€")
-# опасные слова на самой кнопке - никогда
+# dangerous words on the button itself - never
 BLOCK = SCREEN_DANGER + ("сменить персонажа", "выбор персонажа", "завершить игру", "закрыть игру", "отвяз", "logout",
                          "delete")
 
@@ -64,7 +64,7 @@ def screen_danger(full):
 
 
 def allowed(button, full):
-    """Можно ли нажать эту кнопку на этом экране."""
+    """Whether this button may be pressed on this screen."""
     b = _norm(button).strip(" .!")
     if blocked(b):
         return False
@@ -81,15 +81,15 @@ class Operator:
         self.log = log
         self.ctx = ctx
         self.notify = notify
-        self.quiet = quiet or (lambda: False)          # ночь: вопрос оставляем в приложении, не ждём
+        self.quiet = quiet or (lambda: False)          # night: leave the question in the app, do not wait
         self.agent = AiAgent("operator", "Оператор", ACTIONS, ai, api, log, role=ROLE)
         self.api = api
         self.bad_path = os.path.join(base, "ai_bad.json")
-        self.last = {}            # (игра, клиент) -> время последней попытки
-        self.pending = {}         # (игра, клиент) -> нажатие, результат которого ещё не известен
+        self.last = {}            # (game, client) -> time of the last attempt
+        self.pending = {}         # (game, client) -> a press whose result is not yet known
         self._rules, self._rules_t = [], 0.0
 
-    # --- правила (хранятся в приложении)
+    # --- rules (stored in the app)
     def rules(self):
         if time.time() - self._rules_t > 60 and self.api:
             r = self.api._req("GET", "/api/agent/ai/rules")
@@ -113,7 +113,7 @@ class Operator:
             return []
 
     def seen(self, game, c, state):
-        """Движок узнал экран после действия Оператора. «Помогло» - только если это случилось в течение 30 с."""
+        """The engine recognised the screen after the Operator's action. "Helped" - only if it happened within 30 s."""
         p = self.pending.pop((game.id, c), None)
         if not p or time.time() - p["t"] > 30 or not p.get("trigger"):
             return
@@ -133,7 +133,7 @@ class Operator:
             json.dump(bad, f, ensure_ascii=False, indent=1)
         self.log(f"ИИ Оператор: нажатие «{p['button']}» не помогло - запомнил как ошибку", level="warn")
 
-    # --- текст экрана с координатами
+    # --- screen text with coordinates
     def lines(self, h, scr):
         ocr = self.ctx.ocr
         if not (ocr and ocr.available):
@@ -148,7 +148,7 @@ class Operator:
 
     @staticmethod
     def _trigger(lines, button):
-        """Признак экрана: две самые длинные разные строки без цифр (не сама кнопка), через « | »."""
+        """Screen feature: the two longest different lines without digits (not the button itself), joined with " | "."""
         c = []
         for l in lines:
             t = _norm(l["text"])
@@ -172,7 +172,7 @@ class Operator:
             return None
 
     def apply(self, ans, ls, game, c, who, key, full, src):
-        """Выполнить ответ (ваш, из памяти, правила или нейросети) - только через проверку allowed()."""
+        """Execute the answer (yours, from memory, a rule or the neural network) - only through the allowed() check."""
         act = (ans or {}).get("action")
         if act == "click":
             btn = self._find(ls, ans.get("args"))
@@ -197,7 +197,7 @@ class Operator:
         return False
 
     def handle(self, game, c, h, scr):
-        """Вызывается движком, когда экран не узнан. True - что-то сделали (движок смотрит экран заново)."""
+        """Called by the engine when the screen is not recognised. True - something was done (the engine looks at the screen again)."""
         key = (game.id, c)
         if time.time() - self.last.get(key, 0) < 25:
             return False
@@ -207,15 +207,15 @@ class Operator:
             return False
         full = _norm(" ".join(l["text"] for l in ls))
         who = f"{game.title} клиент {c}"
-        # 1. рабочее правило
+        # 1. a working rule
         for r in self.rules():
             if r.get("active") and r["game"] == game.id and self._match(r["trigger"], full):
                 return self.apply({"action": "click", "args": {"text": r["button"]}}, ls, game, c, who, key, full,
                                   f"правило: «{r['trigger'][:50]}»")
-        # 2. режим обучения «Предлагает» - спросить вас
+        # 2. "Suggest" learning mode - ask you
         if self.agent.level() == "suggest":
             return self.ask_human(game, c, h, scr, ls, full, who, key)
-        # 3. нейросеть (уровень «Сам»/«Наблюдает»)
+        # 3. the neural network ("Self"/"Observe" level)
         x, y, w, hh = self.ctx.win.rect(h)
         img = scr.pil(x, y, w, hh)
         listing = "\n".join(f"{i}: {l['text']}" for i, l in enumerate(ls))
@@ -232,7 +232,7 @@ class Operator:
             return False
         return self.apply({"action": d.action, "args": d.args}, ls, game, c, who, key, full, d.why or d.source)
 
-    # ---------- режим обучения: спросить человека ----------
+    # ---------- learning mode: ask a human ----------
     def ask_human(self, game, c, h, scr, ls, full, who, key):
         x, y, w, hh = self.ctx.win.rect(h)
         img = scr.pil(x, y, w, hh)
@@ -244,7 +244,7 @@ class Operator:
                 ans = None
             if ans:
                 return self.apply(ans, ls, game, c, who, key, full, "как вы ответили в прошлый раз")
-        # варианты: только кнопки, которые вообще можно нажать на этом экране, + «подождать»
+        # options: only buttons that can be pressed on this screen at all, + "wait"
         opts, seen = [], set()
         for l in ls:
             t = l["text"].strip()
@@ -252,14 +252,14 @@ class Operator:
                 seen.add(_norm(t))
                 opts.append({"id": f"b{len(opts)}", "label": f"Нажать «{t}»", "action": "click", "args": {"text": t}})
         if not opts:
-            # нажать на экране нечего (загрузка, зависание, вылет игры) - спрашивать вас бессмысленно, просто ждём;
-            # зависшее/вылетевшее окно движок сам перезапустит
+            # nothing to press on the screen (loading, freeze, game crash) - asking you is pointless, just wait;
+            # a frozen/crashed window is restarted by the engine itself
             self.log(f"ИИ Оператор: {who} - на экране нет кнопок, которые можно нажать - жду без вопроса")
             self.last[key] = time.time() + 60
             return False
         only = opts[0]["args"]["text"] if len(opts) == 1 else ""
         if only and _norm(only).strip(" .!") in ALLOW and not screen_danger(full):
-            # единственная безопасная кнопка (ОК/Закрыть/Принять...) - выбор очевиден, не дёргаем вас
+            # the only safe button (OK/Close/Accept...) - the choice is obvious, we do not bother you
             return self.apply(opts[0], ls, game, c, who, key, full, "единственная безопасная кнопка")
         opts = opts[:10] + [{"id": "wait", "label": "Подождать (идёт загрузка / не трогать)", "action": "wait", "args": {}}]
         sug, why = "wait", ""
@@ -293,7 +293,7 @@ class Operator:
             self.log(f"ИИ Оператор: {who} - не смог отправить вопрос в приложение", level="warn")
             return False
         if night:
-            # ночью вас не ждём: окно не трогаем, вопрос остаётся в приложении - ваш ответ применится в следующий раз
+            # at night we do not wait for you: the window is not touched, the question stays in the app - your answer applies next time
             self.log(f"ИИ Оператор: {who} - незнакомый экран ночью: вопрос оставил в приложении, окно не трогаю")
             self.last[key] = time.time() + 600
             return False

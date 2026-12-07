@@ -1,17 +1,17 @@
-"""Общие функции для всех прогонов (цикл, Сборщик, алмазы, офлайн): одно место вместо копий в каждом файле.
+"""Common functions for all runs (cycle, Collector, diamonds, offline): one place instead of copies in every file.
 
-Правило: если вещь нужна больше чем одному прогону - она живёт ЗДЕСЬ, а файлы её вызывают. Карта: FEATURES.md.
-  * nick_key / NickMap - один аккаунт под любым написанием («Мұха» = «Муха»), в том числе в файлах памяти;
-  * wait_until - ждать условие ВРЕМЕНЕМ, а не числом кругов (число кругов ломается, когда меняем паузы);
-  * is_sleep_text / sleep_screen - спящий экран игры;
-  * TUNING - темп (паузы, наведение, ожидание списка): правится в config.ini [speed], без правок кода."""
+The rule: if a thing is needed by more than one run, it lives HERE and the files call it. Map: FEATURES.md.
+  * nick_key / NickMap - one account under any spelling (look-alike letters), including in memory files;
+  * wait_until - wait for a condition by TIME, not by a number of rounds (a number of rounds breaks when we change the pauses);
+  * is_sleep_text / sleep_screen - a game's sleeping screen;
+  * TUNING - pace (pauses, hover, list wait): edited in config.ini [speed], with no code changes."""
 import time
 
 from .layout import GAMES
 from .errors import Stopped
 
-# Ники в заголовках окон часто «стилизованы»: казахские и латинские буквы-двойники, цифры вместо букв (Мұха, Өтто, 06aHa).
-# Приводим и ник из приложения, и ник из заголовка к одному «скелету» - так они сравниваются надёжно.
+# Nicks in window titles are often "stylised": Kazakh and Latin look-alike letters, digits instead of letters (e.g. a Kazakh "ұ" for "у", "0" for "o").
+# We bring both the nick from the app and the nick from the title to one "skeleton" - this way they compare reliably.
 _LOOK = str.maketrans({
     "ұ": "у", "ү": "у", "ө": "о", "і": "и", "қ": "к", "ғ": "г", "ң": "н", "ә": "а", "һ": "х", "ё": "е", "й": "и",
     "a": "а", "e": "е", "o": "о", "p": "р", "c": "с", "x": "х", "y": "у", "k": "к", "m": "м", "t": "т", "h": "н",
@@ -23,7 +23,7 @@ def nick_key(s):
 
 
 def _norm_key(k):
-    """'l2m|Мұха' -> 'l2m|мух..' ; 'Мұха' -> 'мух..' (префикс игры до « | » сохраняем как есть)."""
+    """'l2m|Nick' -> 'l2m|nick-skeleton' ; 'Nick' -> 'nick-skeleton' (the game prefix before " | " is kept as is)."""
     k = str(k)
     if "|" in k:
         g, n = k.split("|", 1)
@@ -32,8 +32,8 @@ def _norm_key(k):
 
 
 class NickMap(dict):
-    """Словарь «ник -> запись» для файлов памяти: ключ находится по нормализованному нику, а не буква в букву.
-    Файл, записанный раньше под «Мұха», находится и по «Муха» (и наоборот); новые ключи пишутся как переданы."""
+    """A "nick -> record" dict for memory files: the key is found by the normalised nick, not letter for letter.
+        A file written earlier under one spelling is found by the other spelling (and vice versa); new keys are written as passed."""
 
     def _k(self, key):
         if dict.__contains__(self, key):
@@ -64,8 +64,8 @@ class NickMap(dict):
 
 
 def wait_until(log, cond, timeout, step=0.3, cat=None):
-    """Ждать, пока cond() станет истиной, не дольше timeout секунд. True - дождались. Терпение задаётся ВРЕМЕНЕМ:
-    паузы между проверками можно менять, не меняя, сколько агент готов ждать."""
+    """Wait until cond() becomes true, no longer than timeout seconds. True - waited successfully. Patience is set by TIME:
+        the pauses between checks can be changed without changing how long the agent is ready to wait."""
     t0 = time.time()
     while True:
         try:
@@ -84,14 +84,14 @@ def wait_until(log, cond, timeout, step=0.3, cat=None):
 
 
 def is_sleep_text(t):
-    """Текст экрана - «Проведите по центру…» (спящий режим / энергосбережение), в любом из трёх прогонов."""
+    """Screen text - "Swipe across the centre…" (sleep mode / energy saving), in any of the three runs."""
     t = " ".join((t or "").lower().split())
     return "проведите" in t and any(k in t for k in ("энергосбережени", "спящего режима", "экономии энергии"))
 
 
 def sleep_screen(ctx, game, win, h, kind, grab_pil=None):
-    """Спящий экран, который не «почти чёрный» (Vampir: шар и яркая линия по центру): по картинке-якорю игры или по
-    тексту. Одно определение для Сборщика и чтения алмазов."""
+    """A sleeping screen that is not "almost black" (Vampir: a ball and a bright line in the centre): by the game's anchor picture or by
+        text. One definition for the Collector and diamond reading."""
     try:
         from autonomo import plugins
         names = [n for n in (plugins.get(kind).sleep_anchors if kind in GAMES else ()) if n in game.anchors]
@@ -106,7 +106,7 @@ def sleep_screen(ctx, game, win, h, kind, grab_pil=None):
     return False
 
 
-# темп: переехал в autonomo/platform/tuning.py - тот же словарь
+# pace: moved to autonomo/platform/tuning.py - the same dict
 from autonomo.platform.tuning import TUNING, configure  # noqa: E402,F401
 
 

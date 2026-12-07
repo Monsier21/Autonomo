@@ -1,9 +1,9 @@
-"""Снимки распознавания текста: случаи, где агент прочитал подписи не так («почт а» вместо «Почта»).
+"""Text recognition snapshots: cases where the agent read the captions wrongly ("почт а" instead of "Почта").
 
-Сборщик сохраняет такой случай сам (картинка без сжатия + что прочитано + какие подписи ожидались) в
-training/ocr_cases/. Тестировщик после каждого обновления агента заново распознаёт эти снимки на ПК (тем же
-распознаванием Windows) и проверяет, что все ожидаемые подписи находятся. Тесты Claude проверяют то же по
-сохранённому тексту (что разбор строк выдерживает такие разрывы)."""
+The Collector saves such a case itself (an uncompressed picture + what was read + which captions were expected) in
+training/ocr_cases/. After each agent update the Tester recognises these snapshots again on the PC (with the same
+Windows recognition) and checks that all expected captions are found. Claude's tests check the same on the
+saved text (that line parsing survives such breaks)."""
 import glob
 import json
 import os
@@ -11,7 +11,7 @@ import time
 
 from . import safedel
 
-KEEP = 30                                    # случаев на игру и вид
+KEEP = 30                                    # cases per game and kind
 
 
 def root(base):
@@ -23,7 +23,7 @@ def nospace(lines):
 
 
 def check_lines(lines, expect):
-    """Подписи, которые на снимке ЕСТЬ (буквы подряд в тексте), но разбор их не находит; и которых нет вовсе."""
+    """Captions that ARE on the snapshot (letters in a row in the text) but the parsing does not find them; and those that are not there at all."""
     from .collector import Collector
     txt = nospace(lines)
     found = {h[3] for h in Collector.phrase(lines, tuple(expect))}
@@ -33,7 +33,7 @@ def check_lines(lines, expect):
 
 
 def save_case(base, game, kind, img, lines, offset, expect, scale, why=""):
-    """img - PIL картинка области (без сжатия), lines - прочитанное (экранные координаты), offset - левый верх области."""
+    """img - PIL picture of the area (uncompressed), lines - what was read (screen coordinates), offset - the top-left of the area."""
     d = root(base)
     os.makedirs(d, exist_ok=True)
     name = f"{game}_{kind}_{time.strftime('%Y%m%d_%H%M%S')}"
@@ -68,7 +68,7 @@ def load_cases(base):
 
 
 def check_cases(base, ocr):
-    """На ПК: заново распознать каждый снимок и проверить подписи. [(случай, не разобраны, нет вовсе)]."""
+    """On the PC: re-recognise every snapshot and check the captions. [(case, not parsed, not found at all)]."""
     from PIL import Image
     from .collector import _n
     res = []

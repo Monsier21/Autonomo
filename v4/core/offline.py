@@ -1,15 +1,15 @@
-"""Офлайн-кач: окно аккаунта закрыто намеренно - игра фармит без окна (L2M 12 ч, RF и Vampir 8 ч).
+"""Offline farming: the account's window is closed on purpose - the game farms without a window (L2M 12 h, RF and Vampir 8 h).
 
-Пока аккаунт «в офлайне», агент его не открывает (полный цикл, проверка, сторож), не читает его алмазы и не
-считает сбоем. Когда срок выходит (или вы нажали «вернуть» в приложении) - агент сам запускает проверку,
-и окно открывается как после вылета.
+While an account is "offline" the agent does not open it (full cycle, check, watchdog), does not read its diamonds and does not
+count it as a failure. When the term ends (or you pressed "return" in the app) the agent starts a check itself,
+and the window opens as after a crash.
 
-Как аккаунт попадает в офлайн:
-  1) сами: окно пропало, агент в это время ничего не делал, а вы работали за ПК (мышь/клавиатура) -
-     значит закрыли вы. Офлайн ставится сразу, в приложении вопрос «офлайн или это вылет?»;
-     окно пропало, пока вас не было за ПК - это вылет, агент поднимет его проверкой, как раньше;
-  2) кнопкой «Закрытые окна → в офлайн» (трей и приложение): все окна, которых сейчас нет, - в офлайн;
-  3) в приложении у аккаунта: «💤 офлайн N ч» / «вернуть».
+How an account gets offline:
+  1) by itself: the window vanished, the agent was doing nothing at that time, and you were working at the PC (mouse/keyboard) -
+     so you closed it. Offline is set at once, the app asks "offline or a crash?";
+     the window vanished while you were away from the PC - a crash, the agent brings it up with a check as before;
+  2) the "Closed windows → offline" button (tray and app): all windows that are absent now go offline;
+  3) in the app on the account: "💤 offline N h" / "return".
 """
 import ctypes
 import re
@@ -20,7 +20,7 @@ from .layout import GAMES
 
 
 def user_idle_sec():
-    """Сколько секунд не было ввода мыши/клавиатуры (GetLastInputInfo)."""
+    """How many seconds there has been no mouse/keyboard input (GetLastInputInfo)."""
     class LII(ctypes.Structure):
         _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
     try:
@@ -37,22 +37,22 @@ class OfflineWatch:
     def __init__(self, runner, registry, api, log, notify, submit, busy, hours, idle=user_idle_sec):
         self.r, self.reg, self.api, self.log = runner, registry, api, log
         self.notify, self.submit, self.busy = notify, submit, busy
-        self.hours = hours                  # {игра: часы}
+        self.hours = hours                  # {game: hours}
         self.idle = idle
-        self.seen = {}                      # (g, ник) -> окно было в прошлый раз
-        self.off_before = None              # {(g, ник)} в офлайне в прошлый раз
-        self.pending = []                   # вопросы в приложении: [{"id", "g", "nick"}]
+        self.seen = {}                      # (g, nick) -> the window existed last time
+        self.off_before = None              # {(g, nick)} offline last time
+        self.pending = []                   # questions in the app: [{"id", "g", "nick"}]
         self.busy_end = 0.0
-        self.cleared = {}                   # (g, ник) -> когда сняли отметку «офлайн кончился»
-        self.lost = {}                      # (g, ник) -> когда окно пропало, пока агент был занят
+        self.cleared = {}                   # (g, nick) -> when the "offline ended" mark was removed
+        self.lost = {}                      # (g, nick) -> when the window vanished while the agent was busy
 
-    # ---------- есть ли окно аккаунта ----------
+    # ---------- is the account's window there ----------
     def present(self, g, nick, slot):
-        """True/False - окно есть/нет; None - не знаем (игра без ника в заголовке и без записи в карте запуска)."""
+        """True/False - the window exists/not; None - unknown (a game without a nick in the title and with no entry in the launch map)."""
         ws = self.r.raw_clients(g)
         if not self.r.plugin(g).title_has_nick:
             if slot not in (1, 2):
-                return None                  # «открываю сам» без ника в заголовке - не различить
+                return None                  # "I open it myself" without a nick in the title - cannot be told apart
             h = self.r.map_window(g, nick, ws)
             if h:
                 return True
@@ -81,19 +81,19 @@ class OfflineWatch:
     def until_text(self, u):
         return time.strftime("%H:%M", time.localtime(u))
 
-    # ---------- офлайн ----------
+    # ---------- offline ----------
     def put(self, g, nick, why):
         h = self.hours.get(g, 8)
         left = self.reg.offline_left(g, nick) if hasattr(self.reg, "offline_left") else None
         if left:
-            h = left / 60                       # точное время с экрана игры, а не примерное
+            h = left / 60                       # the exact time from the game screen, not an approximate one
             why += f", запас по игре {left // 60} ч {left % 60} мин"
         u = self.reg.set_offline(g, nick, h, why)
         self.log(f"офлайн-кач: {self.r.short(g)} {nick} - {why}, не открываю до {self.until_text(u)}")
         return u
 
     def mark_closed(self, source="кнопка"):
-        """«Закрытые окна → в офлайн»: всем включённым аккаунтам, чьих окон сейчас нет. -> [(g, ник, до)]."""
+        """"Closed windows → offline": for all enabled accounts whose windows are absent now. -> [(g, nick, until)]."""
         out = []
         for g, nick, slot in self.accounts():
             if self.reg.is_off(g, nick):
@@ -110,7 +110,7 @@ class OfflineWatch:
         return out
 
     def ask(self, g, nick, u):
-        """Вопрос в приложении: правильно ли агент понял, что окно закрыли вы."""
+        """A question in the app: did the agent understand correctly that you closed the window."""
         if not self.api:
             return
         h = self.hours.get(g, 8)
@@ -140,12 +140,12 @@ class OfflineWatch:
                 self.submit("check", "вы ответили: это вылет")
         self.pending = left
 
-    # ---------- раз в 15 с ----------
-    # ---------- точное время офлайна из окна игры, когда вы сами уходите в офлайн ----------
-    # RF «Выйти из игры?»: «Время режима вне игры 12:56:24»; Vampir «Автономный режим»: «Осталось 4 ч. 54 мин.»;
-    # L2M экономия энергии: «Осталось 9 ч. 18 мин.» (это окно читает и сам агент при укладке)
+    # ---------- every 15 s ----------
+    # ---------- exact offline time from the game window when you go offline yourself ----------
+    # RF "Exit the game?": "Offline mode time 12:56:24"; Vampir "Offline mode": "Remaining 4 h. 54 min.";
+    # L2M energy saving: "Remaining 9 h. 18 min." (the agent itself also reads this window when putting to sleep)
     LEFT_RE = [
-        (re.compile(r"режима вне игры.{0,15}?(\d{1,2})\s?[:.]\s?(\d{2})\s?[:.]\s?(\d{2})"), "hms"),   # 07.12: значок часов читается как «8»/«х» перед временем
+        (re.compile(r"режима вне игры.{0,15}?(\d{1,2})\s?[:.]\s?(\d{2})\s?[:.]\s?(\d{2})"), "hms"),   # 07.12: the clock icon is read as "8"/"x" before the time
         (re.compile(r"осталось[:\s]*(?:(\d{1,2})\s*ч\.?)?\s*(?:(\d{1,2})\s*мин)?"), "hm"),
     ]
 
@@ -156,21 +156,21 @@ class OfflineWatch:
                 if m:
                     return int(m.group(1)) * 60 + int(m.group(2))
                 continue
-            # 07.12 Vampir: на экране сна два «Осталось»: время подземелья «(Осталось 44 мин. 36 с.)» и запас офлайна
-            # «Осталось 4 ч. 25 мин.». Таймер с секундами - не офлайн; из остальных берём тот, где есть часы
+            # 07.12 Vampir: the sleep screen has two "Remaining": the dungeon time "(Remaining 44 min. 36 s.)" and the offline reserve
+            # "Remaining 4 h. 25 min.". A timer with seconds is not offline; of the rest we take the one that has hours
             cands = []
             for m in rx.finditer(txt):
                 if not (m.group(1) or m.group(2)):
                     continue
                 if re.match(r"[.\s]*\d{1,2}\s*с\b", txt[m.end():m.end() + 8]):
-                    continue                                   # «... мин. 36 с.» - таймер подземелья
+                    continue                                   # "... min. 36 s." - the dungeon timer
                 cands.append((1 if m.group(1) else 0, int(m.group(1) or 0) * 60 + int(m.group(2) or 0)))
             if cands:
                 return sorted(cands, key=lambda c: -c[0])[0][1]
         return None
 
     def nick_of(self, g, h):
-        """Аккаунт окна: L2M/Vampir - ник в заголовке; без ника в заголовке - по карте запуска."""
+        """Account of a window: L2M/Vampir - the nick in the title; with no nick in the title - by the launch map."""
         if self.r.plugin(g).title_has_nick:
             return self.r.win_nick(g, h)
         ws = self.r.raw_clients(g)
@@ -180,7 +180,7 @@ class OfflineWatch:
         return None
 
     def watch_dialog(self):
-        """Вы за ПК и на переднем плане окно игры: если на нём окно ухода в офлайн - запомнить точное время."""
+        """You are at the PC and a game window is in the foreground: if it shows the go-offline window - remember the exact time."""
         try:
             import ctypes
             h = ctypes.windll.user32.GetForegroundWindow()
@@ -191,7 +191,7 @@ class OfflineWatch:
         if not g or not (ocr and ocr.available):
             return
         x, y, w, hh = self.r.win.rect(h)
-        # окно-вопрос по центру: узкая полоса - распознавание быстрое (~0,1 с)
+        # a question window in the centre: a narrow strip - recognition is fast (~0.1 s)
         pil = self.r.ctx.grab().pil(x + int(w * 0.28), y + int(hh * 0.30), int(w * 0.44), int(hh * 0.36))
         txt = " ".join(l["text"] for l in ocr.read(pil)).lower().replace("ё", "е")
         if not any(k in txt for k in ("вне игры", "автономн", "без подключения")):
@@ -211,7 +211,7 @@ class OfflineWatch:
         if b:
             self.busy_end = now
 
-        quiet_agent = not b and now - self.busy_end > 90      # агент сам ничего не закрывал и не запускал
+        quiet_agent = not b and now - self.busy_end > 90      # the agent itself closed and launched nothing
         user_here = self.idle() < 180
         off_now = set()
         for g, nick, slot in self.accounts():
@@ -227,11 +227,11 @@ class OfflineWatch:
             if p:
                 self.lost.pop(key, None)
             elif was and not quiet_agent:
-                # 29.11: окно пропало, пока агент занят (прогон/проверка) или <90 с после него - раньше это молча
-                # терялось (seen уже False) и приложение офлайна так и не видело. Запоминаем и решаем, когда агент затихнет
+                # 29.11: the window vanished while the agent was busy (a run/check) or <90 s after it - before, this was silently
+                # lost (seen already False) and the offline app never saw it. We remember it and decide when the agent goes quiet
                 self.lost[key] = now
             elif not was and key in self.lost and quiet_agent and now - self.lost[key] < 3 * 3600:
-                was = True                                  # окно пропало раньше, чем мы могли решить - решаем сейчас
+                was = True                                  # the window vanished before we could decide - decide now
                 self.lost.pop(key, None)
             if was and not p and quiet_agent:
                 if user_here:
@@ -242,16 +242,16 @@ class OfflineWatch:
                 else:
                     self.log(f"офлайн-кач: {self.r.short(g)} {nick} - окно пропало, пока вас не было за ПК (вылет?)",
                              level="warn")
-        # офлайн закончился (или вы нажали «вернуть») - проверка откроет окна
+        # offline ended (or you pressed "return") - the check will open the windows
         if self.off_before is not None:
             back = [(g, n) for g, n in self.off_before - off_now]
-            # окно уже открыто (офлайн поставили и сразу вернули) - проверка не нужна, окна не трогаем
+            # the window is already open (offline was set and returned at once) - no check needed, the windows are not touched
             slots = {(g, n): sl for g, n, sl in self.accounts()}
             back = [(g, n) for g, n in back if self.present(g, n, slots.get((g, n))) is not True]
             if back:
                 names = ", ".join(f"{self.r.short(g)} {n}" for g, n in back)
-                # 30.11: сами окна больше не открываем - запуск только по вашей команде (раньше проверка откладывалась
-                # «вы за ПК», а в Telegram писало «открываю»)
+                # 30.11: we no longer open windows ourselves - launch only on your command (before, the check was postponed because
+                # "you are at the PC", while Telegram said "opening")
                 self.log(f"офлайн-кач: закончился у {names} - окна сами не открываю, запуск по вашей команде")
                 self.notify(f"⏰ Офлайн закончился\n{names}\nокна сами не открываю - запустите, когда нужно")
                 for g, n in back:
@@ -262,7 +262,7 @@ class OfflineWatch:
             self.poll_answers()
 
     def clear_ended(self, off_now, now):
-        """Офлайн закончился, а вы завели окно сами: снимаем красную отметку в приложении (поле offline_ended)."""
+        """Offline ended and you brought the window up yourself: remove the red mark in the app (the offline_ended field)."""
         for g, nick, slot in self.accounts():
             row = self.reg._row(g, nick)
             if not row or not row.get("offline_ended") or (g, nick) in off_now:
@@ -274,8 +274,8 @@ class OfflineWatch:
             self.log(f"офлайн-кач: {self.r.short(g)} {nick} - окно заведено, отметку «офлайн кончился» снял")
 
     def dialog_loop(self):
-        """Раз в 2 с, только пока вы за ПК, агент ничего не делает и на переднем плане окно игры:
-        окно ухода в офлайн открыто обычно несколько секунд - раз в 15 с его можно пропустить."""
+        """Every 2 s, only while you are at the PC, the agent does nothing and a game window is in the foreground:
+                the go-offline window is usually open for a few seconds - it may be missed once per 15 s."""
         while True:
             time.sleep(2)
             try:
@@ -300,7 +300,7 @@ class OfflineWatch:
             time.sleep(15)
 
     def lines(self):
-        """Строки для итогов в Telegram: «💤 L2M до 01:16: 06aHa, 1715, Hanniba» (по игре и времени)."""
+        """Lines for the Telegram summaries: "💤 L2M until 01:16: <nick>, <nick>, <nick>" (by game and time)."""
         return self.group([(g, n, u) for g in GAMES for n, u in self.reg.offline(g).items()])
 
     def group(self, items):

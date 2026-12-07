@@ -1,9 +1,9 @@
-"""Справочник предметов по значкам: агент один раз узнаёт название предмета (подсказка по щелчку), запоминает значок -
-дальше узнаёт предмет по картинке, без щелчков (ваша идея 29.11: перебор клеток - нечеловеческое поведение).
+"""Item catalogue by icons: the agent learns an item's name once (a click tooltip), remembers the icon -
+afterwards it recognises the item by picture, without clicks (your idea 29.11: trying cell after cell is inhuman behaviour).
 
-Файлы: training/items/<игра>/index.json + значки 64x64 (png). Общий для всех аккаунтов игры.
-Совпадение - и сам значок (корреляция ≥ 0.93), и угол с меткой заточки «+N» (средняя разница < 18): иначе «+0» и «+1»
-одной вещи были бы неразличимы, а для алхимии это разные предметы."""
+Files: training/items/<game>/index.json + 64x64 icons (png). Shared by all accounts of the game.
+A match is both the icon itself (correlation ≥ 0.93) and the corner with the "+N" enhancement mark (mean difference < 18): otherwise "+0" and "+1"
+of one item would be indistinguishable, while for alchemy they are different items."""
 import json
 import re
 import os
@@ -15,7 +15,7 @@ from PIL import Image
 SIZE = 64
 NCC_MIN = 0.93
 CORNER_MAX = 18.0
-PAD = 6                      # допуск сдвига значка (px в шкале 64)
+PAD = 6                      # icon shift tolerance (px at the 64 scale)
 
 
 def _gray(a):
@@ -31,11 +31,11 @@ def _ncc(a, b):
 
 
 def _corner(a):
-    return a[int(SIZE * 0.66):, int(SIZE * 0.55):]           # правый нижний угол - метка «+N»
+    return a[int(SIZE * 0.66):, int(SIZE * 0.55):]           # bottom right corner - the "+N" mark
 
 
 def norm_name(name):
-    """Ключ предмета: без «+N», «(привяз.)», «(ивент)» - это признаки экземпляра, а не вида предмета."""
+    """Item key: without "+N", "(bound)", "(event)" - these are properties of an instance, not of the item kind."""
     n = re.sub(r"^\+\d+\s+", "", (name or "").strip().lower())
     n = re.sub(r"\s*\((привяз\.?|ивент)\)", "", n)
     return re.sub(r"\s+", " ", n).strip()
@@ -52,7 +52,7 @@ class ItemCatalog:
             self.items = []
         self._img = {}
         dirty = False
-        for it in self.items:                                # миграция: единый ключ без «(привяз.)», «+N»
+        for it in self.items:                                # migration: a single key without "(bound)", "+N"
             k = norm_name(it.get("name"))
             if k and k != it.get("name"):
                 it["name"] = k
@@ -62,7 +62,7 @@ class ItemCatalog:
 
     @staticmethod
     def icon(scr, cx, cy, half):
-        """Значок клетки (экранный кадр-массив, центр, полуразмер в пикселях кадра) -> 64x64 RGB."""
+        """Cell icon (screen frame array, centre, half-size in frame pixels) -> 64x64 RGB."""
         a = np.asarray(scr)
         H, W = a.shape[:2]
         x0, y0 = max(0, int(cx - half)), max(0, int(cy - half))
@@ -81,8 +81,8 @@ class ItemCatalog:
 
     @staticmethod
     def area(scr, cx, cy, half):
-        """Набор значков со сдвигом центра на -PAD..+PAD px кадра (шаг 2) - каждый ровно как icon(): 29.11 пересчёт
-        размера «с запасом» давал другую интерполяцию - ожерелье не узнавалось (сходство 0.90 вместо ~1)."""
+        """A set of icons with the centre shifted by -PAD..+PAD frame px (step 2) - each exactly like icon(): on 29.11 recomputing the
+                size "with a margin" gave different interpolation - a necklace was not recognised (similarity 0.90 instead of ~1)."""
         out = []
         for dy in range(-PAD, PAD + 1, 2):
             for dx in range(-PAD, PAD + 1, 2):
@@ -93,16 +93,16 @@ class ItemCatalog:
 
     @staticmethod
     def _nocorner(a):
-        """Значок без правого нижнего угла: там метка «+N» (заточка), а значок предмета от заточки не зависит."""
+        """An icon without the bottom right corner: there is the "+N" mark (enhancement), and an item's icon does not depend on the enhancement."""
         b = a.copy()
         b[int(SIZE * 0.55):, int(SIZE * 0.50):] = 0
         return b
 
     def match(self, ic):
-        """Название предмета по значку или None (не знаем / сомнительно / два разных предмета похожи).
-        ic - icon() или area() (набор сдвигов). Сравнение - БЕЗ угла с меткой «+N»: заточку агент читает отдельно
-        (метка и цвет), справочник отвечает только «что это за предмет». 29.11: серебряные «Пояс Цербера» и
-        «Бирюзовое кольцо» похожи - если второе имя почти так же вероятно, не угадываем (None -> подсказка)."""
+        """Item name by icon or None (unknown / doubtful / two different items look alike).
+                ic - icon() or area() (a set of shifts). The comparison is WITHOUT the corner with the "+N" mark: the agent reads the enhancement separately
+                (mark and colour), the catalogue answers only "what item this is". 29.11: the silver "Cerberus Belt" and
+                "Turquoise Ring" look alike - if the second name is almost as likely, we do not guess (None -> tooltip)."""
         if ic is None:
             return None
         wins = list(ic) if ic.ndim == 4 else [ic]
@@ -123,16 +123,16 @@ class ItemCatalog:
         if best < NCC_MIN:
             return None
         if len(ranked) > 1 and ranked[1][1] >= best - 0.015:
-            return None                                  # два РАЗНЫХ предмета почти неотличимы - узнаёт подсказка
+            return None                                  # two DIFFERENT items are almost indistinguishable - the tooltip recognises
         return best_name
 
     def rank(self, name):
-        """Ранг (цвет названия: blue/red/purple/green/grey) или None - ещё не знаем."""
+        """Rank (name colour: blue/red/purple/green/grey) or None - not known yet."""
         return next((it.get("rank") for it in self.items if it.get("name") == name and it.get("rank")
-                     and it.get("rank") != "other"), None)       # «other» - сбой замера цвета: считаем неизвестным, перемерим
+                     and it.get("rank") != "other"), None)       # "other" - a colour measurement failure: counted as unknown, re-measure
 
     def add(self, ic, name, rank=None):
-        """Запомнить значок с названием и рангом (если такой уже есть - счётчик и ранг)."""
+        """Remember an icon with a name and a rank (if one already exists - the counter and rank)."""
         if ic is None or not name:
             return
         name = norm_name(name)
@@ -141,8 +141,8 @@ class ItemCatalog:
             for it in self.items:
                 if it["name"] == name:
                     it["seen"] = it.get("seen", 0) + 1
-                    # 30.11: известный ранг одним чтением не перезаписываем (ошибка замера цвета красила синие в красные);
-                    # менять ранг можно только у записи без ранга или с «other»
+                    # 30.11: a known rank is not overwritten by a single reading (a colour measurement error painted blue ones red);
+                    # the rank may be changed only for a record without a rank or with "other"
                     if rank and it.get("rank") in (None, "other"):
                         it["rank"] = rank
             self._save()
@@ -158,8 +158,8 @@ class ItemCatalog:
         self._save()
 
     def forget(self, name):
-        """Вы отклонили предмет (ответ «не то») - название из справочника убираем: в следующий раз агент прочитает
-        подсказку заново, а не поверит ошибочной записи. Картинка остаётся на диске."""
+        """You rejected an item (the answer "not that") - the name is removed from the catalogue: next time the agent reads
+                the tooltip again instead of believing a wrong record. The picture stays on disk."""
         n = len(self.items)
         self.items = [it for it in self.items if it.get("name") != name]
         if len(self.items) != n:
@@ -178,15 +178,15 @@ MARK_W, MARK_H = 24, 16
 
 
 class MarkDigits:
-    """Метка заточки «+N» у клетки сумки - по ЭТАЛОНАМ, а не OCR (29.11: OCR цифру «+1» в углу не читал вообще).
-    Метка оранжевая: вырезаем её по цвету, приводим к 24x16 и сравниваем с эталонами training/items/marks/N_k.png
-    (эталоны сняты с полноразмерного скрина сумки: 1, 3, 4, 5, 6; остальные цифры агент дообучает сам, когда
-    OCR прочитал их уверенно). Не узнали - None, и клетка не берётся."""
+    """The "+N" enhancement mark of a bag cell - by REFERENCES, not OCR (29.11: OCR did not read the "+1" digit in the corner at all).
+        The mark is orange: cut it out by colour, bring it to 24x16 and compare with the references training/items/marks/N_k.png
+        (the references were taken from a full-size bag screenshot: 1, 3, 4, 5, 6; the agent learns the other digits itself when
+        OCR read them confidently). Not recognised - None, and the cell is not taken."""
     NCC_MIN = 0.80
 
     def __init__(self, base):
         self.dir = os.path.join(base, "training", "items", "marks")
-        self.t = []                                           # (цифра, массив)
+        self.t = []                                           # (digit, array)
         try:
             for fn in sorted(os.listdir(self.dir)):
                 m = re.match(r"^(\d)_\d+\.png$", fn)
@@ -198,7 +198,7 @@ class MarkDigits:
 
     @staticmethod
     def mask(scr, cx, cy):
-        """Нормализованная маска метки клетки (центр в шкале 1920x1080) или None - метки нет."""
+        """The normalised mask of a cell's mark (centre at 1920x1080 scale) or None - no mark."""
         a = np.asarray(scr)
         if a.ndim != 3 or a.shape[1] < 1500:
             return None
@@ -212,12 +212,12 @@ class MarkDigits:
         if len(ys) < 12:
             return None
         m = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-        if m.shape[1] > 27 * k:                               # «+11» и шире: две цифры - с «+1» не путаем, эталона не будет
+        if m.shape[1] > 27 * k:                               # "+11" and wider: two digits - not confused with "+1", there will be no reference
             return np.zeros((MARK_H, MARK_W), dtype=np.float32)
         return np.asarray(Image.fromarray((m * 255).astype(np.uint8)).resize((MARK_W, MARK_H))).astype(np.float32)
 
     def read(self, mk):
-        """Цифра по маске или None."""
+        """A digit by mask or None."""
         if mk is None or not self.t:
             return None
         best, dig = 0.0, None
@@ -231,11 +231,11 @@ class MarkDigits:
         if r0 < self.NCC_MIN:
             return None
         if len(ranked) > 1 and ranked[1][1] >= r0 - 0.03 and (ranked[1][0] <= 4) != (d0 <= 4):
-            return None                                       # 4 и 5 слишком похожи - не угадываем границу «до +4»
+            return None                                       # 4 and 5 are too similar - we do not guess the "up to +4" boundary
         return d0
 
     def learn(self, digit, mk):
-        """Новый эталон (когда OCR уверенно прочитал цифру, а шаблона нет/сходство низкое)."""
+        """A new reference (when OCR confidently read the digit and there is no template/low similarity)."""
         if mk is None or not (0 <= digit <= 9):
             return
         n = sum(1 for d, _ in self.t if d == digit)
