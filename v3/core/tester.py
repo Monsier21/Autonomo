@@ -202,7 +202,8 @@ class Tester:
         out_p = os.path.join(self.base, "reports", "alch_ocr_check.json")
         try:
             with open(out_p, encoding="utf-8") as f:
-                if len(json.load(f).get("frames", [])) == len(files):
+                d_ = json.load(f)
+                if len(d_.get("frames", [])) == len(files) and "variants" in d_:
                     return                                   # те же кадры уже разобраны
         except (OSError, ValueError):
             pass
@@ -236,9 +237,51 @@ class Tester:
                 frames.append(rec)
             except Exception as e:
                 frames.append({"file": os.path.basename(fp), "error": repr(e)[:120]})
+        # варианты подготовки полосы названия (только диагностика): какой даёт читаемое название чаще
+        variants = {}
+        for fp, rec in zip(files, frames):
+            try:
+                if not rec.get("header"):
+                    continue
+                im = Image.open(fp).convert("RGB")
+                lines = ocr.read(im)
+                hdr = next(l for l in lines if "алхимическ" in l["text"].lower() or "получен предмет" in l["text"].lower())
+                a = np.asarray(im).astype(np.int16)
+                H, W = a.shape[:2]
+                y0 = int(hdr["y"] + hdr["h"] * 1.3)
+                y1 = int(min(H, y0 + hdr["h"] * 3.2))
+                cx = int(hdr["x"] + hdr["w"] / 2)
+                x0, x1 = max(0, int(cx - hdr["w"] * 0.6)), min(W, int(cx + hdr["w"] * 0.6))
+                band = a[y0:y1, x0:x1, :3]
+                r_, g_, b_ = band[..., 0], band[..., 1], band[..., 2]
+                mx, mn = band.max(2), band.min(2)
+                colorful = (mx - mn > 45) & (mx > 90) & ~((r_ > 150) & (g_ > 140) & (b_ < 120))   # цветное, не жёлтое
+                bright = mx > 120
+                opts = {
+                    "raw_x2": Image.fromarray(band.astype(np.uint8)).resize(((x1 - x0) * 2, (y1 - y0) * 2)),
+                    "color_mask_x2": Image.fromarray(np.where(colorful, 0, 255).astype(np.uint8)).convert("RGB")
+                    .resize(((x1 - x0) * 2, (y1 - y0) * 2)),
+                    "color_mask_x3": Image.fromarray(np.where(colorful, 0, 255).astype(np.uint8)).convert("RGB")
+                    .resize(((x1 - x0) * 3, (y1 - y0) * 3)),
+                    "bright_mask_x2": Image.fromarray(np.where(bright & ~((r_ > 150) & (g_ > 140) & (b_ < 120)), 0, 255)
+                                                      .astype(np.uint8)).convert("RGB").resize(((x1 - x0) * 2, (y1 - y0) * 2)),
+                }
+                got = {}
+                for k, img in opts.items():
+                    txt = [re.sub(r"^[^\w+]+|[^\w)]+$", "", l["text"].strip()) for l in ocr.read(img)]
+                    txt = [t for t in txt if len(re.sub(r"[^А-Яа-яЁё]", "", t)) >= 4 and not re.search(
+                        r"преследован|эффект|пробужден|алхимическ", t.lower())]
+                    got[k] = txt[:2]
+                    if txt:
+                        variants[k] = variants.get(k, 0) + 1
+                rec["variants"] = got
+            except Exception as e:
+                rec["variants_error"] = repr(e)[:120]
         os.makedirs(os.path.dirname(out_p), exist_ok=True)
         with open(out_p, "w", encoding="utf-8") as f:
-            json.dump({"at": time.strftime("%Y-%m-%d %H:%M"), "frames": frames}, f, ensure_ascii=False, indent=1)
+            json.dump({"at": time.strftime("%Y-%m-%d %H:%M"), "variants": variants, "frames": frames}, f,
+                      ensure_ascii=False, indent=1)
+        self.log(f"Тестировщик: полоса названия алхимии по вариантам подготовки (из {len(frames)}): {variants}")
         acc = sum(1 for r in frames if any(b.get("accepted_now") for b in r.get("below", [])))
         self.log(f"Тестировщик ({why}): кадры результата алхимии - {len(frames)}: заголовок найден {n_hdr}, строка под ним "
                  f"прочитана {n_name}, нынешняя логика принимает {acc} (подробно: reports/alch_ocr_check.json)")
