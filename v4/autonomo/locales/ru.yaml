@@ -97,6 +97,7 @@ backup.the_database_backup_was_not: "Бэкап базы не отправлен
 collector.collector: "сборщик: {why}"
 collector.collector_agent_mistake_wrong_button: "сборщик: ошибка агента - не та кнопка: «{why}»{tail} (снимок в training/mistakes)"
 collector.collector_all_skills_are_off: "сборщик: {v} - все навыки выключены в приложении, пропускаю"
+collector.collector_already_run_in_this: "сборщик: {v} {nm} - уже прогнан в эти игровые сутки ({when}), пропускаю"
 collector.collector_character_selection_entering_t: "сборщик: {v} {nick} - выбор персонажа: захожу в игру сам"
 collector.collector_client_crash_skipping_the: "сборщик: {v} {nick} - вылет клиента: {why}; аккаунт пропускаю, окно подниму после прогона"
 collector.collector_comparison_with_past_runs: "сборщик: сравнение с прошлыми прогонами - {n}"
@@ -111,6 +112,7 @@ collector.collector_no_answer_for_min: "сборщик: ответа нет {v} 
 collector.collector_no_game_plugin_plugins: "сборщик: {v} {nick} - нет плагина игры (plugins/{g}/plugin.py), окно пропускаю"
 collector.collector_not_pressing_esc_it: "сборщик: Esc не нажимаю (в ваших записях его нет) - закрываю кнопками"
 collector.collector_nothing_was_run_not: "сборщик: ничего не прогонялось - в Telegram не пишу"
+collector.collector_offline_error: "сборщик: {v} {nick} - офлайн: ошибка {e!r}"
 collector.collector_offline_is_not_learned: {t: "сборщик: {v} {nick} - офлайн ещё не выучен ({v2}), по расписанию не трогаю", codes: ["learn.new"]}
 collector.collector_plugin_did_not_load: "сборщик: плагин {g} не загрузился ({e!r})"
 collector.collector_reading_the_screen_text: "сборщик: чтение текста на экране заняло {secs:.0f} с - ПК перегружен, всё идёт медленнее"
@@ -118,7 +120,7 @@ collector.collector_run_outcome_suspicious_list: "сборщик: итог пр�
 collector.collector_the_bag_is_overfull: "сборщик: сумка переполнена - «{why}» не нажимаю"
 collector.collector_the_button_check_for: {t: "сборщик: проверка кнопки для Тестировщика не сохранена ({e!r})", codes: ["src.tester"]}
 collector.collector_the_caption_in_the: "сборщик: {v} - подпись «{label}» в меню не прочиталась (след сохранён)"
-collector.collector_the_caption_was_not: "сборщик: {v} - подпись «{label}» не прочиталась, жму где пункт стоял раньше"
+collector.collector_the_caption_was_not: "сборщик: {v} - подпись «{v2}» не прочиталась, красную точку нашёл у места, где пункт стоял раньше"
 collector.collector_the_diamond_panel_is: {t: "сборщик: панель алмазов не видна - выхожу в мир ещё раз и читаю снова", codes: ["guess.retry"]}
 collector.collector_the_error_shot_was: "сборщик: снимок ошибки не сохранил ({e!r})"
 collector.collector_the_game_is_off: "сборщик: {v} {nick} - игра выключена в приложении, офлайн пропускаю"
@@ -140,6 +142,7 @@ collector.offline_farming_no_open_windows: "💤 Офлайн-кач: откры
 collector.offline_farming_offline_reserve_h: "офлайн-кач: {v} {nick} - запас офлайна {v2} ч {v3} мин (прочитано в окне игры)"
 collector.offline_farming_sending_windows_to: "=== ОФЛАЙН-КАЧ: отправляю окна в офлайн ==="
 collector.offline_farming_there_are_no: "офлайн-кач: открытых окон включённых аккаунтов нет - отправлять нечего"
+collector.offline_reserve_reading_failed: "запас офлайна: {v} {nick} - сбой чтения {e!r}"
 collector.offline_window_was_not_found: "🧪 Офлайн: окно {onick} не найдено среди открытых включённых аккаунтов"
 collector.outcome_check_the_menu_was: {t: "проверка итога: меню не проверено ({e!r})", codes: ["verify.outcome"]}
 collector.outcome_check_window_sleep_was: {t: "проверка итога: сон окна не проверен ({e!r})", codes: ["verify.outcome"]}
@@ -148,7 +151,153 @@ collector.reward_collector_learning_mode_questions: "🎁 Сборщик наг�
 collector.reward_collector_no_skills_to: "Сборщик наград: нет навыков для запуска (все выключены или не в режиме «Сам» для запуска по расписанию)"
 collector.the_collector_waits_for_an: "❓ Сборщик ждёт ответа в приложении (ПК → Пульт): «{why}»"
 collector.there_is_no_buy_button: "{what}: в окне нет кнопки «Купить»"
+crew.log_reader_the_report_is: "разборщик: отчёт готов (повторяется {v}, нового {v2}, всего видов {v3})"
+crew.log_reader_the_report_was: "разборщик: отчёт не собран ({e!r})"
+cycle.all_accounts_are_off_in: "{title}: все аккаунты выключены в приложении или в офлайн-каче - пропускаю"
+cycle.attempt_of_3: {t: "--- {title}: попытка {att} из 3 ---", codes: ["client.attempt"]}
+cycle.check_finished_working_of: "=== ПРОВЕРКА закончена: работают {ready} из {total} ==="
+cycle.check_launching_failed: "проверка: запуск {title} не удался: {e!r}"
+cycle.check_no_windows_for_launching: "проверка: {title} - нет окон у {v}, запускаю только их"
+cycle.check_of_clients: "=== ПРОВЕРКА клиентов ({source}) ==="
+cycle.check_screen_repairing: "проверка: {name} - экран '{what}', чиню"
+cycle.check_windows_of_2_launching: "проверка: {title} - окон {v} из 2, запускаю недостающие"
+cycle.client_window_not_found: "{title} клиент {c}: окно не найдено"
+cycle.diamonds_did_not_update_the: "алмазы: не обновил цели «открываю сам» ({e!r}) - читаю как раньше"
+cycle.diamonds_during_the_cycle_are: "алмазы во время цикла выключены ({e!r}) - прочитаю после"
+cycle.diamonds_during_the_cycle_i: "алмазы во время цикла ({g}): {e!r} - дочитаю в конце"
+cycle.diamonds_not_sent_even_at: {t: "алмазы {v} / {v2}: и в конце прогона не отправлено ({code} {v3})", codes: ["diamonds.result"]}
+cycle.diamonds_not_visible_during_the: "алмазы {game} / {nick}: во время цикла не видно (телепорт/загрузка) - дочитаю в конце"
+cycle.diamonds_offline_farming_the_window: "алмазы {game} / {nick}: офлайн-кач - окна нет намеренно, пропускаю"
+cycle.diamonds_re_sent_at_the: "алмазы {v} / {v2}: дослано в конце прогона: {v3}"
+cycle.diamonds_read_during_the_cycle: {t: "алмазы: {v} прочитаны во время цикла, дочитываю {v2}", codes: ["diamonds.start"]}
+cycle.diamonds_reading_windows_one_by: {t: "алмазы: читаю {v} окон по одному (прочитал - усыпил - следующее)", codes: ["diamonds.start"]}
+cycle.diamonds_sent_of_in_min: {t: "алмазы: отправлено {sent} из {v} за {v2} мин {v3} с", codes: ["diamonds.done", "diamonds.result"]}
+cycle.diamonds_targets_updated_accounts_i: "алмазы: цели обновлены, аккаунтов «открываю сам»: {v}"
+cycle.diamonds_the_app_did_not: "алмазы: приложение не ответило ({name}) - повтор {v} из {tries}"
+cycle.diamonds_window_could_not_be: "алмазы: окно {h} не удалось вернуть в сон ({e!r})"
+cycle.diamonds_window_has_just_reached: "алмазы: {title} окно {h} - только что дошло до фарма, не трогаю"
+cycle.diamonds_window_screen_not_recognised: {t: "алмазы: {title} окно {h} - после чтения экран не узнан, укладываю обычным путём", codes: ["guess.unknown_screen"]}
+cycle.did_not_fit_in_min: "{title}: не уложилась в {limit} мин - пропускаю, остальные игры идут дальше"
+cycle.doubtful_confirmed_by_a_repeated: "{tag}⚠️ сомнительно: {sus} - подтверждено повторным прогоном; отправляю, проверьте в игре"
+cycle.doubtful_holding_will_send_if: "{tag}⚠️ сомнительно: {sus} - держу, отправлю если в следующем прогоне то же число"
+cycle.doubtful_the_repeated_reading_gave: "{tag}сомнительно ({sus}), повторное чтение дало {again} - НЕ отправляю"
+cycle.error_in_game: "ОШИБКА в игре {g}: {e!r}"
+cycle.error_in_the_i_open: "ОШИБКА в окнах «открываю сам» {g}: {e!r}"
+cycle.fewer_windows_than_needed_continuing: "{title}: окон меньше нужного, продолжаю с тем что есть"
+cycle.full_cycle_v3_finished_in: {t: "=== ПОЛНЫЙ ЦИКЛ v3 закончен за {secs} с: готово {ready} из {total} ===", codes: ["run.cycle_end"]}
+cycle.game_windows_are_minimised_less: "окна игр свёрнуты ({n}) - меньше нагрузка на видеокарту"
+cycle.in_s: "{title} {n} ({watch_label}): {v} за {v2} с"
+cycle.launcher_closed_the_game_windows: "лаунчер {key} закрыт, окна игр на месте"
+cycle.launcher_no_rights_to_close: "лаунчер {key}: нет прав закрыть - оставляю открытым"
+cycle.launching_from_the_launcher_failed: "{title} ({why}): запуск из лаунчера не удался: {e!r}"
+cycle.launching_the_closed_accounts_from: "{title} ({why}): запускаю закрытые аккаунты {v} из лаунчера"
+cycle.maintenance_until_skipping: {t: "{title}: идут техработы до {v} - пропускаю", codes: ["scout.maintenance"]}
+cycle.offline_farming_offline_reserve_h: "офлайн-кач: {v} {nick} - запас офлайна {v2} ч {v3} мин"
+cycle.purple_config_ini_purple_has: "Purple: в config.ini [purple] нет profile1 - запуск L2M из шестерёнки работать не будет"
+cycle.purple_switch_profiles_on_but: "Purple: switch_profiles = on, но в config.ini [purple] нет profile1/profile2 - смену профиля выключаю"
+cycle.putting_to_rest_window_screen: "укладка: {title} окно {h} - экран '{v}' ({st})"
+cycle.resources_game_windows_of_them: "ресурсы: окон игр {tot}, из них свёрнуто {mn} (свернул сейчас {parked}){ai}"
+cycle.restart_closing_client: "перезапуск: закрываю {title} клиент {c}"
+cycle.suspicious_0_of_reading_not: "{tag}подозрительный 0 ({why}) чтения {reads} - НЕ отправляю"
+cycle.switched_off_in_the_scenario: "{title}: выключена в конструкторе сценариев («Утро») - пропускаю"
+cycle.the_game_reads_0_diamonds: "❓ {game} / {nick}: в игре читается 0 алмазов, а в приложении {current:g}. Продажи или правки на 0 нет. Если 0 верный - оформите продажу или поставьте 0 в приложении, и агент его примет."
+cycle.was_now: "{tag}было {last}, стало {amount}"
+cycle.window_calmed_down_in_s: "окно {h}: после разворачивания успокоилось за {dt:.0f} с"
+cycle.window_map_not_written: "карта окон: не записана ({e})"
+cycle.window_map_window: "карта окон: '{key}' -> окно {h}"
+cycle.windows_minimised_finished_ones_freeing: "окна: свернул {n} отработавших - освобождаю видеопамять"
+cycle.windows_video_memory_free_mb: "окна: видеопамять свободно {before} -> {after} МБ после сворачивания ({v:+d})"
+dataset.auto_labelling_frames_collected_not: "авторазметка: набрано {MAX_IMAGES} кадров - больше не сохраняю"
+dataset.auto_labelling_the_frame_was: "авторазметка: кадр не сохранён ({e!r})"
+deploy.deploy_applying_the_update: {t: "деплой: применяю обновление ({v})", codes: ["src.deploy"]}
+deploy.deploy_building_the_app_docker: {t: "деплой: собираю приложение (docker compose build frontend)", codes: ["src.deploy"]}
+deploy.deploy_building_the_classic_way: {t: "деплой: собираю классическим способом (DOCKER_BUILDKIT=0)", codes: ["src.deploy"]}
+deploy.deploy_claude_is_still_editing: {t: "деплой: Claude ещё правит файлы - обновление подождёт", codes: ["src.deploy"]}
+deploy.deploy_docker_cleanup_failed: {t: "деплой: очистка Docker не удалась ({e!r})", codes: ["src.deploy"]}
+deploy.deploy_docker_did_not_get: {t: "деплой: docker не достал учётные данные Windows - собираю без них", codes: ["src.deploy"]}
+deploy.deploy_failed_the_check: {t: "деплой: {f} не прошёл проверку:\n{v}", codes: ["src.deploy"]}
+deploy.deploy_interrupted_by_an_error: {t: "деплой: прерван ошибкой {e!r}", codes: ["src.deploy"]}
+deploy.deploy_restarting_the_server_changed: {t: "деплой: перезапускаю сервер (изменено: {v})", codes: ["src.deploy"]}
+deploy.deploy_the_database_copy_was: {t: "деплой: копия базы не снялась ({err}) - правки сервера не применяю", codes: ["src.deploy"]}
+deploy.deploy_the_deferred_restart_failed: {t: "деплой: отложенный перезапуск не удался {e!r}", codes: ["src.deploy"]}
+deploy.deploy_the_server_after_the: {t: "деплой: сервер после правок - {why}", codes: ["src.deploy"]}
+deploy.deploy_the_task_ended_restarting: {t: "деплой: задача закончилась - перезапускаю агента с обновлением", codes: ["src.deploy"]}
+deploy.deploy_the_working_copy_of: {t: "деплой: рабочую копию кода не сохранил ({e!r})", codes: ["src.deploy"]}
+engine.ai_operator_error: {t: "ИИ Оператор: ошибка {e!r}", codes: ["guess.ai"]}
+engine.anchor_fixer_error: "Ремонтник якорей: ошибка {e!r}"
+engine.client_failure_at: {t: "{title} клиент {client_no}: ПРОВАЛ на '{step}' - {why}", codes: ["client.fail", "client.failed"]}
+engine.client_flashed_and_vanished_this: "{title} клиент {c}: '{n}' мелькнул и пропал - это ещё не конец"
+engine.client_screen_not_recognised_after: {t: "{title} клиент {c}: экран не узнан после '{last}' - клик вслепую", codes: ["guess.blind", "guess.unknown_screen"]}
+engine.client_screen_s: "{title} клиент {c}: экран '{n}'{via_text} ({v} с)"
+engine.client_the_picture_does_not: {t: "{title} клиент {c}: картинка не меняется {v} с, тап вслепую", codes: ["guess.blind"]}
+engine.client_the_picture_is_shifted: "{title} клиент {c}: картинка смещена на {calib}, учёл"
+engine.client_window: "{title} клиент {c}: окно {h} '{v}'"
+engine.window_was_x_at_setting: "окно {h}: было {w}x{hh} в ({x},{y}), ставлю {v}x{v2} в ({v3},{v4})"
+film.film_the_analysis_failed: "плёнка: разбор не удался ({e!r})"
+film.run_film_frames_presses: "плёнка прогона: {v} кадров, {v2} нажатий - {dir}"
+launchers.launch_could_not_start: "запуск: не удалось запустить {start_path}: {e}"
+launchers.launch_the_launcher_is_not: "запуск: лаунчер {exe} не открыт, запускаю"
+launchers.launch_the_launcher_window_game: "запуск: окно лаунчера 'Игра запущена' ({why}), нажимаю OK"
+launchers.the_launcher_is_not_in: "лаунчер не на переднем плане - действие пропущено"
+metrics.dashboard_calculated_metrics_of_past: "табло: посчитал метрики прошлых прогонов ({n})"
+offline.offline_ended_not_opening_the: {t: "⏰ Офлайн закончился\n{names}\nокна сами не открываю - запустите, когда нужно", codes: ["human.manual"]}
+offline.offline_farming_ended_for_not: {t: "офлайн-кач: закончился у {names} - окна сами не открываю, запуск по вашей команде", codes: ["human.manual"]}
+offline.offline_farming_no_closed_windows: "💤 Офлайн-кач: закрытых окон нет"
+offline.offline_farming_not_opening_until: "офлайн-кач: {v} {nick} - {why}, не открываю до {v2}"
+offline.offline_farming_observation_error: "офлайн-кач: ошибка наблюдения ({e!r})"
+offline.offline_farming_the_offline_reserve: "офлайн-кач: {v} {name} - в окне игры запас офлайна {v2} ч {v3} мин"
+offline.offline_farming_the_offline_window: "офлайн-кач: окно офлайна не прочитано ({e!r}; {v})"
+offline.offline_farming_the_window_disappeared: "офлайн-кач: {v} {nick} - окно пропало, пока вас не было за ПК (вылет?)"
+offline.offline_farming_the_window_is: "офлайн-кач: {v} {nick} - окно заведено, отметку «офлайн кончился» снял"
+offline.offline_farming_you_answered_this: "офлайн-кач: {v} {v2} - вы ответили «это вылет», открываю"
+offline.offline_until_you_closed_the: "💤 {v} {nick} · офлайн до {v2}\nвы закрыли окно; если это вылет - «Открыть снова» в приложении"
 pace.pace_no_reaction_to_in: {t: "темп: нет реакции на «{v}» за {v2:.0f} с - нажимаю ещё раз ({v3})", codes: ["guess.retry"]}
 pace.pace_the_game_is_slow: "темп: игра тормозит - отклик окна {v:.1f} с, жду дольше и проверяю каждое нажатие"
+recorder.a_click_in_another_window: "🎬 Клик в другом окне {v} не записан - запись идёт только по первому окну."
+recorder.a_recording_is_already_going: "🎬 Запись уже идёт ({v}) - сначала остановите её в трее."
+recorder.demonstration_recording_analysing_steps_: "запись показом: разбираю {v} шагов (кнопки, текст, красные точки)..."
+recorder.demonstration_recording_finished_steps: "запись показом: {v} - закончена ({why}), шагов: {n}"
+recorder.demonstration_recording_started_folder: "запись показом: {v} - начата, папка {dir}"
+recorder.demonstration_recording_step: "запись показом: шаг {n} - {v}"
+recorder.demonstration_recording_step_was_not: "запись показом: шаг {v} не разобран ({e!r})"
+recorder.demonstration_recording_the_final_screen: "запись показом: итоговый экран не снят ({e!r})"
+recorder.demonstration_recording_the_step_was: "запись показом: шаг не сохранён ({e!r})"
+recorder.demonstration_recording_the_window_close: "запись показом: окно закрылось (ушло в офлайн) - запись остановлена"
+recorder.demonstration_recording_the_windows_were: "запись показом: окна не поставлены на место ({e!r})"
+recorder.recording_finished_steps_tell_claude: "🎬 Запись {v} закончена ({why}): шагов {n}. Напишите Claude «смотри запись» - он соберёт по ней сценарий."
+registry.account_registry_initial_marking_from: "реестр аккаунтов: начальная разметка из diamonds.txt ({v} аккаунтов)"
+registry.account_registry_the_queue_was: "реестр аккаунтов: очередь не обновлена ({e!r})"
+resources.not_launched_free_video_memory: "⚠️ {what}: не запустил - видеопамяти свободно {free} МБ, а нужно {min_free}. Работающие окна не тронуты. Снизьте графику в играх или закройте лишнее."
+resources.resources_before_launching_the_free: "ресурсы: перед запуском {what} свободно видеопамяти {free} МБ"
+resources.resources_free_video_memory_mb: "ресурсы: свободно видеопамяти {free} МБ (нужно {min_free}) - жду, пока окна уснут, перед запуском {what}"
+resources.resources_game_priorities_are_managed: "ресурсы: приоритетами игр управляет Process Lasso - агент их не трогает"
+resources.resources_games_priority_cores: "ресурсы: игры - приоритет {v} ({n} проц.)"
+resources.resources_video_memory_became_mb: "ресурсы: видеопамяти стало {free} МБ - запускаю {what}"
+resources.resources_video_memory_was_not: "ресурсы: видеопамять не освободилась за {v} мин - {what} НЕ запускаю, чтобы не уронить работающие окна"
+routine.collector_done_pressed_receive_collect: "сборщик: {v} {nick} - готово, нажато «получить/забрать»: {got}"
+routine.collector_error: "сборщик: {v} {nick} - ошибка {e!r}"
+routine.collector_finished_by_your_answer: "сборщик: {v} {nick} «{label}» - закончили по вашему ответу"
+routine.collector_menu_analysis_looking_for: "сборщик: разбор меню - ищу {want}, подписи прочитаны: {v}; красные точки (в окне): {v2}"
+routine.collector_red_dots_in_the: "сборщик: {v} {nick} - красные точки в меню: {v2}"
+routine.collector_the_bag_is_full: "сборщик: {v} {nick} - сумка полна: остальные разделы ({v2}) отложены, сначала освобождаю место"
+routine.collector_window_was_not_put: "сборщик: окно {h} не уложено ({e!r})"
+scout.scout_announcements_not_received: {t: "Разведчик: {v} - объявления не получены ({v2})", codes: ["src.scout"]}
+scout.scout_did_not_read: {t: "Разведчик: не прочитал «{title}» ({v})", codes: ["src.scout"]}
+scout.scout_the_time_was_not: {t: "Разведчик: «{title}» - время не разобрано или уже прошло ({a})", codes: ["src.scout"]}
 statesync.sync_with_v3_failed: "синхронизация с v3 не вышла ({e!r})"
 statesync.sync_with_v3_fresh_memory: "синхронизация с v3: взято свежих файлов памяти {v}"
+tester.tester: {t: "Тестировщик: {ln}", codes: ["src.tester"]}
+tester.tester_alchemy_result_frames_header: {t: "Тестировщик ({why}): кадры результата алхимии - {v}: заголовок найден {n_hdr}, строка под ним прочитана {n_name}, нынешняя логика принимает {acc} (подробно: reports/alch_ocr_check.json)", codes: ["src.tester"]}
+tester.tester_all_saved_screens_are: {t: "Тестировщик ({why}): все {v} сохранённых экранов узнаются как раньше", codes: ["src.tester"]}
+tester.tester_no_saved_screens_yet: {t: "Тестировщик: сохранённых экранов пока нет - копятся по ходу работы", codes: ["src.tester"]}
+tester.tester_of_screens_are_not: {t: "Тестировщик ({why}): не узнаются {v} из {v2} экранов", codes: ["src.tester"]}
+tester.tester_rehearsals_all_demonstration_reco: {t: "Тестировщик ({why}): репетиции - все {v} записей показом проходят", codes: ["src.tester"]}
+tester.tester_rehearsals_of_recordings_fail: {t: "Тестировщик ({why}): репетиции - не проходят {v} из {v2} записей (новых: {v3})", codes: ["src.tester"]}
+tester.tester_screens_unchanged_still_not: {t: "Тестировщик ({why}): экраны - без изменений (по-прежнему не узнаются {v} из {v2})", codes: ["src.tester"]}
+tester.tester_text_captions_are_not: {t: "Тестировщик ({why}): текст - подписи не находятся на {v} из {v2} снимков (новых: {v3})", codes: ["src.tester"]}
+tester.tester_text_no_new_problems: {t: "Тестировщик ({why}): текст - без новых проблем (известных трудных снимков {v} из {v2}, список в tester.json)", codes: ["src.tester"]}
+tester.tester_text_the_captions_are: {t: "Тестировщик ({why}): текст - на всех {v} снимках подписи находятся", codes: ["src.tester"]}
+tester.tester_the_alchemy_name_strip: {t: "Тестировщик: полоса названия алхимии по вариантам подготовки (из {v}): {variants}", codes: ["src.tester"]}
+tester.tester_the_rehearsals_did_not: {t: "Тестировщик: репетиции не запустились ({e!r})", codes: ["src.tester"]}
+tester.tester_the_screen_text_was: {t: "Тестировщик: текст экрана не сохранён ({e!r})", codes: ["src.tester"]}
+tester.tester_the_shot_was_not: {t: "Тестировщик: снимок не сохранён ({e!r})", codes: ["src.tester"]}

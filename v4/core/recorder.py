@@ -12,6 +12,7 @@ Actions are recorded only in ONE window - the one with the first click. The mous
 Everything lies in training/recordings/<game>_<date-time>/ : steps.json + pictures. It presses nothing itself.
 While recording, the agent is on the "I'm playing" pause (no runs of its own so as not to disturb you).
 """
+from autonomo.i18n import T  # noqa: E402
 import ctypes
 import ctypes.wintypes as wt
 import json
@@ -73,7 +74,7 @@ class Recorder:
     # ---------- control ----------
     def start(self, game, skill=None):
         if self.active:
-            self.notify(f"🎬 Запись уже идёт ({TITLE[self.game]}) - сначала остановите её в трее.")
+            self.notify(T("recorder.a_recording_is_already_going", v=TITLE[self.game]))
             return False
         self.game, self.skill = game, skill
         self.final = None                    # the final frame - of this recording only
@@ -86,12 +87,12 @@ class Recorder:
             for h in self.r.raw_clients(game):
                 self.r.games[game].normalize(self.r.win, h)
         except Exception as e:
-            self.log(f"запись показом: окна не поставлены на место ({e!r})", level="warn")
+            self.log(T("recorder.demonstration_recording_the_windows_were", e=e), level="warn")
         self.active = True
         self.t0 = time.time()
         threading.Thread(target=self._watch, daemon=True).start()
         threading.Thread(target=self._saver, daemon=True).start()
-        self.log(f"запись показом: {TITLE[game]} - начата, папка {self.dir}")
+        self.log(T("recorder.demonstration_recording_started_folder", v=TITLE[game], dir=self.dir))
         self.notify(f"🎬 Запись показом: {TITLE[game]}" + (f" - навык «{skill}»" if skill else "") +
                     f". Пройдите {'этот навык' if skill else 'сбор наград'} в ОДНОМ окне {TITLE[game]}:\n" +
                     ("• начните из открытого мира и дойдите до ухода в офлайн; когда окно закроется, запись остановится сама;\n"
@@ -111,17 +112,16 @@ class Recorder:
         while not self.q.empty() and time.time() - t0 < 60:     # write the last steps
             time.sleep(0.3)
         self._final_shot()
-        self.log(f"запись показом: разбираю {len(self.steps)} шагов (кнопки, текст, красные точки)...")
+        self.log(T("recorder.demonstration_recording_analysing_steps_", v=len(self.steps)))
         for st in self.steps:
             try:
                 self._analyse(st)
             except Exception as e:
-                self.log(f"запись показом: шаг {st['n']} не разобран ({e!r})", level="warn")
+                self.log(T("recorder.demonstration_recording_step_was_not", v=st['n'], e=e), level="warn")
         self._dump()
         n = len(self.steps)
-        self.log(f"запись показом: {TITLE[self.game]} - закончена ({why}), шагов: {n}")
-        self.notify(f"🎬 Запись {TITLE[self.game]} закончена ({why}): шагов {n}. "
-                    "Напишите Claude «смотри запись» - он соберёт по ней сценарий.")
+        self.log(T("recorder.demonstration_recording_finished_steps", v=TITLE[self.game], why=why, n=n))
+        self.notify(T("recorder.recording_finished_steps_tell_claude", v=TITLE[self.game], why=why, n=n))
 
     # ---------- mouse and Esc tracking ----------
     def _watch(self):
@@ -140,7 +140,7 @@ class Recorder:
                     wins = set()
                 t_wins = time.time()
                 if self.skill == "offline" and self.lock_h and not self.r.win.exists(self.lock_h):
-                    self.log("запись показом: окно закрылось (ушло в офлайн) - запись остановлена")
+                    self.log(T("recorder.demonstration_recording_the_window_close"))
                     threading.Thread(target=self.stop, args=("окно ушло в офлайн",), daemon=True).start()
                     return
             btn, rbtn = _down(VK_LBUTTON), _down(VK_RBUTTON)
@@ -186,7 +186,7 @@ class Recorder:
             return True
         if h != self.lock_h and not self.other_told:
             self.other_told = True
-            self.notify(f"🎬 Клик в другом окне {TITLE[self.game]} не записан - запись идёт только по первому окну.")
+            self.notify(T("recorder.a_click_in_another_window", v=TITLE[self.game]))
         return h == self.lock_h
 
     def _final_shot(self):
@@ -198,7 +198,7 @@ class Recorder:
             self.ctx.grab().pil(wx, wy, ww, wh).convert("RGB").save(os.path.join(self.dir, "final.jpg"), quality=88)
             self.final = "final.jpg"
         except Exception as e:
-            self.log(f"запись показом: итоговый экран не снят ({e!r})", level="warn")
+            self.log(T("recorder.demonstration_recording_the_final_screen", e=e), level="warn")
 
     # ---------- saving a step (OCR and files - in a separate thread, the mouse does not lag) ----------
     def _saver(self):
@@ -209,7 +209,7 @@ class Recorder:
             try:
                 self._save(st)
             except Exception as e:
-                self.log(f"запись показом: шаг не сохранён ({e!r})", level="warn")
+                self.log(T("recorder.demonstration_recording_the_step_was", e=e), level="warn")
 
     def _save(self, st):
         """While recording - only a window snapshot and the point (fast). The rest - _analyse after stopping:
@@ -235,7 +235,7 @@ class Recorder:
             if st["kind"] == "swipe":
                 step["px2"] = [st["x2"] - wx, st["y2"] - wy]
         self.steps.append(step)
-        self.log(f"запись показом: шаг {n} - {st['kind']}")
+        self.log(T("recorder.demonstration_recording_step", n=n, v=st['kind']))
         if n % 5 == 0:
             self._dump()
 

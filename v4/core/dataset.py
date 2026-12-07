@@ -6,6 +6,7 @@ The format is standard YOLO: dataset/images/*.jpg + dataset/labels/*.txt (class 
 the class list is dataset/classes.txt. Limits: one frame per (game, screen) every 30 minutes, up to 4000 frames in total.
 Saving runs in a separate thread and does not slow down work with the games.
 """
+from autonomo.i18n import T  # noqa: E402
 import os
 import queue
 import threading
@@ -53,7 +54,7 @@ class Dataset:
         if self.count >= MAX_IMAGES:
             if not self.full_said:
                 self.full_said = True
-                self.log(f"авторазметка: набрано {MAX_IMAGES} кадров - больше не сохраняю")
+                self.log(T("dataset.auto_labelling_frames_collected_not", MAX_IMAGES=MAX_IMAGES))
             return False
         key = (game, state)
         if time.time() - self.last.get(key, 0) < EVERY_SEC or not boxes:
@@ -71,7 +72,7 @@ class Dataset:
             try:
                 self.save(game, state, scr, (wx, wy, ww, wh), boxes)
             except Exception as e:
-                self.log(f"авторазметка: кадр не сохранён ({e!r})", level="warn")
+                self.log(T("dataset.auto_labelling_the_frame_was", e=e), level="warn")
 
     def save(self, game, state, scr, rect, boxes):
         wx, wy, ww, wh = rect

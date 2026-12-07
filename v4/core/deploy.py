@@ -10,6 +10,7 @@ for two services, restart of the agent itself); only the flags are read from the
   * agent: import check by the new python -> restart.py restarts; the new one did not come up in 2 min -
     restart.py returns the last working copy of the code and starts it.
 Working copies are updated only after a successful check. The database and config.ini are never touched."""
+from autonomo.i18n import T  # noqa: E402
 import json
 import os
 import shutil
@@ -161,7 +162,7 @@ class Deployer:
     def tick(self):
         if getattr(self, "deferred", False) and not self.busy and self.idle():
             self.deferred = False                    # deferred restart: the job has finished
-            self.log("деплой: задача закончилась - перезапускаю агента с обновлением")
+            self.log(T("deploy.deploy_the_task_ended_restarting"))
             self.busy = True
             try:
                 self.restart_agent()
@@ -169,7 +170,7 @@ class Deployer:
                 self.quit_agent()
             except Exception as e:
                 self.busy = False
-                self.log(f"деплой: отложенный перезапуск не удался {e!r}", level="error")
+                self.log(T("deploy.deploy_the_deferred_restart_failed", e=e), level="error")
             return True
         req = self.pending()
         if not req or self.busy or not self.idle():
@@ -177,7 +178,7 @@ class Deployer:
         if self.editing():
             if not getattr(self, "_told_lock", False):
                 self._told_lock = True
-                self.log("деплой: Claude ещё правит файлы - обновление подождёт")
+                self.log(T("deploy.deploy_claude_is_still_editing"))
             return False
         self._told_lock = False
         self.busy = True
@@ -186,7 +187,7 @@ class Deployer:
             try:
                 self.run(req)
             except Exception as e:
-                self.log(f"деплой: прерван ошибкой {e!r}", level="error")
+                self.log(T("deploy.deploy_interrupted_by_an_error", e=e), level="error")
                 self.notify(f"⚠️ Обновление прервано: {e!r}"[:300] + "\nНичего не перезапущено, работает прежняя версия.")
         finally:
             self.busy = False
@@ -306,13 +307,13 @@ class Deployer:
             return True, ""
         name, err = self.db_backup()
         if not name:
-            self.log(f"деплой: копия базы не снялась ({err}) - правки сервера не применяю", level="error")
+            self.log(T("deploy.deploy_the_database_copy_was", err=err), level="error")
             return False, "копия базы не снялась, правки не применены"
         for f in staged:
             if f.endswith(".js"):
                 r = self.dc("exec", "-T", "backend", "node", "--check", "src/" + f, timeout=60)
                 if r.returncode != 0:
-                    self.log(f"деплой: {f} не прошёл проверку:\n{(r.stderr or '')[-600:]}", level="error")
+                    self.log(T("deploy.deploy_failed_the_check", f=f, v=(r.stderr or '')[-600:]), level="error")
                     return False, f"{f[6:]} с ошибкой, не применён"
         for f in staged:
             os.replace(os.path.join(src, f), os.path.join(src, f[6:]))
@@ -330,7 +331,7 @@ class Deployer:
         # after the container restarts. We restart only if the server files really changed.
         changed = (changed_files(src, self.good_back) if os.path.isdir(self.good_back) else ["?"])
         if changed:
-            self.log(f"деплой: перезапускаю сервер (изменено: {', '.join(changed[:5])})")
+            self.log(T("deploy.deploy_restarting_the_server_changed", v=', '.join(changed[:5])))
             self.dc("restart", "backend", timeout=180)
 
         def ok():
@@ -344,31 +345,31 @@ class Deployer:
                 archive(self.good_back, self.versions, "backend_src")
             return "сервер ✓" + (f" (копия базы перед правкой: {self.db_copy})" if self.db_copy else "")
         why = st["why"] or "не работает"
-        self.log(f"деплой: сервер после правок - {why}", level="error")
+        self.log(T("deploy.deploy_the_server_after_the", why=why), level="error")
         if os.path.isdir(self.good_back):
             restore_tree(self.good_back, os.path.join(self.app_dir, "backend", "src"))
             self.dc("restart", "backend", timeout=120)
             back = self.wait(ok, 60)
-            self.log(f"деплой: возвращена рабочая копия сервера - {'отвечает' if back else 'всё ещё не отвечает'}",
+            self.log(T("deploy.deploy_the_working_copy_of", v='отвечает' if back else 'всё ещё не отвечает'),
                      level="warn" if back else "error")
             return (f"сервер ✗ ({why}) - вернул прошлую рабочую версию" + ("" if back else ", но он всё ещё не работает")
                     + (f"; база до правки - backups\\{self.db_copy}" if self.db_copy else ""))
         return f"сервер ✗ ({why}), рабочей копии для отката ещё нет"
 
     def frontend(self):
-        self.log("деплой: собираю приложение (docker compose build frontend)")
+        self.log(T("deploy.deploy_building_the_app_docker"))
         env = None
         try:
             r = self.build_front()
             creds = lambda x: "credentials" in ((x.stderr or "") + (x.stdout or "")).lower()
             if r.returncode != 0 and creds(r):
-                self.log("деплой: docker не достал учётные данные Windows - собираю без них", level="warn")
+                self.log(T("deploy.deploy_docker_did_not_get"), level="warn")
                 env = self.clean_docker_env()
                 r = self.build_front(env)
                 if r.returncode != 0 and creds(r):
                     # BuildKit still goes to Docker Hub for a password; the classic build takes the node/nginx images
                     # already downloaded on the PC and needs no password
-                    self.log("деплой: собираю классическим способом (DOCKER_BUILDKIT=0)", level="warn")
+                    self.log(T("deploy.deploy_building_the_classic_way"), level="warn")
                     env = dict(env, DOCKER_BUILDKIT="0", COMPOSE_DOCKER_CLI_BUILD="0")
                     r = self.build_front(env)
         except subprocess.TimeoutExpired:
@@ -396,7 +397,7 @@ class Deployer:
             if freed:
                 self.log("деплой: очистка Docker - освобождено " + " + ".join(freed))
         except Exception as e:
-            self.log(f"деплой: очистка Docker не удалась ({e!r})", level="warn")
+            self.log(T("deploy.deploy_docker_cleanup_failed", e=e), level="warn")
 
     def dc_raw(self, cmd, env=None):
         return subprocess.run(cmd, cwd=self.app_dir, capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -428,7 +429,7 @@ class Deployer:
         return "агент - перезапускаюсь"
 
     def run(self, req):
-        self.log(f"деплой: применяю обновление ({req['reason'] or 'без описания'})")
+        self.log(T("deploy.deploy_applying_the_update", v=req['reason'] or 'без описания'))
         res, self.changes = [], []
         if req["backend"]:
             res.append(self.backend())
@@ -477,6 +478,6 @@ class Deployer:
                 snapshot_code(self.base, self.good_agent)
                 archive(self.good_agent, self.agent_versions, "code")
             except Exception as e:
-                self.log(f"деплой: рабочую копию кода не сохранил ({e!r})", level="warn")
+                self.log(T("deploy.deploy_the_working_copy_of", e=e), level="warn")
         import threading
         threading.Thread(target=later, daemon=True).start()

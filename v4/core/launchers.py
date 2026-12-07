@@ -1,5 +1,6 @@
 """Launchers: common techniques (finding the launcher window, clicks, dialogs). The launchers themselves are plugins: plugins/launchers/netmarble
 (RF Online, Vampir) and plugins/launchers/purple (Lineage2M)."""
+from autonomo.i18n import T  # noqa: E402
 import os
 import re
 import subprocess
@@ -57,7 +58,7 @@ class Launchers(NetmarbleMixin, PurpleMixin):
             if isinstance(e, Stopped):
                 raise
             return True
-        self.log("лаунчер не на переднем плане - действие пропущено", level="warn")
+        self.log(T("launchers.the_launcher_is_not_in"), level="warn")
         return False
 
     def lclick(self, h, x, y, rw=1616, rh=1028):
@@ -76,7 +77,7 @@ class Launchers(NetmarbleMixin, PurpleMixin):
             if not p:
                 return was
             was = True
-            self.log(f"запуск: окно лаунчера 'Игра запущена' ({why}), нажимаю OK")
+            self.log(T("launchers.launch_the_launcher_window_game", why=why))
             self.inp.click(p[0] + 165, p[1] + 138, after=0)
             self.log.sleep(1.2)
         return was
@@ -102,11 +103,11 @@ class Launchers(NetmarbleMixin, PurpleMixin):
             running = any(p.info["name"] and p.info["name"].lower() == exe for p in psutil.process_iter(["name"]))
             if not started and ((el > 1 and not running) or el > 8):
                 started = True
-                self.log(f"запуск: лаунчер {exe} не открыт, запускаю")
+                self.log(T("launchers.launch_the_launcher_is_not", exe=exe))
                 try:
                     subprocess.Popen([start_path], cwd=os.path.dirname(start_path))
                 except Exception as e:
-                    self.log(f"запуск: не удалось запустить {start_path}: {e}", level="error")
+                    self.log(T("launchers.launch_could_not_start", start_path=start_path, e=e), level="error")
             self.log.sleep(0.5)
         return 0
 

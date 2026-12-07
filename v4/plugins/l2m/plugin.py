@@ -4,6 +4,7 @@ Window-run hooks moved from Collector._one verbatim (the `g == "l2m"` branches).
 core/col_l2m.py and core/collector.py - it moves here in parts at the next step.
 Switched on in config.ini: [autonomo] l2m = on (by default the former Collector._one).
 """
+from autonomo.i18n import T  # noqa: E402
 from autonomo.contracts import GamePlugin
 from core.collector_common import SectionStop, Stopped, TITLE
 from plugins.l2m.layout import L2M_EXIT
@@ -46,7 +47,7 @@ class L2MPlugin(GamePlugin, GameHooks):
             lost = False
         runner.__dict__.setdefault("_l2m_lost", {})[h] = lost
         if lost:
-            runner.log(f"Lineage2M окно {h}: на экране экономии «Идет автоохота» - расписание кончилось, запущу в конце захода")
+            runner.log(T("l2m.plugin.lineage2m_window_on_the_saving", h=h))
 
     def settle_fast(self, runner, h):
         # the window was just read and is in the foreground: look at the schedule icon at once, without a repeated activation
@@ -162,7 +163,7 @@ class L2MPlugin(GamePlugin, GameHooks):
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
-            runner.log(f"Lineage2M окно {h}: разбудить перед запуском не удалось ({e!r})", level="warn")
+            runner.log(T("l2m.plugin.lineage2m_window_could_not_wake", h=h, e=e), level="warn")
 
     def after_run_client(self, runner, h):
         runner.l2m_sleep_if_awake(h)
@@ -187,14 +188,14 @@ class L2MPlugin(GamePlugin, GameHooks):
             # first bring them to the world: after login the nick appears in the title, and we will not launch this account a second time
             for h in list(runner.raw_clients("l2m")):
                 if not runner.win_nick("l2m", h).strip():
-                    runner.log(f"Lineage2M: окно {h} без ника в заголовке (не вошло в мир) - довожу его до охоты")
+                    runner.log(T("l2m.plugin.lineage2m_window_without_a_nick", h=h))
                     runner.run_client("l2m", h, 3)
             # the main account exists - by the NICK in the title, not by the number of windows (new windows without a nick do not count)
             nick1 = runner.slot_name("l2m", 1)
             if nick1 and runner.is_off("l2m", nick1):
                 # 01.12 (your correction): the other accounts from the Purple gear open even without the main one running.
                 # The main one in offline farming is not touched, the others are launched as usual.
-                runner.log(f"Lineage2M: {nick1} в офлайн-каче - его не открываю, остальные аккаунты запускаю из шестерёнки")
+                runner.log(T("l2m.plugin.lineage2m_is_in_offline_farming", nick1=nick1))
             if nick1:
                 key1 = nick_key(nick1)
                 cl = lambda: [h for h in runner.raw_clients("l2m") if nick_key(runner.win_nick("l2m", h)) == key1]
@@ -245,13 +246,13 @@ class L2MPlugin(GamePlugin, GameHooks):
     def before_menu(self, col, g, h, nick, st):
         if not getattr(col, "only", None) and (col.on(g, "cards") or col.on(g, "souls")) and col._bag_tight(nick):
             # 29.11 23:12: last time the bag was full - first cards and souls (they free room), then the shop and sections
-            col.log(f"сборщик: L2M {nick} - сумка в прошлый раз была почти полна: сначала карты и души")
+            col.log(T("l2m.plugin.collector_l2m_the_bag_was", nick=nick))
             st.got += col._open_packs(g, h, nick)
         if col.on(g, "shop"):
             try:
                 col.l2m_shop(h, nick)
             except SectionStop:
-                col.log(f"сборщик: L2M {nick} магазин - закончили по вашему ответу")
+                col.log(T("l2m.plugin.collector_l2m_shop_finished_by", nick=nick))
                 col.back(g, h, 3)
             only = getattr(col, "only", None)
             if only and only[1] == "shop":            # a single-skill check - we touch nothing else
@@ -279,8 +280,7 @@ class L2MPlugin(GamePlugin, GameHooks):
         # 29.11 (your rule): "no room in the bag" - we do not give up but open cards/souls and run alchemy (it frees
         # room), then pick up the sections where there was not enough room
         if getattr(col, "_bag_full", False) and (col.on(g, "cards") or col.on(g, "souls") or col.on(g, "alchemy")):
-            col.log(f"сборщик: L2M {nick} - сумка полна: сначала карты/души и алхимия (освободят место), "
-                    "потом доберу пропущенное")
+            col.log(T("l2m.plugin.collector_l2m_the_bag_is", nick=nick))
             col.close_menu(g, h)
             col.back(g, h, 3)
             # the flag is cleared AFTER leaving to the world: an open section (season, auction) permanently shows the text
@@ -308,7 +308,7 @@ class L2MPlugin(GamePlugin, GameHooks):
                 st.got += col._open_packs(g, h, nick)
         if st.recovering and col.on(g, "shop") and not col.shop_done(nick) and not getattr(col, "_bag_full", False):
             # 29.11 23:00: the shop ran with a full bag - purchases did not go through and are not marked; room was freed - repeat
-            col.log(f"сборщик: L2M {nick} - место освободилось: повторяю магазин (покупки при полной сумке не прошли)")
+            col.log(T("l2m.plugin.collector_l2m_room_has_freed", nick=nick))
             try:
                 col.close_menu(g, h)
                 col.back(g, h, 4)
@@ -325,11 +325,11 @@ class L2MPlugin(GamePlugin, GameHooks):
             lost_d[h] = False
             try:
                 if not col.l2m_restart_schedule(h, nick):
-                    col.log(f"сборщик: L2M {nick} - запустить расписание не вышло, нужна ручная проверка", level="warn")
+                    col.log(T("l2m.plugin.collector_l2m_could_not_start", nick=nick), level="warn")
             except Exception as e_:
                 if isinstance(e_, Stopped):
                     raise
-                col.log(f"сборщик: L2M {nick} - расписание не запущено: {e_!r}", level="warn")
+                col.log(T("l2m.plugin.collector_l2m_the_schedule_is", nick=nick, e=e_), level="warn")
         col.r.l2m_sleep_if_awake(h, resched=lambda: col.l2m_restart_schedule(h, nick))   # L2M: energy-saving mode right away
 
 

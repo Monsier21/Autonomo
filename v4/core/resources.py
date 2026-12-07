@@ -7,6 +7,7 @@
   windows crash. So the next account is launched only when at least min_free MB is free (we wait for earlier windows to
   fall asleep and give the memory back); if we did not wait - we do not launch and report.
 """
+from autonomo.i18n import T  # noqa: E402
 import subprocess
 import threading
 import time
@@ -50,7 +51,7 @@ class Priorities:
         if self.lasso_running():
             if self.mode != "lasso":
                 self.mode = "lasso"
-                self.log("ресурсы: приоритетами игр управляет Process Lasso - агент их не трогает")
+                self.log(T("resources.resources_game_priorities_are_managed"))
             return 0
         want_cpu = psutil.BELOW_NORMAL_PRIORITY_CLASS if low else psutil.NORMAL_PRIORITY_CLASS
         want_io = getattr(psutil, "IOPRIO_LOW", None) if low else getattr(psutil, "IOPRIO_NORMAL", None)
@@ -68,7 +69,7 @@ class Priorities:
                 continue
         mode = "low" if low else "normal"
         if n and mode != self.mode:
-            self.log(f"ресурсы: игры - приоритет {'ниже обычного, диск низкий' if low else 'обычный (вы играете)'} ({n} проц.)")
+            self.log(T("resources.resources_games_priority_cores", v='ниже обычного, диск низкий' if low else 'обычный (вы играете)', n=n))
         self.mode = mode
         return n
 
@@ -88,7 +89,7 @@ class VramGate:
             return
         rec = {"what": what, "before": free, "t": time.time()}
         self.launches.append(rec)
-        self.log(f"ресурсы: перед запуском {what} свободно видеопамяти {free} МБ")
+        self.log(T("resources.resources_before_launching_the_free", what=what, free=free))
         if self.after_sec:
             th = threading.Timer(self.after_sec, self._after, args=(rec,))
             th.daemon = True
@@ -115,20 +116,17 @@ class VramGate:
             free = self.probe()
             if free is None or free >= self.min_free:
                 if said:
-                    self.log(f"ресурсы: видеопамяти стало {free} МБ - запускаю {what}")
+                    self.log(T("resources.resources_video_memory_became_mb", free=free, what=what))
                 self._track(what, free)
                 return True
             if not said:
                 said = True
-                self.log(f"ресурсы: свободно видеопамяти {free} МБ (нужно {self.min_free}) - жду, пока окна уснут, "
-                         f"перед запуском {what}", level="warn")
+                self.log(T("resources.resources_free_video_memory_mb", free=free, min_free=self.min_free, what=what), level="warn")
                 if self.park and self.park():            # first minimise the finished windows - memory may free up at once
                     continue
             if time.time() - t0 >= self.wait_sec:
-                self.log(f"ресурсы: видеопамять не освободилась за {self.wait_sec // 60} мин - {what} НЕ запускаю, "
-                         "чтобы не уронить работающие окна", level="warn")
+                self.log(T("resources.resources_video_memory_was_not", v=self.wait_sec // 60, what=what), level="warn")
                 if self.say:
-                    self.say(f"⚠️ {what}: не запустил - видеопамяти свободно {free} МБ, а нужно {self.min_free}. "
-                             "Работающие окна не тронуты. Снизьте графику в играх или закройте лишнее.")
+                    self.say(T("resources.not_launched_free_video_memory", what=what, free=free, min_free=self.min_free))
                 return False
             self.log.sleep(5)

@@ -11,6 +11,7 @@ How an account gets offline:
   2) the "Closed windows → offline" button (tray and app): all windows that are absent now go offline;
   3) in the app on the account: "💤 offline N h" / "return".
 """
+from autonomo.i18n import T  # noqa: E402
 import ctypes
 import re
 import time
@@ -89,7 +90,7 @@ class OfflineWatch:
             h = left / 60                       # the exact time from the game screen, not an approximate one
             why += f", запас по игре {left // 60} ч {left % 60} мин"
         u = self.reg.set_offline(g, nick, h, why)
-        self.log(f"офлайн-кач: {self.r.short(g)} {nick} - {why}, не открываю до {self.until_text(u)}")
+        self.log(T("offline.offline_farming_not_opening_until", v=self.r.short(g), nick=nick, why=why, v2=self.until_text(u)))
         return u
 
     def mark_closed(self, source="кнопка"):
@@ -104,7 +105,7 @@ class OfflineWatch:
             self.notify("💤 Офлайн-кач · " + str(len(out)) + "\n\n" + "\n".join(self.group(out))
                         + "\n\nне открываю и не читаю алмазы, по времени открою сам")
         else:
-            self.notify("💤 Офлайн-кач: закрытых окон нет")
+            self.notify(T("offline.offline_farming_no_closed_windows"))
         for g, n, u in out:
             self.seen[(g, n)] = False
         return out
@@ -136,7 +137,7 @@ class OfflineWatch:
             act = "offline" if d["status"] == "right" else ((d.get("correction") or {}).get("action") or "relaunch")
             if act == "relaunch":
                 self.reg.set_offline(p["g"], p["nick"], None)
-                self.log(f"офлайн-кач: {self.r.short(p['g'])} {p['nick']} - вы ответили «это вылет», открываю")
+                self.log(T("offline.offline_farming_you_answered_this", v=self.r.short(p['g']), v2=p['nick']))
                 self.submit("check", "вы ответили: это вылет")
         self.pending = left
 
@@ -203,7 +204,7 @@ class OfflineWatch:
             if key != getattr(self, "_last_left", None):
                 self._last_left = key
                 name = self.reg.set_offline_left(g, nick, mins)
-                self.log(f"офлайн-кач: {self.r.short(g)} {name} - в окне игры запас офлайна {mins // 60} ч {mins % 60} мин")
+                self.log(T("offline.offline_farming_the_offline_reserve", v=self.r.short(g), name=name, v2=mins // 60, v3=mins % 60))
 
     def tick(self):
         now = time.time()
@@ -237,10 +238,9 @@ class OfflineWatch:
                 if user_here:
                     u = self.put(g, nick, "окно закрыто вами")
                     off_now.add((g, nick))
-                    self.notify(f"💤 {self.r.short(g)} {nick} · офлайн до {self.until_text(u)}\n"
-                                "вы закрыли окно; если это вылет - «Открыть снова» в приложении")
+                    self.notify(T("offline.offline_until_you_closed_the", v=self.r.short(g), nick=nick, v2=self.until_text(u)))
                 else:
-                    self.log(f"офлайн-кач: {self.r.short(g)} {nick} - окно пропало, пока вас не было за ПК (вылет?)",
+                    self.log(T("offline.offline_farming_the_window_disappeared", v=self.r.short(g), nick=nick),
                              level="warn")
         # offline ended (or you pressed "return") - the check will open the windows
         if self.off_before is not None:
@@ -252,8 +252,8 @@ class OfflineWatch:
                 names = ", ".join(f"{self.r.short(g)} {n}" for g, n in back)
                 # 30.11: we no longer open windows ourselves - launch only on your command (before, the check was postponed because
                 # "you are at the PC", while Telegram said "opening")
-                self.log(f"офлайн-кач: закончился у {names} - окна сами не открываю, запуск по вашей команде")
-                self.notify(f"⏰ Офлайн закончился\n{names}\nокна сами не открываю - запустите, когда нужно")
+                self.log(T("offline.offline_farming_ended_for_not", names=names))
+                self.notify(T("offline.offline_ended_not_opening_the", names=names))
                 for g, n in back:
                     self.seen.pop((g, n), None)
         self.off_before = off_now
@@ -271,7 +271,7 @@ class OfflineWatch:
                 continue
             self.cleared[(g, nick)] = now
             self.reg.set_offline(g, nick, None)
-            self.log(f"офлайн-кач: {self.r.short(g)} {nick} - окно заведено, отметку «офлайн кончился» снял")
+            self.log(T("offline.offline_farming_the_window_is", v=self.r.short(g), nick=nick))
 
     def dialog_loop(self):
         """Every 2 s, only while you are at the PC, the agent does nothing and a game window is in the foreground:
@@ -286,7 +286,7 @@ class OfflineWatch:
                     self._dlg_err = True
                     import traceback
                     where = " | ".join(l.strip() for l in traceback.format_exc().strip().splitlines()[-4:-1])
-                    self.log(f"офлайн-кач: окно офлайна не прочитано ({e!r}; {where[:300]})", level="warn")
+                    self.log(T("offline.offline_farming_the_offline_window", e=e, v=where[:300]), level="warn")
 
     def loop(self):
         import threading
@@ -296,7 +296,7 @@ class OfflineWatch:
             try:
                 self.tick()
             except Exception as e:
-                self.log(f"офлайн-кач: ошибка наблюдения ({e!r})", level="warn")
+                self.log(T("offline.offline_farming_observation_error", e=e), level="warn")
             time.sleep(15)
 
     def lines(self):

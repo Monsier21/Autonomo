@@ -2,6 +2,7 @@
 frame once a second and marks every press (where and why). Claude sees the whole run as a video - what popped up, where the
 press went, when the game reacted - and not only the "before" snapshot of each step.
 Folder: shots/film_<time>_<nick>/ (frames 0001.jpg..., index.json with marks and the journal). Kept 7 days, like snapshots."""
+from autonomo.i18n import T  # noqa: E402
 import datetime as dt
 import json
 import os
@@ -109,7 +110,7 @@ class Film:
         with open(os.path.join(self.dir, "index.json"), "w", encoding="utf-8") as f:
             json.dump({"started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.t0)),
                        "frames": self.frames, "marks": self.marks, "log": logs}, f, ensure_ascii=False, indent=1)
-        self.log(f"плёнка прогона: {len(self.frames)} кадров, {len(self.marks)} нажатий - {self.dir}")
+        self.log(T("film.run_film_frames_presses", v=len(self.frames), v2=len(self.marks), dir=self.dir))
         try:                                    # the analysis itself: where we waited in vain (for improving the skill)
             rows, end = analyze(self.dir)
             lost = sum(r[0] for r in rows)
@@ -118,5 +119,5 @@ class Film:
                      + ("; дольше всего после: " + "; ".join(f"«{r[2][:40]}» +{r[0]:.0f} с" for r in worst if r[0] >= 1)
                         if any(r[0] >= 1 for r in worst) else ""))
         except Exception as e:
-            self.log(f"плёнка: разбор не удался ({e!r})", level="warn")
+            self.log(T("film.film_the_analysis_failed", e=e), level="warn")
         return self.dir

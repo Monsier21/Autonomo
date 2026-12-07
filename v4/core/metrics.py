@@ -2,6 +2,7 @@
 fast (cycle and stage time), accurate (how many times the agent guessed rather than knew), learnable (new rules
 and applied learned answers), autonomous (how many times a human was needed). Plus "weak spots" -
 the most frequent guesses, to fix the most expensive first."""
+from autonomo.i18n import T  # noqa: E402
 import datetime as dt
 import json
 import os
@@ -155,5 +156,5 @@ def backfill(api, logdir, log=None):
             api.put_metrics(r["id"], m)
             n += 1
     if log and n:
-        log(f"табло: посчитал метрики прошлых прогонов ({n})")
+        log(T("metrics.dashboard_calculated_metrics_of_past", n=n))
     return n

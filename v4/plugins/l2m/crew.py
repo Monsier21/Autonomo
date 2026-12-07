@@ -1,6 +1,7 @@
 """L2M: team helpers that know only L2M. Moved from core/crew.py verbatim (stage 2 step 4f).
 * TimeKeeper - the L2M shop refresh time from the observations "had something to buy / all sold".
 * Storekeeper - the stock of L2M alchemy materials per window."""
+from autonomo.i18n import T  # noqa: E402
 import os
 import time
 
@@ -119,11 +120,9 @@ class Storekeeper:
         # (29.11 19:04: estimate 1, actually 4 cycles). We warn only when there is not enough even for one cycle.
         if cycles == 0 and (prev.get("cycles", 9) > 0 or not prev):
             what = "бижутерии +1" if jew < 2 else "вещей для кругов 3-5"
-            self.log(f"кладовщик: {nick} - материалов алхимии не хватает даже на один цикл: {what} "
-                     f"(бижутерия +1: {jew}, вещей: {gr})", level="warn")
+            self.log(T("l2m.crew.storekeeper_alchemy_materials_are_not", nick=nick, what=what, jew=jew, gr=gr), level="warn")
             self.say(f"stock:{nick}:{time.strftime('%Y-%m-%d')}",
-                     f"📦 {nick}: для алхимии не хватает материалов - {what} "
-                     f"(бижутерия +1: {jew}, вещей: {gr}).", False)
+                     T("l2m.crew.not_enough_materials_for_alchemy", nick=nick, what=what, jew=jew, gr=gr), False)
 
     def summary(self):
         d = _load(self.path, {})

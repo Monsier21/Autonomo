@@ -4,6 +4,7 @@ are still recognised the same way. If recognition broke - an immediate message w
 Snapshots: replay/<game>/<screen>__<time>.png + .json (where the window was). One snapshot per screen every 6 hours,
 the last 2 per screen are kept. Only screens recognised by picture (by text - OCR is needed, checked separately).
 """
+from autonomo.i18n import T  # noqa: E402
 import glob
 import hashlib
 import json
@@ -63,7 +64,7 @@ class ReplayStore:
                         except OSError:
                             pass
         except Exception as e:
-            self.log(f"Тестировщик: снимок не сохранён ({e!r})", level="warn")
+            self.log(T("tester.tester_the_shot_was_not", e=e), level="warn")
 
 
     def offer_text(self, game, state, txt):
@@ -80,7 +81,7 @@ class ReplayStore:
             for p in sorted(glob.glob(os.path.join(d, f"{state}__*.json")))[:-KEEP]:
                 safedel.remove_file(p, d, "старый текст экрана сверх лимита", audit=False)
         except Exception as e:
-            self.log(f"Тестировщик: текст экрана не сохранён ({e!r})", level="warn")
+            self.log(T("tester.tester_the_screen_text_was", e=e), level="warn")
 
     def trim(self, max_mb=400):
         """Snapshots no larger than max_mb: delete the oldest."""
@@ -171,23 +172,23 @@ class Tester:
         with open(self.state_path, "w", encoding="utf-8") as f:
             json.dump(st, f, ensure_ascii=False)
         if not res:
-            self.log("Тестировщик: сохранённых экранов пока нет - копятся по ходу работы")
+            self.log(T("tester.tester_no_saved_screens_yet"))
             return res
         if bad and set(cur_bad) <= prev_bad and why == "агент обновлён":
             # 07.12 (you: "spams for nothing"): the same screens as last time are not news; one line, no Telegram
-            self.log(f"Тестировщик ({why}): экраны - без изменений (по-прежнему не узнаются {len(bad)} из {len(res)})")
+            self.log(T("tester.tester_screens_unchanged_still_not", why=why, v=len(bad), v2=len(res)))
         elif bad:
             lines = [f"• {p}: ждал «{e}», узнал «{n or 'ничего'}»" for p, e, n in bad[:12]]
-            self.log(f"Тестировщик ({why}): не узнаются {len(bad)} из {len(res)} экранов", level="warn")
+            self.log(T("tester.tester_of_screens_are_not", why=why, v=len(bad), v2=len(res)), level="warn")
             self.notify(f"🧪 Тестировщик ({why}): после изменений НЕ узнаются {len(bad)} из {len(res)} сохранённых экранов:\n"
                         + "\n".join(lines) + "\nСкажите об этом - откатим изменение (старые версии в old-versions).")
         elif not quiet_ok:
-            self.log(f"Тестировщик ({why}): все {len(res)} сохранённых экранов узнаются как раньше")
+            self.log(T("tester.tester_all_saved_screens_are", why=why, v=len(res)))
         self.check_text(why)
         try:
             self.check_rehearsals(why)
         except Exception as e:
-            self.log(f"Тестировщик: репетиции не запустились ({e!r})", level="warn")
+            self.log(T("tester.tester_the_rehearsals_did_not", e=e), level="warn")
         return res
 
     def check_alch_results(self, why):
@@ -284,10 +285,9 @@ class Tester:
         with open(out_p, "w", encoding="utf-8") as f:
             json.dump({"at": time.strftime("%Y-%m-%d %H:%M"), "variants": variants, "frames": frames}, f,
                       ensure_ascii=False, indent=1)
-        self.log(f"Тестировщик: полоса названия алхимии по вариантам подготовки (из {len(frames)}): {variants}")
+        self.log(T("tester.tester_the_alchemy_name_strip", v=len(frames), variants=variants))
         acc = sum(1 for r in frames if any(b.get("accepted_now") for b in r.get("below", [])))
-        self.log(f"Тестировщик ({why}): кадры результата алхимии - {len(frames)}: заголовок найден {n_hdr}, строка под ним "
-                 f"прочитана {n_name}, нынешняя логика принимает {acc} (подробно: reports/alch_ocr_check.json)")
+        self.log(T("tester.tester_alchemy_result_frames_header", why=why, v=len(frames), n_hdr=n_hdr, n_name=n_name, acc=acc))
 
     def check_text(self, why):
         """Recognition snapshots (training/ocr_cases): re-read on the PC and check that the captions are found."""
@@ -303,20 +303,18 @@ class Tester:
         fresh = [b for b in bad if b[0] not in known]
         self._put(text_total=len(res), text_bad=len(bad), text_bad_names=sorted(b[0] for b in bad))
         if not bad:
-            self.log(f"Тестировщик ({why}): текст - на всех {len(res)} снимках подписи находятся")
+            self.log(T("tester.tester_text_the_captions_are", why=why, v=len(res)))
             return
         lines = [f"• {n}: " + "; ".join(x for x in (u and f"не разобраны {u}", a and f"не прочитаны {a}") if x)
                  for n, u, a in bad if not known or n in [f[0] for f in fresh]][:8]
         self._put(text_bad_list=[ln for ln in (f"{n}: не разобраны {u}; не прочитаны {a}" for n, u, a in bad)])
         if known and not fresh:
             # 07.12: the same known hard snapshots at every agent update - one line, no list and no warnings
-            self.log(f"Тестировщик ({why}): текст - без новых проблем (известных трудных снимков {len(bad)} из {len(res)}, "
-                     "список в tester.json)")
+            self.log(T("tester.tester_text_no_new_problems", why=why, v=len(bad), v2=len(res)))
             return
-        self.log(f"Тестировщик ({why}): текст - подписи не находятся на {len(bad)} из {len(res)} снимков "
-                 f"(новых: {len(fresh)})", level="warn")
+        self.log(T("tester.tester_text_captions_are_not", why=why, v=len(bad), v2=len(res), v3=len(fresh)), level="warn")
         for ln in lines:                                   # only new snapshots - into the journal; the full list in tester.json
-            self.log(f"Тестировщик: {ln}", level="warn")
+            self.log(T("tester.tester", ln=ln), level="warn")
         if time.time() - (self._st().get("text_notified") or 0) < 6 * 3600:
             return                                              # new snapshots accumulate every day - at most once per 6 hours
         self._put(text_notified=time.time())
@@ -357,14 +355,14 @@ class Tester:
         if not recs:
             return
         if bad:
-            self.log(f"Тестировщик ({why}): репетиции - не проходят {len(bad)} из {len(recs)} записей (новых: {len(fresh)})",
+            self.log(T("tester.tester_rehearsals_of_recordings_fail", why=why, v=len(bad), v2=len(recs), v3=len(fresh)),
                      level="warn")
             if known and not fresh:
                 return                                      # the same discrepancies as before - we do not repeat them in Telegram
             self.notify(f"🧪 Тестировщик ({why}): навыки разошлись с записями показом ({len(bad)} из {len(recs)}):\n"
                         + "\n".join(bad[:6]))
         else:
-            self.log(f"Тестировщик ({why}): репетиции - все {len(recs)} записей показом проходят")
+            self.log(T("tester.tester_rehearsals_all_demonstration_reco", why=why, v=len(recs)))
 
     def check_on_start(self):
         """The agent's code/pictures changed since the last check - a run on the saved screens."""

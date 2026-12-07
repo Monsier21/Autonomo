@@ -2,6 +2,7 @@
 
 The same for all games. Each game's specifics are only in plugins/<game>/game.yaml.
 """
+from autonomo.i18n import T  # noqa: E402
 import os
 import re
 import time
@@ -57,7 +58,7 @@ class GameDef:
         x, y, w, hh = win.rect(h)
         if abs(x - n[0]) > 8 or abs(y - n[1]) > 8 or abs(w - n[2]) > 8 or abs(hh - n[3]) > 8:
             if log:
-                log(f"окно {h}: было {w}x{hh} в ({x},{y}), ставлю {n[2]}x{n[3]} в ({n[0]},{n[1]})")
+                log(T("engine.window_was_x_at_setting", h=h, w=w, hh=hh, x=x, y=y, v=n[2], v2=n[3], v3=n[0], v4=n[1]))
             win.move(h, *n)
             time.sleep(0.8)
             return True
@@ -192,7 +193,7 @@ class ClientRun:
             fl(self.g, self.c)
         scr = self.scr()
         self.fail_shot = self.log.shot(scr, f"fail_{self.g.id}{self.c}")
-        self.log(f"{self.g.title} клиент {self.c}: ПРОВАЛ на '{step}' - {why}", level="error", shot=self.fail_shot)
+        self.log(T("engine.client_failure_at", title=self.g.title, client_no=self.c, step=step, why=why), level="error", shot=self.fail_shot)
         return False
 
     def text_state(self, scr, any_text=False):
@@ -263,7 +264,7 @@ class ClientRun:
     def run(self, total_sec=600):
         g, win, log = self.g, self.ctx.win, self.log
         h = self.h
-        log(f"{g.title} клиент {self.c}: окно {h} '{win.title(h)}'")
+        log(T("engine.client_window", title=g.title, c=self.c, h=h, v=win.title(h)))
         win.activate(h)
         log.sleep(0.5)
         g.normalize(win, h, log)
@@ -292,7 +293,7 @@ class ClientRun:
                 if (time.time() - sig_t > fz["tap_sec"] and time.time() - freeze_tap > fz["tap_every_sec"]
                         and last in fz["when_last"]):
                     freeze_tap = time.time()
-                    log(f"{g.title} клиент {self.c}: картинка не меняется {fz['tap_sec']} с, тап вслепую")
+                    log(T("engine.client_the_picture_does_not", title=g.title, c=self.c, v=fz['tap_sec']))
                     self.click(*fz["click"])
             margin = 120 if loops % 6 == 0 else 40
             n, pos = g.detect(scr, win, h, None, margin, self.calib)
@@ -332,7 +333,7 @@ class ClientRun:
                             continue
                         self.once.add(key)
                         self.timers[b.get("timer", key)] = time.time()
-                        log(f"{g.title} клиент {self.c}: экран не узнан после '{last}' - клик вслепую")
+                        log(T("engine.client_screen_not_recognised_after", title=g.title, c=self.c, last=last))
                         self.click(*b["click"])
                 # an unfamiliar screen for longer than 15 s - ask the AI operator (its learned rules first, then the neural network)
                 fx = getattr(self.ctx, "anchor_fix", None)
@@ -343,7 +344,7 @@ class ClientRun:
                     except Exception as e:
                         if isinstance(e, Stopped):
                             raise
-                        log(f"Ремонтник якорей: ошибка {e!r}", level="warn")
+                        log(T("engine.anchor_fixer_error", e=e), level="warn")
                 # after the login screens an unfamiliar picture is usually just loading: we do not call the AI too early,
                 # and we save one snapshot to make an anchor for this screen
                 aw = g.d.get("ai_wait") or {}
@@ -364,7 +365,7 @@ class ClientRun:
                     except Exception as e:
                         if isinstance(e, Stopped):
                             raise
-                        log(f"ИИ Оператор: ошибка {e!r}", level="warn")
+                        log(T("engine.ai_operator_error", e=e), level="warn")
                 if time.time() - last_seen > g.unknown_fail:
                     return self.fail("неизвестный_экран", f"{g.unknown_fail // 60} минут нет ни одного известного экрана")
                 log.sleep(0.15)
@@ -387,7 +388,7 @@ class ClientRun:
                 same += 1
             else:
                 same, last = 0, n
-                log(f"{g.title} клиент {self.c}: экран '{n}'{via_text} ({int(time.time() - t0)} с)")
+                log(T("engine.client_screen_s", title=g.title, c=self.c, n=n, via_text=via_text, v=int(time.time() - t0)))
             if st.get("done"):
                 ms = st.get("stable_ms", 0)
                 si = st.get("stable_ms_if")
@@ -395,7 +396,7 @@ class ClientRun:
                     ms = si["ms"]
                 if not ms or pos is None or self.stable(n, ms):
                     return True
-                log(f"{g.title} клиент {self.c}: '{n}' мелькнул и пропал - это ещё не конец")
+                log(T("engine.client_flashed_and_vanished_this", title=g.title, c=self.c, n=n))
                 continue
             lim = st.get("max_same", g.max_same)
             if not st.get("no_same_limit") and same >= lim:
@@ -424,7 +425,7 @@ class ClientRun:
             p = a.find(scr, ex, ey, margin=max(w, hh) // 2)
             if p:
                 self.calib = (p[0] - ex, p[1] - ey)
-                self.log(f"{self.g.title} клиент {self.c}: картинка смещена на {self.calib}, учёл")
+                self.log(T("engine.client_the_picture_is_shifted", title=self.g.title, c=self.c, calib=self.calib))
                 return n, p
         return None, None
 

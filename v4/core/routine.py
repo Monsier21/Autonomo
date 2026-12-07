@@ -4,6 +4,7 @@ The order and checks were moved from the former Collector._one verbatim (07.12 t
 and scenarios are the references in tests/data/autonomo_golden_*.json). The module temporarily lives in core/ (it needs the Collector's constants and
 types); it will move to autonomo/library when the Collector is split.
 """
+from autonomo.i18n import T  # noqa: E402
 from .collector_common import PAID, SectionStop, Stopped, TITLE, VISIT, reddots
 from .errors import ClientDropped
 
@@ -58,7 +59,7 @@ def run_window(col, hooks, g, h, nick):
             return
         lines = col.open_menu(g, h)
         todo = col.dotted(g, h, lines) if lines else []
-        col.log(f"сборщик: {TITLE[g]} {nick} - красные точки в меню: {', '.join(todo) or 'нет'}")
+        col.log(T("routine.collector_red_dots_in_the", v=TITLE[g], nick=nick, v2=', '.join(todo) or 'нет'))
         if lines and not todo and (getattr(col, "only", None) or col.mode == "learn"):
             # analysis of "no dots": a full menu snapshot + what was read (captions) and what was found (dots)
             want = tuple(lb for lb in VISIT[g] + PAID[g] if col.label_on(g, lb))
@@ -67,8 +68,7 @@ def run_window(col, hooks, g, h, nick):
             a = col.ctx.grab().crop(x, y, w, hh)
             dots = [(int(dx), int(dy)) for dx, dy, _ in (reddots.find_dots(a, scale=w / 2560, game=g) if a is not None else [])]
             col.trace("меню_без_точек", lines, lossless=True)
-            col.log(f"сборщик: разбор меню - ищу {want}, подписи прочитаны: {seen or 'ни одной'}; "
-                    f"красные точки (в окне): {dots[:12]}", level="warn")
+            col.log(T("routine.collector_menu_analysis_looking_for", want=want, v=seen or 'ни одной', v2=dots[:12]), level="warn")
         can_free = hooks.can_free(col, g)
         for label in todo:
             col.log.check_stop()
@@ -78,8 +78,7 @@ def run_window(col, hooks, g, h, nick):
                 # 29.11 (your rule): the bag is full - we do not go through the other sections in vain, we free space at once
                 rest = [lb for lb in todo if lb not in st.done and lb not in st.starved]
                 st.starved.extend(rest)
-                col.log(f"сборщик: {TITLE[g]} {nick} - сумка полна: остальные разделы ({', '.join(rest)}) отложены, "
-                        "сначала освобождаю место")
+                col.log(T("routine.collector_the_bag_is_full", v=TITLE[g], nick=nick, v2=', '.join(rest)))
                 break
             st.done.add(label)
             try:
@@ -88,7 +87,7 @@ def run_window(col, hooks, g, h, nick):
                     continue
                 st.got += col._claim_section(g, h, nick, label, lines)
             except SectionStop:
-                col.log(f"сборщик: {TITLE[g]} {nick} «{label}» - закончили по вашему ответу")
+                col.log(T("routine.collector_finished_by_your_answer", v=TITLE[g], nick=nick, label=label))
             if getattr(col, "_bag_full", False) and label not in st.starved:
                 st.starved.append(label)                   # the bag ran out on this section - we will return after freeing space
             if not [lb for lb in todo if lb not in st.done]:
@@ -114,7 +113,7 @@ def run_window(col, hooks, g, h, nick):
         col.stats[g]["ok"] += 1
         if not getattr(col, "only", None) or col.only[1] == "morning":
             col.day_mark(g, nick)                       # the window was run in this game day
-        col.log(f"сборщик: {TITLE[g]} {nick} - готово, нажато «получить/забрать»: {st.got}")
+        col.log(T("routine.collector_done_pressed_receive_collect", v=TITLE[g], nick=nick, got=st.got))
     except ClientDropped:
         if getattr(col, "_recovered", False):
             return
@@ -123,7 +122,7 @@ def run_window(col, hooks, g, h, nick):
         if isinstance(e, Stopped):
             raise
         shot = col.log.shot(col.ctx.grab(), f"collector_fail_{g}")
-        col.log(f"сборщик: {TITLE[g]} {nick} - ошибка {e!r}", level="error", shot=shot)
+        col.log(T("routine.collector_error", v=TITLE[g], nick=nick, e=e), level="error", shot=shot)
         col.stats.setdefault("notes", []).append(f"{TITLE[g]} {nick}: ошибка, снимок в журнале")
     finally:
         if getattr(col, "_dropped_now", False):
@@ -140,4 +139,4 @@ def run_window(col, hooks, g, h, nick):
                 except Exception as e:
                     if isinstance(e, Stopped):
                         raise
-                    col.log(f"сборщик: окно {h} не уложено ({e!r})", level="warn")
+                    col.log(T("routine.collector_window_was_not_put", h=h, e=e), level="warn")

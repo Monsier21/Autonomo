@@ -1,5 +1,6 @@
 """L2M: menu sections (bonuses, season, auction, mail), bag, cards/souls, shop, repeat visits.
 Moved from core/collector.py verbatim (stage 2 step 4c); the Collector gets these methods through L2MSectionsMixin."""
+from autonomo.i18n import T  # noqa: E402
 from core.collector_common import NickMap, SectionStop, Stopped, TITLE, json, np, os, re, reddots, time  # noqa: F401
 
 
@@ -13,7 +14,7 @@ class L2MSectionsMixin:
         t0 = time.time()
         while title not in self.full_text(self.words(g, h, (0.6, 0.0, 0.95, 0.12))):
             if time.time() - t0 > 4 * self.k(h):
-                self.log(f"сборщик: {where} - раздел «{title}» не открылся, ничего не нажимаю", level="warn")
+                self.log(T("l2m.sections.collector_the_section_did_not", where=where, title=title), level="warn")
                 return 0
             self.log.sleep(0.5)
         got, presses, idle, last_n, asked = 0, 0, 0, None, False
@@ -31,7 +32,7 @@ class L2MSectionsMixin:
             if presses and not asked and n is not None and n == last_n:
                 idle += 1                                # pressed, there was no question, the same number of letters
                 if idle >= 2:
-                    self.log(f"сборщик: {where} - «Получить все» больше ничего не забирает, осталось писем: {n}",
+                    self.log(T("l2m.sections.collector_receive_all_collects_nothing", where=where, n=n),
                              level="warn")
                     self.stats.setdefault("notes", []).append(
                         f"{TITLE[g]} почта: осталось {n} писем, которые не забираются - посмотрите (лишнее можно удалить)")
@@ -57,7 +58,7 @@ class L2MSectionsMixin:
         t0 = time.time()
         while "аукцион" not in self.full_text(self.words(g, h, (0.6, 0.0, 0.95, 0.12))):
             if time.time() - t0 > 4 * self.k(h):
-                self.log(f"сборщик: {where} - раздел не открылся, ничего не нажимаю", level="warn")
+                self.log(T("l2m.sections.collector_the_section_did_not", where=where), level="warn")
                 return 0
             self.log.sleep(0.5)
         tab = []
@@ -69,7 +70,7 @@ class L2MSectionsMixin:
             self.log.check_stop()
             self.log.sleep(1.0)
         if not tab:
-            self.log(f"сборщик: {where} - вкладки «Продано» нет, ничего не нажимаю", level="warn")
+            self.log(T("l2m.sections.collector_there_is_no_sold", where=where), level="warn")
             return 0
         self.click(tab[0][1], tab[0][2], f"{where}: вкладка «Продано»", g, h, where, "продано", "nav")
         self.nap(1.0)
@@ -83,12 +84,12 @@ class L2MSectionsMixin:
             if p:
                 continue
             if "ничего не продано" in self.full_text(lines).lower():
-                self.log(f"сборщик: {where} - «Ничего не продано», забирать нечего")
+                self.log(T("l2m.sections.collector_nothing_sold_nothing_to", where=where))
                 break
             txt = self.full_text(self.words(g, h, (0.0, 0.85, 1.0, 1.0))).lower()
             m = re.search(r"продано\s*(\d+)", txt)
             if m and int(m.group(1)) == 0:
-                self.log(f"сборщик: {where} - продано 0, забирать нечего")
+                self.log(T("l2m.sections.collector_sold_0_nothing_to", where=where))
                 break
             b = [q for q in self.phrase(self.words(g, h, (0.7, 0.85, 1.0, 1.0)), ("получить",))
                  if x + w * 0.7 <= q[1] and y + hh * 0.85 <= q[2]]
@@ -116,7 +117,7 @@ class L2MSectionsMixin:
         t0 = time.time()
         while "ежедневная помощь" not in self.full_text(self.words(g, h, (0.6, 0.0, 0.95, 0.12))):
             if time.time() - t0 > 4 * self.k(h):
-                self.log(f"сборщик: {where} - «Ежедневная помощь» не открылась, ничего не нажимаю", level="warn")
+                self.log(T("l2m.sections.collector_daily_help_did_not", where=where), level="warn")
                 return 0
             self.log.sleep(0.8)
         got, tried, presses, swipes, cur, revealed = 0, {}, {}, 0, "первая", False
@@ -161,7 +162,7 @@ class L2MSectionsMixin:
                 swipes += 1
                 tried.clear()                           # after scrolling, dots in other places
                 sx = x + w * 0.89
-                self.log(f"сборщик: {where} - листаю список вкладок ({swipes})")
+                self.log(T("l2m.sections.collector_scrolling_the_tab_list", where=where, swipes=swipes))
                 if getattr(self, "film", None):
                     self.film.mark(sx, y + hh * 0.78, f"протяжка вверх ({swipes})")
                 from autonomo.platform.pace import local_diff, sig
@@ -204,10 +205,10 @@ class L2MSectionsMixin:
                         pace.stable(self.rect(h), h, timeout=3.0 if _i else 4.0)
                     self.log.sleep(0.8)
                 if not c:
-                    self.log(f"сборщик: {where} - вкладки «{tab}» нет")
+                    self.log(T("l2m.sections.collector_there_is_no_tab", where=where, tab=tab))
                     continue
                 if not self._dot_near(g, h, c[0][4], right=90):
-                    self.log(f"сборщик: {where} - у вкладки «{tab}» нет красной точки, пропускаю")
+                    self.log(T("l2m.sections.collector_the_tab_has_no", where=where, tab=tab))
                     continue
                 if not self.click(c[0][1], c[0][2], f"{where}: вкладка «{tab}»", g, h, where, tab, "nav"):
                     continue
@@ -229,7 +230,7 @@ class L2MSectionsMixin:
                                 abs(row.astype(int) - prev_n.astype(int)).mean() < 6:
                             stuck += 1
                             if stuck >= 2:
-                                self.log(f"сборщик: {where} - «Получить» не забирается (задание не уходит) - дальше не жму",
+                                self.log(T("l2m.sections.collector_receive_does_not_collect", where=where),
                                          level="warn")
                                 break
                         else:
@@ -529,7 +530,7 @@ class L2MSectionsMixin:
         items = tuple(it for sk, it in (("cards", self.CARDS), ("souls", self.SOULS)) if self.on(g, sk))
         if self.packs_clean(nick, tuple(w for w, _ in items)):
             # 30.11: nothing to open - we do NOT close the menu (the next step, alchemy, will open it again: an extra round)
-            self.log(f"сборщик: L2M {nick} - карты и души уже открыты, новых не получали - сумку не ищу")
+            self.log(T("l2m.sections.collector_l2m_cards_and_souls", nick=nick))
             return 0
         self.close_menu(g, h)
         self.back(g, h, 3)
@@ -545,7 +546,7 @@ class L2MSectionsMixin:
                 (29.11 22:36: "season" with a red dot stayed uncollected)."""
         got = 0
         self._bag_full = False
-        self.log(f"сборщик: L2M {nick} - добираю разделы, где не хватило места: {', '.join(labels)}")
+        self.log(T("l2m.sections.collector_l2m_picking_up_the", nick=nick, v=', '.join(labels)))
         pending = list(labels)
         for attempt in range(2):
             self.back(g, h, 4 if attempt else 3)
@@ -558,7 +559,7 @@ class L2MSectionsMixin:
                 try:
                     got += self._claim_section(g, h, nick, label, lines)
                 except SectionStop:
-                    self.log(f"сборщик: {TITLE[g]} {nick} «{label}» - закончили по вашему ответу")
+                    self.log(T("l2m.sections.collector_finished_by_your_answer", v=TITLE[g], nick=nick, label=label))
                 done_now.append(label)
                 if label != pending[-1]:
                     self.back(g, h, 3, to_menu=True)
@@ -566,14 +567,14 @@ class L2MSectionsMixin:
             pending = [l for l in pending if l not in done_now]
             if not pending or getattr(self, "_bag_full", False):
                 break
-            self.log(f"сборщик: L2M {nick} - не добрал {', '.join(pending)}: меню не открылось - пробую ещё раз", level="warn")
+            self.log(T("l2m.sections.collector_l2m_did_not_pick", nick=nick, v=', '.join(pending)), level="warn")
         if pending:
-            self.log(f"сборщик: L2M {nick} - не добрал: {', '.join(pending)} (меню не открылось или снова нет места)",
+            self.log(T("l2m.sections.collector_l2m_did_not_pick", nick=nick, v=', '.join(pending)),
                      level="warn")
         elif not getattr(self, "_bag_full", False):        # there was room - remove the bag warning
             notes = self.stats.get("notes", [])
             self.stats["notes"] = [n for n in notes if not (n.startswith("🎒") and nick in n)]
-            self.log(f"сборщик: L2M {nick} - место освободилось, пропущенное забрано")
+            self.log(T("l2m.sections.collector_l2m_room_has_freed", nick=nick))
         return got
 
     def _mail_again(self, g, h, nick):
@@ -604,5 +605,5 @@ class L2MSectionsMixin:
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
-            self.log(f"сборщик: L2M {nick} - второй заход в почту не удался ({e!r})", level="warn")
+            self.log(T("l2m.sections.collector_l2m_the_second_visit", nick=nick, e=e), level="warn")
         return got

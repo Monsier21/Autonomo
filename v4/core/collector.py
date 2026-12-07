@@ -919,8 +919,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 if c[3] not in out:
                     out.append(c[3])
                     if c[3] in by_mem:
-                        self.log(f"сборщик: {TITLE[g]} - подпись «{c[3]}» не прочиталась, красную точку нашёл у места, "
-                                 "где пункт стоял раньше")
+                        self.log(T("collector.collector_the_caption_was_not", v=TITLE[g], v2=c[3]))
         return out
 
     def _label_mem_path(self):
@@ -1615,7 +1614,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 except Exception as e:
                     if isinstance(e, Stopped):
                         raise
-                    self.log(f"запас офлайна: {TITLE[g]} {nick} - сбой чтения {e!r}", level="warn")
+                    self.log(T("collector.offline_reserve_reading_failed", v=TITLE[g], nick=nick, e=e), level="warn")
                 if left:
                     save(g, nick, left)
                     got += 1
@@ -1751,7 +1750,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                     if isinstance(e, Stopped):
                         raise
                     fail.append(f"{TITLE[g]} {nick}")
-                    self.log(f"сборщик: {TITLE[g]} {nick} - офлайн: ошибка {e!r}", level="error")
+                    self.log(T("collector.collector_offline_error", v=TITLE[g], nick=nick, e=e), level="error")
                 finally:
                     self.film = None
                     if film:
@@ -1827,7 +1826,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                     pick_set.discard(hit)
                     when = None if force else self.day_done(g, nm)
                     if when:
-                        self.log(f"сборщик: {TITLE[g]} {nm} - уже прогнан в эти игровые сутки ({when}), пропускаю")
+                        self.log(T("collector.collector_already_run_in_this", v=TITLE[g], nm=nm, when=when))
                         skipped.append(f"{nm} (уже был в {when})")
                         continue
                 film = None

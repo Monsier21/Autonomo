@@ -8,6 +8,7 @@ Ordinary code selects announcements "that look like maintenance", the neural net
 The model only copies the time as in the text (+ time zone); converting to Kyiv time is done by code - more reliable.
 While maintenance goes on, the agent does not repair this game's windows (the server is closed anyway), and afterwards starts a check itself.
 """
+from autonomo.i18n import T  # noqa: E402
 import html
 import json
 import os
@@ -128,7 +129,7 @@ class Scout:
             try:
                 items = self.latest(g)
             except Exception as e:
-                self.log(f"Разведчик: {TITLES[g]} - объявления не получены ({str(e)[:120]})", level="warn")
+                self.log(T("scout.scout_announcements_not_received", v=TITLES[g], v2=str(e)[:120]), level="warn")
                 continue
             ok_games += 1
             fresh += sum(1 for it in items if it[0] not in self.st["seen"])
@@ -140,7 +141,7 @@ class Scout:
                 try:
                     body = text()[:3500]
                 except Exception as e:
-                    self.log(f"Разведчик: не прочитал «{title}» ({str(e)[:80]})", level="warn")
+                    self.log(T("scout.scout_did_not_read", title=title, v=str(e)[:80]), level="warn")
                     continue
                 d = self.agent.decide(f"{g}:{aid}", f"Игра: {TITLES[g]}. Заголовок: {title}\n\nТекст:\n{body}",
                                       context=f"Сегодня {time.strftime('%Y-%m-%d')}.")
@@ -152,7 +153,7 @@ class Scout:
                 a = d.args
                 start, end = to_local(a.get("start", ""), a.get("tz")), to_local(a.get("end", ""), a.get("tz"))
                 if not start or not end or end <= start or end < time.time():
-                    self.log(f"Разведчик: «{title}» - время не разобрано или уже прошло ({a})", level="info")
+                    self.log(T("scout.scout_the_time_was_not", title=title, a=a), level="info")
                     continue
                 w = {"game": g, "start": start, "end": end, "title": title, "url": url, "note": a.get("note", ""),
                      "act": d.do}

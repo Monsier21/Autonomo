@@ -1,4 +1,5 @@
 """Scenarios: a full cycle of three games, a smart check (watchdog), starting the diamond reading."""
+from autonomo.i18n import T  # noqa: E402
 import configparser
 import json
 import re
@@ -68,13 +69,13 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         self.launch.pu_switch_on = cfg.get("purple", "switch_profiles", fallback="off").strip().lower() in ("on", "1", "yes")
         self.launch.PU_PROFILES = profiles_from_cfg(cfg)       # Purple profiles - only from config.ini, they are not in the code
         if self.launch.pu_switch_on and len(self.launch.PU_PROFILES) < 2:
-            self.log("Purple: switch_profiles = on, но в config.ini [purple] нет profile1/profile2 - смену профиля выключаю",
+            self.log(T("cycle.purple_switch_profiles_on_but"),
                      level="warn")
             self.launch.pu_switch_on = False
         # all L2M accounts in the gear of one Purple account (NickName): launch by rows, without changing the profile
         self.launch.rows_mode = cfg.get("purple", "rows_mode", fallback="on").strip().lower() in ("on", "1", "yes")
         if self.launch.rows_mode and 1 not in self.launch.PU_PROFILES:
-            self.log("Purple: в config.ini [purple] нет profile1 - запуск L2M из шестерёнки работать не будет", level="warn")
+            self.log(T("cycle.purple_config_ini_purple_has"), level="warn")
         # order of L2M characters for launches and checks (top to bottom)
         self.l2m_order = [x.strip() for x in cfg.get("l2m", "order", fallback="").split(",") if x.strip()]
         self.launch.l2m_order = self.l2m_order
@@ -158,8 +159,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             t = time.time()
             ok, r = self.run_client(g, h, i)
             out.append((n, ok, int(time.time() - t), "" if ok else r.fail_reason))
-            self.log(f"{self.games[g].title} {n} ({plug.watch_label}): "
-                     f"{'ГОТОВО' if ok else 'ПРОВАЛ'} за {int(time.time() - t)} с")
+            self.log(T("cycle.in_s", title=self.games[g].title, n=n, watch_label=plug.watch_label, v='ГОТОВО' if ok else 'ПРОВАЛ', v2=int(time.time() - t)))
         return out
 
     def raw_clients(self, g):
@@ -217,9 +217,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             cp.set(sec, key.lower(), f"{h},{self.win.pid(h)}")
             with open(self.map_file, "w", encoding=("utf-16" if enc == "utf-16" else "ascii"), errors="ignore") as f:
                 cp.write(f, space_around_delimiters=False)
-            self.log(f"карта окон: '{key}' -> окно {h}")
+            self.log(T("cycle.window_map_window", key=key, h=h))
         except Exception as e:
-            self.log(f"карта окон: не записана ({e})", level="warn")
+            self.log(T("cycle.window_map_not_written", e=e), level="warn")
 
     # ---------- close the launchers after launching the games ----------
     # (key in launchers_close.json, process names, launcher id; the launcher's games - by plugin.launcher)
@@ -249,7 +249,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 for p in procs:
                     p.terminate()
             except psutil.AccessDenied:
-                self.log(f"лаунчер {key}: нет прав закрыть - оставляю открытым", level="warn")
+                self.log(T("cycle.launcher_no_rights_to_close", key=key), level="warn")
                 continue
             except psutil.NoSuchProcess:
                 pass
@@ -265,7 +265,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 self.ctx.notify(msg, None)
                 self.launch_lost = True
             else:
-                self.log(f"лаунчер {key} закрыт, окна игр на месте")
+                self.log(T("cycle.launcher_closed_the_game_windows", key=key))
 
     def launch_game(self, g, want=(1, 2), need=None, names=None):
         """Launch the game windows with its launcher (the game plugin knows which one and how)."""
@@ -288,14 +288,14 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 whose window did not appear."""
         before = set(self.raw_clients(g))
         want = sorted(set(slots_by_nick.values()))
-        self.log(f"{self.games[g].title} ({why}): запускаю закрытые аккаунты {', '.join(slots_by_nick)} из лаунчера")
+        self.log(T("cycle.launching_the_closed_accounts_from", title=self.games[g].title, why=why, v=', '.join(slots_by_nick)))
         try:
             self.launch_game(g, want, need=len(self.clients(g)) + len(want),
                              names={sl: n for n, sl in slots_by_nick.items()})
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
-            self.log(f"{self.games[g].title} ({why}): запуск из лаунчера не удался: {e!r}", level="error")
+            self.log(T("cycle.launching_from_the_launcher_failed", title=self.games[g].title, why=why, e=e), level="error")
         new = [h for h in self.raw_clients(g) if h not in before]
         done = set()
         for h in new:
@@ -367,11 +367,11 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                     n += 1
         self._vram_diag(n)
         if n:
-            self.log(f"окна: свернул {n} отработавших - освобождаю видеопамять")
+            self.log(T("cycle.windows_minimised_finished_ones_freeing", n=n))
             self.log.sleep(3)                        # the driver needs time to give back the memory
             after = vram_free_mb()
             if before is not None and after is not None:      # measurement: does a minimised window really give back video memory
-                self.log(f"окна: видеопамять свободно {before} -> {after} МБ после сворачивания ({after - before:+d})")
+                self.log(T("cycle.windows_video_memory_free_mb", before=before, after=after, v=after - before))
         return n
 
     def _vram_diag(self, parked):
@@ -393,7 +393,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 ai = "; Ollama в видеопамяти: " + (", ".join(f"{m.get('name')} {int(m.get('size_vram', 0)) // 2**20} МБ" for m in ms) or "нет")
             except (OSError, ValueError):
                 ai = "; Ollama: не ответила"
-            self.log(f"ресурсы: окон игр {tot}, из них свёрнуто {mn} (свернул сейчас {parked}){ai}")
+            self.log(T("cycle.resources_game_windows_of_them", tot=tot, mn=mn, parked=parked, ai=ai))
         except (OSError, AttributeError, TypeError, ValueError, KeyError):
             pass
 
@@ -411,7 +411,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             self.log.sleep(2.0)
         dt = time.time() - t0
         if dt > 3:
-            self.log(f"окно {h}: после разворачивания успокоилось за {dt:.0f} с")
+            self.log(T("cycle.window_calmed_down_in_s", h=h, dt=dt))
 
     def park_all(self):
         """After a run - minimise the game windows from [windows] minimize. Before any action the agent restores the window (wake /
@@ -424,7 +424,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 if self.park(g, h):
                     n += 1
         if n:
-            self.log(f"окна игр свёрнуты ({n}) - меньше нагрузка на видеокарту")
+            self.log(T("cycle.game_windows_are_minimised_less", n=n))
 
     def run_client(self, g, h, c):
         self.log.ctx = {"game": g, "client": c}
@@ -462,7 +462,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 line = plug.read_diamonds(self, idx, game, nick, h, inline=True)
                 good = "отправлено:" in line or "проба:" in line or "отложено:" in line
                 if not good and "НЕ РАСПОЗНАНО" in line and plug.diamonds_defer_unseen_inline:
-                    self.log(f"алмазы {game} / {nick}: во время цикла не видно (телепорт/загрузка) - дочитаю в конце")
+                    self.log(T("cycle.diamonds_not_visible_during_the", game=game, nick=nick))
                     return
                 self.log(line.replace(" | ", " ").split(' {"')[0] + " (во время цикла)", level="info" if good else "warn")
                 if good:
@@ -473,7 +473,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
-            self.log(f"алмазы во время цикла ({g}): {e!r} - дочитаю в конце", level="warn")
+            self.log(T("cycle.diamonds_during_the_cycle_i", g=g, e=e), level="warn")
         finally:
             st["busy"] = False
 
@@ -487,9 +487,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         self.info = getattr(self, "info", {})
         self.info[g] = {}
         for att in (1, 2, 3):
-            self.log(f"--- {gd.title}: попытка {att} из 3 ---")
+            self.log(T("cycle.attempt_of_3", title=gd.title, att=att))
             if not self.launch_game(g, want):
-                self.log(f"{gd.title}: окон меньше нужного, продолжаю с тем что есть", level="warn")
+                self.log(T("cycle.fewer_windows_than_needed_continuing", title=gd.title), level="warn")
             used, hmap = [], {}
             if self.plugin(g).windows_appear_late:   # L2M windows appear not at once
                 t0 = time.time()
@@ -500,7 +500,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 if c == 2 and h in used:
                     h = 0
                 if not h:
-                    self.log(f"{gd.title} клиент {c}: окно не найдено", level="error")
+                    self.log(T("cycle.client_window_not_found", title=gd.title, c=c), level="error")
                     status[c] = False
                     continue
                 used.append(h)
@@ -523,7 +523,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                     if h in ok_wins:
                         h = 0
                     if h:
-                        self.log(f"перезапуск: закрываю {gd.title} клиент {c}")
+                        self.log(T("cycle.restart_closing_client", title=gd.title, c=c))
                         self.win.kill_process_of(h)
                         self.log.sleep(3)
             self.log.sleep(8)
@@ -546,24 +546,24 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 self.sync_diamond_targets()
                 self._dia = {"targets": self.diamond_targets(), "done": {}, "busy": False}
             except Exception as e:
-                self.log(f"алмазы во время цикла выключены ({e!r}) - прочитаю после", level="warn")
+                self.log(T("cycle.diamonds_during_the_cycle_are", e=e), level="warn")
         summary, ready, total, fails = [], 0, 0, []
         for g in self.games_sequence():
             if only and only != g:
                 continue
             if g in getattr(self, "skip_games", ()):
-                self.log(f"{self.games[g].title}: выключена в конструкторе сценариев («Утро») - пропускаю")
+                self.log(T("cycle.switched_off_in_the_scenario", title=self.games[g].title))
                 summary.append(f"⏸ {self.short(g)}: выключена в сценарии")
                 continue
             want = list(self.slots(g))
             nwatch = len(list(self.watch(g)))
             if not want and not nwatch:
-                self.log(f"{self.games[g].title}: все аккаунты выключены в приложении или в офлайн-каче - пропускаю")
+                self.log(T("cycle.all_accounts_are_off_in", title=self.games[g].title))
                 summary.append(f"⏸ {self.short(g)}: все аккаунты выключены или в офлайн-каче")
                 continue
             mw = self.maintenance(g)
             if mw:
-                self.log(f"{self.games[g].title}: идут техработы до {time.strftime('%H:%M', time.localtime(mw['end']))} - пропускаю")
+                self.log(T("cycle.maintenance_until_skipping", title=self.games[g].title, v=time.strftime('%H:%M', time.localtime(mw['end']))))
                 summary.append(f"🛠 {self.short(g)}: техработы до {time.strftime('%H:%M', time.localtime(mw['end']))}, пропущено "
                                "(после окончания запущу проверку)")
                 total += len(want) + nwatch
@@ -579,7 +579,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             try:
                 st, lf = self.game_full(g) if want else ({}, None)
             except GameTimeout:
-                self.log(f"{self.games[g].title}: не уложилась в {limit} мин - пропускаю, остальные игры идут дальше",
+                self.log(T("cycle.did_not_fit_in_min", title=self.games[g].title, limit=limit),
                          level="error")
                 st, lf = {c: False for c in want}, None
                 self.info[g] = {c: (self.slot_name(g, c) or f"клиент {c}", False, limit * 60, 3,
@@ -587,7 +587,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             except Exception as e:
                 if isinstance(e, Stopped):
                     raise
-                self.log(f"ОШИБКА в игре {g}: {e!r}", level="error")
+                self.log(T("cycle.error_in_game", g=g, e=e), level="error")
                 st, lf = {c: False for c in want}, None
             finally:
                 self.log.deadline = None
@@ -605,7 +605,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             except Exception as e:
                 if isinstance(e, Stopped):
                     raise
-                self.log(f"ОШИБКА в окнах «открываю сам» {g}: {e!r}", level="error")
+                self.log(T("cycle.error_in_the_i_open", g=g, e=e), level="error")
                 wp = []
             total += len(wp)
             ready += sum(1 for x in wp if x[1])
@@ -623,7 +623,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         self._dia = None
         secs = int(time.time() - t_all)
         text = "\n".join(summary + self.offline_lines())
-        self.log(f"=== ПОЛНЫЙ ЦИКЛ v3 закончен за {secs} с: готово {ready} из {total} ===")
+        self.log(T("cycle.full_cycle_v3_finished_in", secs=secs, ready=ready, total=total))
         head = (f"{'✅' if ready == total else '⚠️'} Полный цикл · {ready}/{total} · {secs // 60} мин {secs % 60:02d} с"
                 + ("" if source.startswith("по кнопке") else f"\n{source}"))
         last = fails[-1] if fails else None
@@ -676,7 +676,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         if new != text:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(new)
-            self.log(f"алмазы: цели обновлены, аккаунтов «открываю сам»: {len(lines)}")
+            self.log(T("cycle.diamonds_targets_updated_accounts_i", v=len(lines)))
         with open(titles_path, "w", encoding="utf-8") as f:
             json.dump(seen, f, ensure_ascii=False)
 
@@ -748,7 +748,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 return r
             st, what = self.client_state(g, h)
             if plug.log_settle_state:
-                self.log(f"укладка: {self.games[g].title} окно {h} - экран '{str(what)[:60]}' ({st})")   # 06.12: the first RF window left no trace
+                self.log(T("cycle.putting_to_rest_window_screen", title=self.games[g].title, h=h, v=str(what)[:60], st=st))   # 06.12: the first RF window left no trace
             r = plug.settle_by_state(self, h, st, what)
             if r is not None:
                 return r
@@ -756,20 +756,20 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 # the window reached farming seconds ago (the cycle confirmed it) - the screen is just not recognised after reading
                 # (the diamond panel, a popup). The schedule cannot be run again: RF "Start scouting" does not change
                 # (29.11 - two false "FAILURES" and ~90 s wasted). We leave it - the game will fall asleep by itself.
-                self.log(f"алмазы: {self.games[g].title} окно {h} - только что дошло до фарма, не трогаю")
+                self.log(T("cycle.diamonds_window_has_just_reached", title=self.games[g].title, h=h))
                 return True
             if st == "bad" or (st == "?" and plug.unknown_state_runs_client):
                 # "?" - the window woke up but the screen is not recognised (for example, the RF schedule ended and the character just
                 # stands in the world): before, it was left as is - the window did not sleep. Now we lead it to sleep the usual way.
                 if st == "?":
-                    self.log(f"алмазы: {self.games[g].title} окно {h} - после чтения экран не узнан, укладываю обычным путём")
+                    self.log(T("cycle.diamonds_window_screen_not_recognised", title=self.games[g].title, h=h))
                 ok, _ = self.run_client(g, h, 1)
                 return ok
             return True
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
-            self.log(f"алмазы: окно {h} не удалось вернуть в сон ({e!r})", level="warn")
+            self.log(T("cycle.diamonds_window_could_not_be", h=h, e=e), level="warn")
             return False
 
     # ---------- L2M diamonds: read by the agent itself (digit templates), without the first version ----------
@@ -833,7 +833,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 last = 0, f"ошибка запроса: {e!r}"[:200]
                 self._app_slow_until = time.time() + 300
                 if att < tries - 1:
-                    self.log(f"алмазы: приложение не ответило ({e.__class__.__name__}) - повтор {att + 2} из {tries}", level="warn")
+                    self.log(T("cycle.diamonds_the_app_did_not", name=e.__class__.__name__, v=att + 2, tries=tries), level="warn")
                     self.log.sleep(4.0)
         return last
 
@@ -849,9 +849,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             if code == 200:
                 sent += 1
                 pend.pop(key, None)
-                self.log(f"алмазы {body['game']} / {body['nickname']}: дослано в конце прогона: {body['amount']}")
+                self.log(T("cycle.diamonds_re_sent_at_the", v=body['game'], v2=body['nickname'], v3=body['amount']))
             else:
-                self.log(f"алмазы {body['game']} / {body['nickname']}: и в конце прогона не отправлено ({code} {text[:80]})",
+                self.log(T("cycle.diamonds_not_sent_even_at", v=body['game'], v2=body['nickname'], code=code, v3=text[:80]),
                          level="warn")
                 if code == 0:
                     break                                  # the app is still silent - we do not torment the rest
@@ -942,7 +942,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             why += "; перечитать не удалось"
         img = shot() if shot else None
         sh = self._diamond_shot(img, game.lower()[:3]) if img is not None else None
-        self.log(f"{tag}подозрительный 0 ({why}) чтения {reads} - НЕ отправляю", level="warn", shot=sh)
+        self.log(T("cycle.suspicious_0_of_reading_not", tag=tag, why=why, reads=reads), level="warn", shot=sh)
         self._diamond_http("PUT", "/api/diamonds/fail",
                            {"game": game, "nickname": nick, "reason": f"подозрительный 0: {why}"})
         if confirmed and current is not None:
@@ -950,9 +950,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             day = time.strftime("%Y-%m-%d")
             if asked.get(idx) != day:
                 asked[idx] = day
-                self.ctx.notify(f"❓ {game} / {nick}: в игре читается 0 алмазов, а в приложении {current:g}. "
-                                "Продажи или правки на 0 нет. Если 0 верный - оформите продажу или поставьте 0 "
-                                "в приложении, и агент его примет.", sh)
+                self.ctx.notify(T("cycle.the_game_reads_0_diamonds", game=game, nick=nick, current=current), sh)
         return tag + f"⚠️ подозрительный 0 ({why}) - не отправлен"
 
     def _diamond_send(self, idx, game, nick, amount, reread=None, shot=None):
@@ -976,7 +974,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             if again != amount:
                 img = shot() if shot else None
                 sh = self._diamond_shot(img, game.lower()[:3]) if img is not None else None
-                self.log(f"{tag}сомнительно ({sus}), повторное чтение дало {again} - НЕ отправляю", level="warn", shot=sh)
+                self.log(T("cycle.doubtful_the_repeated_reading_gave", tag=tag, sus=sus, again=again), level="warn", shot=sh)
                 self._diamond_http("PUT", "/api/diamonds/fail",
                                    {"game": game, "nickname": nick, "reason": f"сомнительно: {sus}, перечитал {again}"})
                 return tag + f"⚠️ НЕ РАСПОЗНАНО: {sus}, повторное чтение {again} - не отправлено"
@@ -990,12 +988,12 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 held = self._sus_held = {}
             if reread and held.get(idx) != amount:
                 held[idx] = amount
-                self.log(f"{tag}⚠️ сомнительно: {sus} - держу, отправлю если в следующем прогоне то же число", level="warn", shot=sh)
+                self.log(T("cycle.doubtful_holding_will_send_if", tag=tag, sus=sus), level="warn", shot=sh)
                 return tag + f"⚠️ сомнительно: {sus} - не отправлено до подтверждения в следующем прогоне"
             held.pop(idx, None)
-            self.log(f"{tag}⚠️ сомнительно: {sus} - подтверждено повторным прогоном; отправляю, проверьте в игре", level="warn", shot=sh)
+            self.log(T("cycle.doubtful_confirmed_by_a_repeated", tag=tag, sus=sus), level="warn", shot=sh)
         if last and last != str(amount):
-            self.log(f"{tag}было {last}, стало {amount}")
+            self.log(T("cycle.was_now", tag=tag, last=last, amount=amount))
         self._last_rw(idx, amount)
         if str(self._v1_settings().get("DiamondsDryRun", "1")).strip() == "1":
             return tag + f"проба: прочитано {amount} (не отправлено)"
@@ -1018,7 +1016,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             if not pre:
                 self.sync_diamond_targets()
         except Exception as e:
-            self.log(f"алмазы: не обновил цели «открываю сам» ({e!r}) - читаю как раньше", level="warn")
+            self.log(T("cycle.diamonds_did_not_update_the", e=e), level="warn")
         if from_app:
             self.diamonds_app("pending")         # button in the app: "in progress"
         targets = self.diamond_targets()
@@ -1026,9 +1024,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         res = [pre[t[0]] for t in targets if t[0] in pre]
         targets = [t for t in targets if t[0] not in pre]
         if pre:
-            self.log(f"алмазы: {len(res)} прочитаны во время цикла, дочитываю {len(targets)}")
+            self.log(T("cycle.diamonds_read_during_the_cycle", v=len(res), v2=len(targets)))
         else:
-            self.log(f"алмазы: читаю {len(targets)} окон по одному (прочитал - усыпил - следующее)")
+            self.log(T("cycle.diamonds_reading_windows_one_by", v=len(targets)))
         # L2M - in character order ([l2m] order); the target number (idx) does not change - past values do not get mixed up
         targets = sorted(targets, key=lambda t: (self.plugin(t[5]).ordered_by_nick,
                                                  self.order_key(t[5], t[2]) if self.plugin(t[5]).ordered_by_nick else t[0]))
@@ -1040,7 +1038,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 self.log(line, level="warn")
                 continue
             if self.is_off(kind, nick):
-                self.log(f"алмазы {game} / {nick}: офлайн-кач - окна нет намеренно, пропускаю")
+                self.log(T("cycle.diamonds_offline_farming_the_window", game=game, nick=nick))
                 continue
             h = self.target_window(kind, match, nick)
             if not h:
@@ -1064,7 +1062,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 raise
         sent = sum(1 for l in res if "отправлено:" in l)
         secs = int(time.time() - t0)
-        self.log(f"алмазы: отправлено {sent} из {len(res)} за {secs // 60} мин {secs % 60} с")
+        self.log(T("cycle.diamonds_sent_of_in_min", sent=sent, v=len(res), v2=secs // 60, v3=secs % 60))
         if from_app:
             self.diamonds_app("done", sent, len(res))
         vals, errs = {}, []
@@ -1156,7 +1154,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             nick = self.win_nick(g, h)
             last = getattr(self, "_left_seen", {})
             if last.get((g, nick)) != mins:              # into the journal - only when the reserve changed
-                self.log(f"офлайн-кач: {self.short(g)} {nick} - запас офлайна {mins // 60} ч {mins % 60} мин")
+                self.log(T("cycle.offline_farming_offline_reserve_h", v=self.short(g), nick=nick, v2=mins // 60, v3=mins % 60))
             last[(g, nick)] = mins
             self._left_seen = last
             if self.on_offline_left:
@@ -1214,7 +1212,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 The Telegram message: one line per window that something was done to, plus a list of untouched ones."""
         self.log.cleanup()
         self.launched = False
-        self.log(f"=== ПРОВЕРКА клиентов ({source}) ===")
+        self.log(T("cycle.check_of_clients", source=source))
         ready, total, fails = 0, 0, []
         lines, quiet, problems = [], [], 0
         for g in GAMES:
@@ -1263,7 +1261,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 elif fix and fix[0] == "todo":
                     todo.append((h, fix[1]))
                 elif st == "bad":
-                    self.log(f"проверка: {name} - экран '{what}', чиню")
+                    self.log(T("cycle.check_screen_repairing", name=name, what=what))
                     why = self.why(what) or f"экран «{what.replace('текст: ', '')}» → вернул в работу"
                     todo.append((h, why))
                 else:
@@ -1278,7 +1276,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                         quiet.append(name)
             missing = len(want) - len(ws) if want else 0
             if missing > 0:
-                self.log(f"проверка: {gd.title} - окон {len(ws)} из 2, запускаю недостающие")
+                self.log(T("cycle.check_windows_of_2_launching", title=gd.title, v=len(ws)))
                 before = set(ws)
                 lg_want, lg_need, lg_names = want, None, None
                 if plug.launch_by_profile_slots:
@@ -1288,14 +1286,13 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                     if miss_slots:
                         lg_want, lg_need = miss_slots, len(ws) + len(miss_slots)
                         lg_names = {sl: names[sl] for sl in miss_slots}
-                        self.log(f"проверка: {gd.title} - нет окон у {', '.join(names[sl] for sl in miss_slots)}, "
-                                 "запускаю только их")
+                        self.log(T("cycle.check_no_windows_for_launching", title=gd.title, v=', '.join((names[sl] for sl in miss_slots))))
                 try:
                     self.launch_game(g, lg_want, need=lg_need, names=lg_names)
                 except Exception as e:
                     if isinstance(e, Stopped):
                         raise
-                    self.log(f"проверка: запуск {gd.title} не удался: {e!r}", level="error")
+                    self.log(T("cycle.check_launching_failed", title=gd.title, e=e), level="error")
                 t0 = time.time()
                 new = []
                 while time.time() - t0 < 120:
@@ -1320,7 +1317,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         ready = min(ready, total)
         if self.launched:
             self.close_launchers()
-        self.log(f"=== ПРОВЕРКА закончена: работают {ready} из {total} ===")
+        self.log(T("cycle.check_finished_working_of", ready=ready, total=total))
         acted = bool(lines)
         if acted or head_lines or source not in ("сторож", "после чтения алмазов"):
             head = f"{'✅' if ready == total else '⚠️'} Проверка · {ready}/{total}" + (

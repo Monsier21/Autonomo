@@ -3,6 +3,7 @@
 If the app is unavailable or the game is not yet marked up - we work as before: both profiles are enabled.
 On the first launch the layout is taken from the first version's diamonds.txt (#1/#2 = profile 1/2) - once.
 """
+from autonomo.i18n import T  # noqa: E402
 import os
 import time
 
@@ -40,7 +41,7 @@ class Registry:
         if isinstance(r, dict):
             with open(self.flag, "w", encoding="utf-8") as f:
                 f.write(time.strftime("%Y-%m-%d %H:%M:%S") + f" размечено: {r.get('set', 0)}\n")
-            self.log(f"реестр аккаунтов: начальная разметка из diamonds.txt ({r.get('set', 0)} аккаунтов)")
+            self.log(T("registry.account_registry_initial_marking_from", v=r.get('set', 0)))
             self.t = 0
 
     def refresh(self, max_age=60):
@@ -54,7 +55,7 @@ class Registry:
                 try:
                     self.on_rows(r)
                 except Exception as e:
-                    self.log(f"реестр аккаунтов: очередь не обновлена ({e!r})", level="warn")
+                    self.log(T("registry.account_registry_the_queue_was", e=e), level="warn")
         self.t = time.time()
 
     def _game_rows(self, g):
@@ -210,7 +211,7 @@ class Registry:
                 items.append({"id": r.get("id"), "ord": names.index(c) + 1})
         res = self.api._req("POST", "/api/agent/accounts/order", {"items": items}) if items and self.api else None
         if isinstance(res, dict) and res.get("set"):
-            self.log(f"реестр аккаунтов: очередь {g} взята из config.ini ({res['set']} аккаунтов) - дальше меняется в приложении")
+            self.log(T("registry.account_registry_the_queue_was", g=g, v=res['set']))
             self.t = 0
         return len(items)
 

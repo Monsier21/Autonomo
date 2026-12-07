@@ -6,6 +6,7 @@
   cycles it will last, and warns in advance.
 * TimeKeeper - from the marks "at this moment the shop had something to buy / everything was sold"
   works out the shop refresh time (the game has no timer). Passes it to the Collector for the shop memory."""
+from autonomo.i18n import T  # noqa: E402
 import glob
 import json
 import os
@@ -158,7 +159,7 @@ class LogReader:
             short = [f"🔎 Разбор прогона: повторяется {len(repeat)}, нового {len(new)}"]
             short += [f"• {warns[k]['example'][:110]}" for k in (repeat + new)[:5]]
             self.say("crew:run:" + time.strftime("%Y%m%d%H", time.localtime(t0)), "\n".join(short), False)
-        self.log(f"разборщик: отчёт готов (повторяется {len(repeat)}, нового {len(new)}, всего видов {len(warns)})")
+        self.log(T("crew.log_reader_the_report_is", v=len(repeat), v2=len(new), v3=len(warns)))
         return text
 
     CHRONIC_WINDOW = 10
@@ -227,4 +228,4 @@ class Crew:
         try:
             self.reader.after_run(t0)
         except Exception as e:                                   # a helper never breaks collection
-            self.reader.log(f"разборщик: отчёт не собран ({e!r})", level="warn")
+            self.reader.log(T("crew.log_reader_the_report_was", e=e), level="warn")

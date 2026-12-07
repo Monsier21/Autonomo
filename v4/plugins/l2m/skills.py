@@ -1,4 +1,5 @@
 """Collector, Lineage2M: cards and souls, alchemy, the adena shop. The methods are mixed into the Collector."""
+from autonomo.i18n import T  # noqa: E402
 from core.collector_common import (CANCEL, OCR_SCALE, SectionStop, TUNING, json, np, os, re, time)
 from plugins.l2m.layout import L2M_BAG, L2M_SHOP_ICON
 from plugins.l2m.alchemy_rules import ALCH, ALCH_PLUS6_AS_JEWEL, ALCH_RESET_LEFTOVER, ALCH_TARGETS, JEWEL_RX, L2M_SHOP_SUBS, NOT_GEAR_RX, WEAPON_RX
@@ -58,7 +59,7 @@ class L2MMixin:
         cnt = self._bag_count(h) or cnt
         if cnt:
             self._bag_free = cnt[1] - cnt[0]
-            self.log(f"сборщик: L2M {nick} - в сумке занято {cnt[0]} из {cnt[1]} (свободно {self._bag_free})")
+            self.log(T("l2m.skills.collector_l2m_the_bag_holds", nick=nick, v=cnt[0], v2=cnt[1], bag_free=self._bag_free))
             self._bag_state_put(nick, used=cnt[0], cap=cnt[1])
         self.click(*self._at(h, L2M_BAG["close"]), "закрываю сумку")
         self.nap(1.0)
@@ -185,7 +186,7 @@ class L2MMixin:
                 break
             opened += 1
         if opened:
-            self.log(f"сборщик: L2M {nick} - открыто ({what}): {opened}")
+            self.log(T("l2m.skills.collector_l2m_opened", nick=nick, what=what, opened=opened))
         return opened
     def _cards_result(self, g, h, nick):
         """Summon screens after opening a batch: buttons at the bottom centre - up to "Exit" (back to the bag)."""
@@ -369,7 +370,7 @@ class L2MMixin:
                 Repeat while there are enough items. Every new item name is a question to you (alchemy destroys them)."""
         g = "l2m"
         if self.alch_skip(nick):
-            self.log(f"сборщик: L2M {nick} - в прошлый раз для алхимии не хватало предметов, новых не получали - не захожу")
+            self.log(T("l2m.skills.collector_l2m_last_time_there", nick=nick))
             return 0
         self._alch_short = False
         if not self.go(g, h, "алхимия"):
@@ -378,7 +379,7 @@ class L2MMixin:
         self._bag_full = False          # alchemy frees room itself (5 items -> 1); a flag from earlier screens does not interfere
         if getattr(self, "_bag_free", None) is not None and self._bag_free < 1:
             # 29.11 22:07 (your answer): with a full bag alchemy cannot start - we do not spend minutes on the forecast
-            self.log(f"сборщик: L2M {nick} - сумка полна (свободно {self._bag_free}): алхимию пропускаю до освобождения места",
+            self.log(T("l2m.skills.collector_l2m_the_bag_is", nick=nick, bag_free=self._bag_free),
                      level="warn")
             self.back(g, h, 3)
             return 0
@@ -438,7 +439,7 @@ class L2MMixin:
             self._alch_tally(nick)
         self.back(g, h, 3)
         if done:
-            self.log(f"сборщик: L2M {nick} - алхимий: {done}")
+            self.log(T("l2m.skills.collector_l2m_alchemies", nick=nick, n=done))
         if getattr(self, "_alch_short", False) and not getattr(self, "_bag_full", False):
             self.alch_short_mark(nick)                       # nothing to gather - we do not enter until a new issue
         else:
@@ -617,7 +618,7 @@ class L2MMixin:
         except Exception as e:
             self.log(f"сборщик: L2M {nick} - результат алхимии не разобран: {e}", level="warn")
         slot = self._alch_slot(h)
-        self.log(f"сборщик: L2M {nick} - результат алхимии: {won or 'не прочитан'}, слот {slot or '?'}")
+        self.log(T("l2m.skills.collector_l2m_alchemy_result_slot", nick=nick, v=won or 'не прочитан', v2=slot or '?'))
         self.__dict__.setdefault("_alch_won", {}).setdefault(nick, []).append(won)
         self.__dict__.setdefault("_alch_slots", {}).setdefault(nick, []).append(slot)
     def _alch_result(self, h, nick):
@@ -656,7 +657,7 @@ class L2MMixin:
         t = self.full_text(lines)
         if "результаты алхимии" in t or "коснитесь экрана, чтобы увидеть" in t:
             # 29.11 14:29: the run was stopped on the result animation - we bring it to "Confirm" and keep working
-            self.log("сборщик: L2M: окно на результате алхимии - дотапываю до «Подтвердить»")
+            self.log(T("l2m.skills.collector_l2m_the_window_is"))
             return self._alch_result(h, getattr(self, "_nick", ""))
         if re.search(r"отмена|цена|купить|в наличии", t):
             return False
@@ -689,13 +690,12 @@ class L2MMixin:
                 if hit or len(re.sub(r"[^а-яa-z]", "", name)) >= 6:
                     break
         if hit:
-            self.log(f"сборщик: L2M {nick} - алхимия: прошлый прогноз уже на цели «{hit}» (золото {gf:.2f}) - «Начать»")
+            self.log(T("l2m.skills.collector_l2m_alchemy_the_previous", nick=nick, hit=hit, gf=gf))
             return "start"
         if gf >= 0.2 and len(re.sub(r"[^а-яa-z]", "", name)) < 6:
-            self.log(f"сборщик: L2M {nick} - алхимия: золотой набор в кругах, но название 3-го круга не прочиталось "
-                     f"(золото {gf:.2f}, текст «{name[:40]}») - набор не трогаю, вернусь в следующий заход", level="warn")
+            self.log(T("l2m.skills.collector_l2m_alchemy_a_golden", nick=nick, gf=gf, v=name[:40]), level="warn")
             return "unknown"
-        self.log(f"сборщик: L2M {nick} - алхимия: прошлый прогноз не на цели (золото {gf:.2f}, «{name[:40]}») - «Автоматический прогноз»")
+        self.log(T("l2m.skills.collector_l2m_alchemy_the_previous", nick=nick, gf=gf, v=name[:40]))
         return "prog"
     def _alch_cell_name(self, h, cx, cy):
         """A single click on a cell - only a tooltip with the name (your answer 29.11). We take ONE name line
@@ -1190,8 +1190,7 @@ class L2MMixin:
             self._alch_cells, self._alch_meta = cells, meta
             return chosen
         self.log("сборщик: разбор сумки: " + "; ".join(trace))
-        self.log(f"сборщик: L2M {nick} - для алхимии не хватает предметов (бижутерия +1: {len(jewel)}/2, "
-                 f"вещи/книги/бижутерия только +0 для 3-5: {len(fill)}/3)")
+        self.log(T("l2m.skills.collector_l2m_not_enough_items", nick=nick, v=len(jewel), v2=len(fill)))
         self._alch_short = True
         return None
     def _alch_dump(self, scr, trace, chosen, jewel, gear, spare):
@@ -1268,7 +1267,7 @@ class L2MMixin:
                        "сбросить ячейки", "nav")
             self.log.sleep(1.5)
         if self.phrase(self.words(g, h, region=(0.0, 0.85, 0.6, 1.0)), ("повторить прогноз",)):
-            self.log(f"сборщик: L2M {nick} - после сброса набор остался - убираю круги вручную", level="warn")
+            self.log(T("l2m.skills.collector_l2m_after_the_reset", nick=nick), level="warn")
             self._alch_placed = 5
             self._alch_clear(h, nick)
     def _alch_clear(self, h, nick):
@@ -1278,7 +1277,7 @@ class L2MMixin:
         n = getattr(self, "_alch_placed", 5)
         for cx, cy in ALCH["circles"][:n][::-1]:
             ax, ay = self._at(h, (cx, cy))
-            self.log(f"сборщик: алхимия: убираю предмет из круга")
+            self.log(T("l2m.skills.collector_alchemy_removing_an_item"))
             self.ctx.inp.dclick(int(ax), int(ay))
             self.log.sleep(0.8)
         self._alch_placed = 0
@@ -1371,7 +1370,7 @@ class L2MMixin:
             self.click(gold[0][1], gold[0][2], "алхимия: условие «Золотой»", g, h, "алхимия", "золотой", "nav")
             self.nap(0.8)
         else:
-            self.log(f"сборщик: L2M {nick} - алхимия: кнопки «Золотой» нет - прогноз не запускаю", level="warn")
+            self.log(T("l2m.skills.collector_l2m_alchemy_there_is", nick=nick), level="warn")
             return False
         # the button is at the bottom right of the window; NOT the window title with the same text (29.11 the agent aimed at the title)
         x, y, w, hh = self.rect(h)
@@ -1384,13 +1383,13 @@ class L2MMixin:
             if ox:
                 bx, by = ox, ry
         if bx is None or not (bx > x + w * 0.7 and by > y + hh * 0.78):
-            self.log(f"сборщик: L2M {nick} - алхимия: оранжевой кнопки прогноза внизу справа нет - не запускаю", level="warn")
+            self.log(T("l2m.skills.collector_l2m_alchemy_no_orange", nick=nick), level="warn")
             return False
         if not self.click(bx, by, f"L2M {nick}: «Автоматический прогноз сотворения» (оранжевая кнопка внизу)", g, h,
                           "алхимия", "прогноз сотворения", "paid"):
             return False
         t0 = time.time()
-        self.log(f"сборщик: L2M {nick} - алхимия: прогноз крутится до золотой цели (может быть долго)")
+        self.log(T("l2m.skills.collector_l2m_alchemy_the_forecast", nick=nick))
         while time.time() - t0 < 90 * 60:                   # there is no adena limit; the time limit is so as not to hang forever
             self.log.sleep(2.0)
             # without waiting for calm: while it spins the screen does not calm - reading noticeably slowed the stop
@@ -1411,7 +1410,7 @@ class L2MMixin:
                     and "остановить прогноз" not in t):
                 self.log(f"сборщик: L2M {nick} - алхимия: не хватает адены", level="warn")
                 return False
-        self.log(f"сборщик: L2M {nick} - алхимия: прогноз 90 мин без цели - останавливаюсь", level="warn")
+        self.log(T("l2m.skills.collector_l2m_alchemy_90_min", nick=nick), level="warn")
         return False
     def _alch_gold(self, h):
         """Share of golden (orange) in the centre of the transformation circle."""
@@ -1448,8 +1447,7 @@ class L2MMixin:
                 break
         if not dlg:
             shot = self.log.shot(self.ctx.grab(), "collector_alch_start")
-            self.log(f"сборщик: L2M {nick} - алхимия: окно подтверждения не появилось (на экране: «{seen[:100]}») - "
-                     "набор в кругах оставляю, начну в следующий заход", level="warn", shot=shot)
+            self.log(T("l2m.skills.collector_l2m_alchemy_the_confirmation", nick=nick, v=seen[:100]), level="warn", shot=shot)
             self._alch_keep = True
             return False
         if not self.confirm_paid(g, h, f"L2M {nick}: алхимия (предметы исчезнут)", 0, "начать", ("цена",),
@@ -1458,11 +1456,11 @@ class L2MMixin:
             return False
         if self._alch_result(h, nick):
             return True
-        self.log(f"сборщик: L2M {nick} - алхимия: «Подтвердить» не появилось", level="warn")
+        self.log(T("l2m.skills.collector_l2m_alchemy_confirm_did", nick=nick), level="warn")
         return False
     def l2m_shop(self, h, nick):
         if self.shop_done(nick):
-            self.log(f"сборщик: L2M {nick} - магазин уже обработан после обновления, не открываю")
+            self.log(T("l2m.skills.collector_l2m_the_shop_is", nick=nick))
             return 0
         self._shop_complete = False
         n = self._l2m_shop(h, nick)
@@ -1623,6 +1621,6 @@ class L2MMixin:
             if still and not reclicked and time.time() - t0 > 5.0:
                 reclicked = True
                 self.click(bx, by, f"L2M {nick}: расписание - «Начать» (ещё раз)", g, h, "расписание", "начать", "nav")
-        self.log(f"сборщик: L2M {nick} - после «Начать» экран расписания не закрылся", level="warn")
+        self.log(T("l2m.skills.collector_l2m_after_start_the", nick=nick), level="warn")
         self.back(g, h, 2)                                   # we do not leave the schedule screen open - otherwise sleep presses on it
         return False

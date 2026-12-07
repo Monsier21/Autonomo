@@ -1,5 +1,6 @@
 """L2M: window sleep (energy-saving mode), schedule, reading L2M diamonds.
 Moved from core/cycle.py verbatim (stage 2 step 4d); the Runner gets these methods through L2MRunnerMixin."""
+from autonomo.i18n import T  # noqa: E402
 import time  # noqa: F401
 from core import vision  # noqa: F401
 from core.errors import Stopped  # noqa: F401
@@ -11,7 +12,7 @@ class L2MRunnerMixin:
         """The only place that launches missing L2M windows from the Purple gear (full cycle, check, launch):
                 in character queue order; each new window is brought to hunting and sleep at once (on_new)."""
         g = "l2m"
-        self.log(f"Lineage2M ({why}): нет окон {', '.join(miss)} - запускаю из шестерёнки по очереди")
+        self.log(T("l2m.runner.lineage2m_no_windows_for_launching", why=why, v=', '.join(miss)))
         self.launched = True
         try:
             self.launch.launch_l2m_profile2(lambda: self.raw_clients(g), miss, lambda h: self.win_nick(g, h),
@@ -19,7 +20,7 @@ class L2MRunnerMixin:
         except Exception as e:
             if isinstance(e, Stopped) or not catch:
                 raise
-            self.log(f"Lineage2M ({why}): запуск из шестерёнки не удался: {e!r}", level="error")
+            self.log(T("l2m.runner.lineage2m_launching_from_the_gear", why=why, e=e), level="error")
         t0 = time.time()                       # nicks in the titles of new windows do not appear at once
         keys = {nick_key(n) for n in miss}
         while time.time() - t0 < wait and keys - {nick_key(self.win_nick(g, h)) for h in self.raw_clients(g)}:
@@ -88,7 +89,7 @@ class L2MRunnerMixin:
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
-            self.log(f"Lineage2M окно {h}: не удалось включить экономию энергии ({e!r})", level="warn")
+            self.log(T("l2m.runner.lineage2m_window_could_not_turn", h=h, e=e), level="warn")
             return False
 
     def read_l2m_diamond(self, idx, game, nick, h):
@@ -126,7 +127,7 @@ class L2MRunnerMixin:
             if getattr(self, "_quiet_dia", False):       # during the cycle: not a failure, we will read later
                 return tag + "НЕ РАСПОЗНАНО, ничего не отправлено"
             shot = self._diamond_shot(img, "l2m") if img is not None else None
-            self.log(f"{tag}не прочитано ({why}; чтения {reads})", level="warn", shot=shot)
+            self.log(T("l2m.runner.not_read_readings", tag=tag, why=why, reads=reads), level="warn", shot=shot)
             self._diamond_http("PUT", "/api/diamonds/fail", {"game": game, "nickname": nick, "reason": "число не распознано"})
             return tag + "НЕ РАСПОЗНАНО, ничего не отправлено"
         amount = reads[-1]
@@ -206,7 +207,7 @@ class L2MRunnerMixin:
                     return True
                 continue
             if dark():
-                self.log(f"проверка: Lineage2M окно {h} - режим экономии энергии включён")
+                self.log(T("l2m.runner.check_lineage2m_window_the_energy", h=h))
                 self.read_offline_left("l2m", h)
                 return True
             calm(8.0 if att == 1 else 4.0)
@@ -220,13 +221,13 @@ class L2MRunnerMixin:
                 p2 = panel()
                 opened = True if p2 is None else p2
             if not opened and att < 3:
-                self.log(f"проверка: Lineage2M окно {h} - окно экономии не открылось (попытка {att}), повторю")
+                self.log(T("l2m.runner.check_lineage2m_window_the_saving", h=h, att=att))
                 self.log.sleep(1.5)
                 continue
             if battery(att):
                 return True
         scr = self.ctx.grab()
         shot = self.log.shot(scr, "unknown_l2m_sleep")
-        self.log(f"проверка: Lineage2M окно {h} - экономию энергии включить не удалось за {tries} попытки", level="warn", shot=shot)
+        self.log(T("l2m.runner.check_lineage2m_window_could_not", h=h, tries=tries), level="warn", shot=shot)
         self.ctx.on_unknown(gd, 0, shot, "")
         return False
