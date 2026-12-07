@@ -1,0 +1,309 @@
+"""Офлайн-кач: окно аккаунта закрыто намеренно - игра фармит без окна (L2M 12 ч, RF и Vampir 8 ч).
+
+Пока аккаунт «в офлайне», агент его не открывает (полный цикл, проверка, сторож), не читает его алмазы и не
+считает сбоем. Когда срок выходит (или вы нажали «вернуть» в приложении) - агент сам запускает проверку,
+и окно открывается как после вылета.
+
+Как аккаунт попадает в офлайн:
+  1) сами: окно пропало, агент в это время ничего не делал, а вы работали за ПК (мышь/клавиатура) -
+     значит закрыли вы. Офлайн ставится сразу, в приложении вопрос «офлайн или это вылет?»;
+     окно пропало, пока вас не было за ПК - это вылет, агент поднимет его проверкой, как раньше;
+  2) кнопкой «Закрытые окна → в офлайн» (трей и приложение): все окна, которых сейчас нет, - в офлайн;
+  3) в приложении у аккаунта: «💤 офлайн N ч» / «вернуть».
+"""
+import ctypes
+import re
+import time
+
+GAME_TITLES = {"l2m": "L2M", "rf": "RF", "vampir": "Vampir"}
+
+
+def user_idle_sec():
+    """Сколько секунд не было ввода мыши/клавиатуры (GetLastInputInfo)."""
+    class LII(ctypes.Structure):
+        _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+    try:
+        lii = LII()
+        lii.cbSize = ctypes.sizeof(LII)
+        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(lii)):
+            return 10 ** 6
+        return (ctypes.windll.kernel32.GetTickCount() - lii.dwTime) / 1000.0
+    except Exception:
+        return 10 ** 6
+
+
+class OfflineWatch:
+    def __init__(self, runner, registry, api, log, notify, submit, busy, hours, idle=user_idle_sec):
+        self.r, self.reg, self.api, self.log = runner, registry, api, log
+        self.notify, self.submit, self.busy = notify, submit, busy
+        self.hours = hours                  # {"l2m": 12, "rf": 8, "vampir": 8}
+        self.idle = idle
+        self.seen = {}                      # (g, ник) -> окно было в прошлый раз
+        self.off_before = None              # {(g, ник)} в офлайне в прошлый раз
+        self.pending = []                   # вопросы в приложении: [{"id", "g", "nick"}]
+        self.busy_end = 0.0
+        self.cleared = {}                   # (g, ник) -> когда сняли отметку «офлайн кончился»
+        self.lost = {}                      # (g, ник) -> когда окно пропало, пока агент был занят
+
+    # ---------- есть ли окно аккаунта ----------
+    def present(self, g, nick, slot):
+        """True/False - окно есть/нет; None - не знаем (RF без записи в карте запуска)."""
+        ws = self.r.raw_clients(g)
+        if g == "rf":
+            if slot not in (1, 2):
+                return None                  # «открываю сам» у RF без ника в заголовке - не различить
+            h = self.r.map_window("rf", nick, ws)
+            if h:
+                return True
+            return False if self._rf_known(nick) else None
+        from .cycle import nick_key
+        k = nick_key(nick)
+        return any(nick_key(self.r.win_nick(g, h)) == k for h in ws)
+
+    def _rf_known(self, nick):
+        try:
+            import configparser
+            with open(self.r.map_file, "rb") as fb:
+                head = fb.read(3)
+            enc = "utf-16" if head[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+            cp = configparser.ConfigParser()
+            cp.read(self.r.map_file, encoding=enc)
+            return bool(cp.get(self.r.games["rf"].exe.lower(), nick.lower(), fallback=""))
+        except Exception:
+            return False
+
+    def accounts(self):
+        for g in ("l2m", "rf", "vampir"):
+            for nick, slot in self.reg.all_accounts(g):
+                yield g, nick, slot
+
+    def until_text(self, u):
+        return time.strftime("%H:%M", time.localtime(u))
+
+    # ---------- офлайн ----------
+    def put(self, g, nick, why):
+        h = self.hours.get(g, 8)
+        left = self.reg.offline_left(g, nick) if hasattr(self.reg, "offline_left") else None
+        if left:
+            h = left / 60                       # точное время с экрана игры, а не примерное
+            why += f", запас по игре {left // 60} ч {left % 60} мин"
+        u = self.reg.set_offline(g, nick, h, why)
+        self.log(f"офлайн-кач: {GAME_TITLES[g]} {nick} - {why}, не открываю до {self.until_text(u)}")
+        return u
+
+    def mark_closed(self, source="кнопка"):
+        """«Закрытые окна → в офлайн»: всем включённым аккаунтам, чьих окон сейчас нет. -> [(g, ник, до)]."""
+        out = []
+        for g, nick, slot in self.accounts():
+            if self.reg.is_off(g, nick):
+                continue
+            if self.present(g, nick, slot) is False:
+                out.append((g, nick, self.put(g, nick, f"закрыто вами ({source})")))
+        if out:
+            self.notify("💤 Офлайн-кач · " + str(len(out)) + "\n\n" + "\n".join(self.group(out))
+                        + "\n\nне открываю и не читаю алмазы, по времени открою сам")
+        else:
+            self.notify("💤 Офлайн-кач: закрытых окон нет")
+        for g, n, u in out:
+            self.seen[(g, n)] = False
+        return out
+
+    def ask(self, g, nick, u):
+        """Вопрос в приложении: правильно ли агент понял, что окно закрыли вы."""
+        if not self.api:
+            return
+        h = self.hours.get(g, 8)
+        opts = [{"id": "offline", "label": f"💤 Да, офлайн {h} ч", "action": "offline", "args": {}},
+                {"id": "relaunch", "label": "🔁 Это вылет - открыть снова", "action": "relaunch", "args": {}}]
+        r = self.api._req("POST", "/api/agent/ai/decisions", {
+            "agent": "offline", "key": f"{g}:{nick}", "mode": "suggest",
+            "question": (f"{GAME_TITLES[g]} {nick}: окно закрылось, пока вы были за ПК - похоже, вы отправили его в офлайн-кач. "
+                         f"Не открываю до {self.until_text(u)}. Верно?"),
+            "answer": {"action": "offline", "args": {}, "why": "окно закрылось при вашей активности за ПК",
+                       "options": opts, "suggested": "offline", "ask": True}}, timeout=20)
+        rid = r.get("id") if isinstance(r, dict) else None
+        if rid:
+            self.pending.append({"id": rid, "g": g, "nick": nick})
+
+    def poll_answers(self):
+        left = []
+        for p in self.pending:
+            d = self.api._req("GET", f"/api/agent/ai/decisions/{p['id']}") if self.api else None
+            if not isinstance(d, dict) or d.get("status") not in ("right", "fixed", "wrong"):
+                left.append(p)
+                continue
+            act = "offline" if d["status"] == "right" else ((d.get("correction") or {}).get("action") or "relaunch")
+            if act == "relaunch":
+                self.reg.set_offline(p["g"], p["nick"], None)
+                self.log(f"офлайн-кач: {GAME_TITLES[p['g']]} {p['nick']} - вы ответили «это вылет», открываю")
+                self.submit("check", "вы ответили: это вылет")
+        self.pending = left
+
+    # ---------- раз в 15 с ----------
+    # ---------- точное время офлайна из окна игры, когда вы сами уходите в офлайн ----------
+    # RF «Выйти из игры?»: «Время режима вне игры 12:56:24»; Vampir «Автономный режим»: «Осталось 4 ч. 54 мин.»;
+    # L2M экономия энергии: «Осталось 9 ч. 18 мин.» (это окно читает и сам агент при укладке)
+    LEFT_RE = [
+        (re.compile(r"режима вне игры.{0,15}?(\d{1,2})\s?[:.]\s?(\d{2})\s?[:.]\s?(\d{2})"), "hms"),   # 07.12: значок часов читается как «8»/«х» перед временем
+        (re.compile(r"осталось[:\s]*(?:(\d{1,2})\s*ч\.?)?\s*(?:(\d{1,2})\s*мин)?"), "hm"),
+    ]
+
+    def parse_left(self, txt):
+        for rx, kind in self.LEFT_RE:
+            if kind == "hms":
+                m = rx.search(txt)
+                if m:
+                    return int(m.group(1)) * 60 + int(m.group(2))
+                continue
+            # 07.12 Vampir: на экране сна два «Осталось»: время подземелья «(Осталось 44 мин. 36 с.)» и запас офлайна
+            # «Осталось 4 ч. 25 мин.». Таймер с секундами - не офлайн; из остальных берём тот, где есть часы
+            cands = []
+            for m in rx.finditer(txt):
+                if not (m.group(1) or m.group(2)):
+                    continue
+                if re.match(r"[.\s]*\d{1,2}\s*с\b", txt[m.end():m.end() + 8]):
+                    continue                                   # «... мин. 36 с.» - таймер подземелья
+                cands.append((1 if m.group(1) else 0, int(m.group(1) or 0) * 60 + int(m.group(2) or 0)))
+            if cands:
+                return sorted(cands, key=lambda c: -c[0])[0][1]
+        return None
+
+    def nick_of(self, g, h):
+        """Аккаунт окна: L2M/Vampir - ник в заголовке; RF - по карте запуска (у RF ника в заголовке нет)."""
+        if g != "rf":
+            return self.r.win_nick(g, h)
+        ws = self.r.raw_clients(g)
+        for nick, slot in self.reg.all_accounts(g):
+            if self.r.map_window("rf", nick, ws) == h:
+                return nick
+        return None
+
+    def watch_dialog(self):
+        """Вы за ПК и на переднем плане окно игры: если на нём окно ухода в офлайн - запомнить точное время."""
+        try:
+            import ctypes
+            h = ctypes.windll.user32.GetForegroundWindow()
+        except Exception:
+            return
+        g = next((g for g in ("rf", "vampir", "l2m") if h in set(self.r.raw_clients(g))), None)
+        ocr = self.r.ctx.ocr
+        if not g or not (ocr and ocr.available):
+            return
+        x, y, w, hh = self.r.win.rect(h)
+        # окно-вопрос по центру: узкая полоса - распознавание быстрое (~0,1 с)
+        pil = self.r.ctx.grab().pil(x + int(w * 0.28), y + int(hh * 0.30), int(w * 0.44), int(hh * 0.36))
+        txt = " ".join(l["text"] for l in ocr.read(pil)).lower().replace("ё", "е")
+        if not any(k in txt for k in ("вне игры", "автономн", "без подключения")):
+            return
+        mins = self.parse_left(txt)
+        nick = self.nick_of(g, h) if mins else None
+        if mins and nick and 1 <= mins <= 24 * 60:
+            key = (g, nick, mins // 5)
+            if key != getattr(self, "_last_left", None):
+                self._last_left = key
+                name = self.reg.set_offline_left(g, nick, mins)
+                self.log(f"офлайн-кач: {GAME_TITLES[g]} {name} - в окне игры запас офлайна {mins // 60} ч {mins % 60} мин")
+
+    def tick(self):
+        now = time.time()
+        b = self.busy()
+        if b:
+            self.busy_end = now
+
+        quiet_agent = not b and now - self.busy_end > 90      # агент сам ничего не закрывал и не запускал
+        user_here = self.idle() < 180
+        off_now = set()
+        for g, nick, slot in self.accounts():
+            if self.reg.is_off(g, nick):
+                off_now.add((g, nick))
+                continue
+            p = self.present(g, nick, slot)
+            if p is None:
+                continue
+            was = self.seen.get((g, nick))
+            self.seen[(g, nick)] = p
+            key = (g, nick)
+            if p:
+                self.lost.pop(key, None)
+            elif was and not quiet_agent:
+                # 29.11: окно пропало, пока агент занят (прогон/проверка) или <90 с после него - раньше это молча
+                # терялось (seen уже False) и приложение офлайна так и не видело. Запоминаем и решаем, когда агент затихнет
+                self.lost[key] = now
+            elif not was and key in self.lost and quiet_agent and now - self.lost[key] < 3 * 3600:
+                was = True                                  # окно пропало раньше, чем мы могли решить - решаем сейчас
+                self.lost.pop(key, None)
+            if was and not p and quiet_agent:
+                if user_here:
+                    u = self.put(g, nick, "окно закрыто вами")
+                    off_now.add((g, nick))
+                    self.notify(f"💤 {GAME_TITLES[g]} {nick} · офлайн до {self.until_text(u)}\n"
+                                "вы закрыли окно; если это вылет - «Открыть снова» в приложении")
+                else:
+                    self.log(f"офлайн-кач: {GAME_TITLES[g]} {nick} - окно пропало, пока вас не было за ПК (вылет?)",
+                             level="warn")
+        # офлайн закончился (или вы нажали «вернуть») - проверка откроет окна
+        if self.off_before is not None:
+            back = [(g, n) for g, n in self.off_before - off_now]
+            # окно уже открыто (офлайн поставили и сразу вернули) - проверка не нужна, окна не трогаем
+            slots = {(g, n): sl for g, n, sl in self.accounts()}
+            back = [(g, n) for g, n in back if self.present(g, n, slots.get((g, n))) is not True]
+            if back:
+                names = ", ".join(f"{GAME_TITLES[g]} {n}" for g, n in back)
+                # 30.11: сами окна больше не открываем - запуск только по вашей команде (раньше проверка откладывалась
+                # «вы за ПК», а в Telegram писало «открываю»)
+                self.log(f"офлайн-кач: закончился у {names} - окна сами не открываю, запуск по вашей команде")
+                self.notify(f"⏰ Офлайн закончился\n{names}\nокна сами не открываю - запустите, когда нужно")
+                for g, n in back:
+                    self.seen.pop((g, n), None)
+        self.off_before = off_now
+        self.clear_ended(off_now, now)
+        if self.pending:
+            self.poll_answers()
+
+    def clear_ended(self, off_now, now):
+        """Офлайн закончился, а вы завели окно сами: снимаем красную отметку в приложении (поле offline_ended)."""
+        for g, nick, slot in self.accounts():
+            row = self.reg._row(g, nick)
+            if not row or not row.get("offline_ended") or (g, nick) in off_now:
+                continue
+            if now - self.cleared.get((g, nick), 0) < 600 or self.present(g, nick, slot) is not True:
+                continue
+            self.cleared[(g, nick)] = now
+            self.reg.set_offline(g, nick, None)
+            self.log(f"офлайн-кач: {GAME_TITLES[g]} {nick} - окно заведено, отметку «офлайн кончился» снял")
+
+    def dialog_loop(self):
+        """Раз в 2 с, только пока вы за ПК, агент ничего не делает и на переднем плане окно игры:
+        окно ухода в офлайн открыто обычно несколько секунд - раз в 15 с его можно пропустить."""
+        while True:
+            time.sleep(2)
+            try:
+                if not self.busy() and self.idle() < 30:
+                    self.watch_dialog()
+            except Exception as e:
+                if not getattr(self, "_dlg_err", False):
+                    self._dlg_err = True
+                    import traceback
+                    where = " | ".join(l.strip() for l in traceback.format_exc().strip().splitlines()[-4:-1])
+                    self.log(f"офлайн-кач: окно офлайна не прочитано ({e!r}; {where[:300]})", level="warn")
+
+    def loop(self):
+        import threading
+        threading.Thread(target=self.dialog_loop, daemon=True).start()
+        time.sleep(20)
+        while True:
+            try:
+                self.tick()
+            except Exception as e:
+                self.log(f"офлайн-кач: ошибка наблюдения ({e!r})", level="warn")
+            time.sleep(15)
+
+    def lines(self):
+        """Строки для итогов в Telegram: «💤 L2M до 01:16: 06aHa, 1715, Hanniba» (по игре и времени)."""
+        return self.group([(g, n, u) for g in ("rf", "vampir", "l2m") for n, u in self.reg.offline(g).items()])
+
+    def group(self, items):
+        groups = {}
+        for g, n, u in sorted(items, key=lambda x: x[2]):
+            groups.setdefault((g, self.until_text(u)), []).append(n)
+        return [f"💤 {GAME_TITLES[g]} до {t}: {', '.join(ns)}" for (g, t), ns in groups.items()]

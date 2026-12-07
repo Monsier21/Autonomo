@@ -40,3 +40,26 @@ __pycache__/
 .pytest_cache/
 .vscode/
 .idea/
+
+# ---- v4 (реплика v3) - те же правила ----
+/v4/config.ini
+/v4/clients_map.ini
+/v4/*.json
+!/v4/config.example.json
+/v4/*.txt
+!/v4/requirements.txt
+!/v4/README.txt
+/v4/last_*.json
+/v4/v3_log.txt
+/v4/v3_last_run.txt
+/v4/shots/
+/v4/logs/
+/v4/reports/
+/v4/training/
+/v4/dataset/
+/v4/replay/
+/v4/started/
+/v4/.deploy/
+/v4/.venv/
+/v4/anchors/_proposed/
+/v4/_to_delete/

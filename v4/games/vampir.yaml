@@ -1,0 +1,48 @@
+# Vampir: вход, режим поддержки, экономный режим. Кадр окна 2560x1408, окно ставится в 0,-20 (как в v2).
+id: vampir
+title: Vampir
+exe: projectred-win64-shipping.exe
+geometry: {mode: window, rw: 2560, rh: 1408, ax: 0, ay: 20, cy: 20, normalize: [0, 0, 2560, 1408]}    # на весь экран, шапка окна видна
+titles: ["VAMPIR - Brinisbar", "VAMPIR - Hanniba"]   # заголовки окон по аккаунтам (если игра их показывает)
+accounts: [brinisbar, hanniba]
+max_same: 6
+unknown_fail_sec: 300
+order: [economy, v_sleep, v_support_on, support_confirm, support_exec, menu_support, popup_title, popup_title_b, char_start, server_dialog, login_touch, v_support_toast, world_menu]
+states:
+  economy:         {done: true}
+  v_sleep:         {done: true}                    # «Режим поддержки», спящий экран - уже работает
+  login_touch:     {steps: [{click: [1269, 899], wait_gone: 3500}]}
+  server_dialog:   {steps: [{click_rel: [690, 0], wait_gone: 1500}]}    # от центра найденной надписи
+  char_start:      {steps: [{click: [2268, 1326], wait_gone: 2500}]}
+  popup_title:     {steps: [{click: [1279, 1090], wait_gone: 2000}]}
+  popup_title_b:   {steps: [{click: [1279, 1090], wait_gone: 2000}]}
+  # открыт список валют (его раскрывает чтение алмазов) - закрываем стрелкой у числа алмазов вверху (узнаётся по тексту)
+  v_curlist:       {steps: [{counter: [curlist, 3], click: [1463, 58], wait_gone: 1500}]}
+  # персонажа убили: «Вас убил ...», кнопка «Возродиться на базе» внизу; дальше обычный путь: меню -> поддержка -> экономный режим
+  v_dead:          {steps: [{counter: [dead, 4], click: [1280, 1318], sleep: 4000}]}
+  # в мире видна плашка «Режим поддержки активен» - поддержка уже идёт: сразу экономный режим, без захода в меню
+  v_support_toast: {steps: [{counter: [eco, 5], click: [64, 1120], set: [support], wait_gone: 3000}]}
+  world_menu:
+    steps:
+      - {if: support, counter: [eco, 5], click: [64, 1120], wait_gone: 3000}   # экономный режим
+      - {click: [2497, 62], wait_gone: 1500}                                    # меню
+  menu_support:    {steps: [{click: [1974, 879], wait_gone: 1500}]}
+  # «Режим поддержки активен» - поддержка уже идёт: ничего не включаем, выходим значком вверху справа
+  v_support_on:    {steps: [{counter: [suppon, 3], click: [2483, 60], set: [support], wait_gone: 2000}]}
+  support_exec:    {steps: [{click: [421, 1342], set: [support], wait_gone: 2500}]}
+  support_confirm: {steps: [{click: [1421, 835], set: [support], wait_gone: 2500}]}
+# После «Начать игру» 40 с ничего не узнано - один раз жмём «Подтвердить» вслепую (попап)
+blind:
+  - {after_state: char_start, after_sec: 40, once: true, click: [1279, 1090]}
+text_states:
+  # окно «Недостаточно места в сумке. Поместить предметы на склад перед включением режима поддержки?» (05.12: в журнале экран
+  # не узнавался 121 с на обоих аккаунтах): кнопка «Начать режим поддержки» справа - тот же шаг, что support_confirm
+  - {re: "недостаточно места в сумке", state: support_confirm}
+  - {re: "спящего режима", state: v_sleep}
+  - {re: "коснитесь экрана", state: login_touch}
+  - {re: "возродиться на базе|вас убил", state: v_dead}
+  - {re: "обычный алмаз", state: v_curlist}
+  - {re: "(?=.*выполнить)(?=.*режим поддержки активен)", state: v_support_on}     # экран режима поддержки
+  - {re: "^(?!.*выполнить)(?=.*режим поддержки активен)", state: v_support_toast}  # плашка в мире
+  # меню «Режим поддержки», поддержка ещё НЕ идёт: список этапов и кнопка «Выполнить» внизу слева
+  - {re: "^(?!.*режим поддержки активен)(?=.*выполнить)(?=.*(продолжить этап|информация о задании))", state: support_exec}
