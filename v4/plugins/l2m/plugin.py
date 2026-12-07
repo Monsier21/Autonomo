@@ -118,9 +118,10 @@ class L2MPlugin(GamePlugin, GameHooks):
     windows_appear_late = True
     cycle_limit_min = 40                     # by the 02-04.12 journals: L2M with 9 windows 20-23 min
     watch_label = "Purple 2"
-    report_unknown_check = False
+    report_unknown_check = True              # 07.12: an unknown screen is not "working" - shot + note, never silently counted
     good_screens = ('l2m_done',)
-    bad_screens = ('l2m_timeout', 'l2m_off', 'l2m_charsel', 'l2m_tap', 'l2m_tap2', 'l2m_enter', 'l2m_conn', 'l2m_event')
+    bad_screens = ('l2m_timeout', 'l2m_off', 'l2m_charsel', 'l2m_tap', 'l2m_tap2', 'l2m_enter', 'l2m_conn', 'l2m_event',
+                   'l2m_world', 'l2m_world2')   # 07.12: awake in the world without the schedule icon - the schedule is not running
     good_text = ('автоматическое расписание в процессе', 'режим экономии энергии')
     bad_text = ('после долгого ожидания', 'выбор персонажа', 'коснитесь экрана', 'информация об игре не в сети')
     why = {
@@ -132,6 +133,8 @@ class L2MPlugin(GamePlugin, GameHooks):
         'l2m_enter': 'висело подключение к серверу → вошёл, расписание запущено',
         'l2m_conn': 'висело подключение к серверу → вошёл, расписание запущено',
         'l2m_event': 'висело окно события → закрыл, расписание запущено',
+        'l2m_world': 'окно не спало, расписание не шло → расписание запущено',
+        'l2m_world2': 'окно не спало, расписание не шло → расписание запущено',
     }
 
     def nick_from_title(self, title):

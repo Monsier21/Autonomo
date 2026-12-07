@@ -35,3 +35,12 @@ def test_menu_found_with_and_without_badge_dots():
 def test_rings_are_transparent_in_anchor():
     img = np.array(Image.open(PATH).convert("RGB"))
     assert img[0:6].sum() == 0
+
+
+def test_check_does_not_count_awake_world_or_unknown_as_working():
+    """07.12 21:31: 4 L2M windows were counted "working" without a look: awake in the world (schedule not running) and
+    unknown screens were silently ready. Now the world is a repair case and an unknown screen is reported."""
+    from plugins.l2m.plugin import L2MPlugin as p
+    assert "l2m_world" in p.bad_screens and "l2m_world2" in p.bad_screens
+    assert "l2m_done" in p.good_screens and p.report_unknown_check
+    assert p.why["l2m_world"]
