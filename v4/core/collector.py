@@ -472,8 +472,12 @@ class Collector(RFMixin, VampirMixin, L2MMixin):
             from . import steplog
             steplog.quiet(False)
             after = sl.grab_small(self.ctx, self.rect(h)) if h else None
+            try:                                     # ключ одобрения - для сверки v3/v4 (при переносе в плагины не должен меняться)
+                key_ = self.key(g, h, where, label, x, y) if (g and h and kind != "safe") else None
+            except Exception:
+                key_ = None
             sl.step({"game": g, "nick": getattr(self, "_nick", None), "where": where, "label": label, "kind": kind,
-                     "why": why, "x": int(x), "y": int(y), "react": react, "double": double}, before, after)
+                     "why": why, "x": int(x), "y": int(y), "react": react, "double": double, "key": key_}, before, after)
         except Exception:
             pass
 

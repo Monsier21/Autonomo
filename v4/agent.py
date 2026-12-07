@@ -68,6 +68,14 @@ def single_instance(name="GameLauncherV3Agent"):
 class Agent:
     def __init__(self):
         win.set_dpi_aware()
+        # переходный период Autonomo: одна память с v3 (берём свежее при старте, отдаём обратно каждые 30 с и при выходе)
+        self.statesync = None
+        try:
+            from autonomo.platform.statesync import StateSync
+            self.statesync = StateSync(BASE, os.path.join(os.path.dirname(BASE), "v3"))
+            self.statesync.start()
+        except Exception:
+            self.statesync = None
         self.cfg = load_cfg()
         try:
             from core import shared as _shared
@@ -1302,6 +1310,8 @@ class Agent:
     def _quit(self):
         """Выход для перезапуска деплоером (новый агент запускает restart.py)."""
         self.log.stop_flag.set()
+        if self.statesync:
+            self.statesync.stop()                   # память - обратно в v3
         if self.icon:
             self.icon.stop()
         else:
@@ -1328,6 +1338,8 @@ class Agent:
         и запустит нового, без окон и подтверждений."""
         self.log("перезапуск агента из трея")
         self.log.stop_flag.set()
+        if self.statesync:
+            self.statesync.push()                   # память - в v3 до перезапуска
         try:
             subprocess.Popen(["schtasks", "/run", "/tn", "GameLauncher v4 RESTART"], creationflags=0x08000000)
         except Exception as e:
