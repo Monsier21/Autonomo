@@ -344,7 +344,6 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return [n for n, sl in slots_by_nick.items() if sl not in done]
 
     # ---------- окно: разбудить / свернуть (одно место для всех прогонов) ----------
-    WAKE_SWIPE = {"l2m": 0.29, "rf": 0.22, "vampir": 0.22}     # длина протяжки - доля ширины окна
 
     def wake(self, g, h, force=False):
         """Окно на передний план и на место; спит (тёмный экран) - протяжка по центру и ждём картинку.
@@ -360,20 +359,10 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         a = self.ctx.grab().crop(x, y, w, hh)
         if not force and (a is None or not L2.asleep(a)):
             return False
-        if g == "l2m":
-            # 05.12: окно спит - на экране экономии сразу видно, шло ли расписание. Запоминаем: в конце аккаунта окно не
-            # усыпляем и не будим заново, а сразу запускаем расписание из бодрствующего мира (экономим цикл сон/пробуждение)
-            try:
-                lost = self.l2m_schedule_lost(h, True)
-            except Exception as e:
-                if isinstance(e, Stopped):
-                    raise
-                lost = False
-            self.__dict__.setdefault("_l2m_lost", {})[h] = lost
-            if lost:
-                self.log(f"Lineage2M окно {h}: на экране экономии «Идет автоохота» - расписание кончилось, запущу в конце захода")
+        plug = self.plugin(g)
+        plug.on_wake_asleep(self, h)                 # L2M: на экране экономии видно, шло ли расписание
         cx, cy = x + w // 2, y + hh // 2
-        self.ctx.inp.swipe(cx, cy, cx + int(w * self.WAKE_SWIPE.get(g, 0.25)), cy, steps=30, dur=0.45)
+        self.ctx.inp.swipe(cx, cy, cx + int(w * plug.wake_swipe), cy, steps=30, dur=0.45)
         t0 = time.time()
         self.log.sleep(0.4)
         k = self.ctx.pace.factor(h) if getattr(self.ctx, "pace", None) else 1.0
@@ -792,27 +781,23 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         """После чтения алмазов - сразу вернуть окно в сон/экономию, пока не перешли к следующему (иначе все окна
         одновременно просыпаются и ПК захлёбывается)."""
         try:
-            if g == "l2m":
-                # окно только что читали и оно на переднем плане: сразу смотрим значок расписания, без повторной активации
-                gd = self.games[g]
-                n, _ = gd.detect(self.ctx.grab(), self.win, h, ["l2m_done"])
-                if n == "l2m_done":
-                    return self.l2m_to_sleep(h)
+            plug = self.plugin(g)
+            r = plug.settle_fast(self, h)              # L2M: значок расписания виден сразу - в экономию без лишней активации
+            if r is not None:
+                return r
             st, what = self.client_state(g, h)
-            if g != "l2m":
+            if plug.log_settle_state:
                 self.log(f"укладка: {self.games[g].title} окно {h} - экран '{str(what)[:60]}' ({st})")   # 06.12: у первого RF-окна след не оставался
-            if g == "l2m" and st == "ok" and what == "l2m_done":
-                return self.l2m_to_sleep(h)
-            if g == "vampir" and st == "bad" and what in ("v_support_toast", "world_menu"):
-                if self.vampir_quick_eco(h):
-                    return True
+            r = plug.settle_by_state(self, h, st, what)
+            if r is not None:
+                return r
             if st == "?" and fresh:
                 # окно секунды назад дошло до фарма (цикл это подтвердил) - экран просто не узнан после чтения
                 # (панель алмазов, всплывашка). Заново гнать расписание нельзя: RF «Начать развед.» не меняется
                 # (29.11 - два ложных «ПРОВАЛ» и ~90 с впустую). Оставляем - игра уснёт сама.
                 self.log(f"алмазы: {self.games[g].title} окно {h} - только что дошло до фарма, не трогаю")
                 return True
-            if st == "bad" or (st == "?" and g != "l2m"):
+            if st == "bad" or (st == "?" and plug.unknown_state_runs_client):
                 # «?» - окно проснулось, но экран не узнан (например, расписание RF закончилось и персонаж просто
                 # стоит в мире): раньше оставляли как есть - окно не спало. Теперь ведём его до сна обычным путём.
                 if st == "?":

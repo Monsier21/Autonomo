@@ -27,6 +27,38 @@ class L2MPlugin(GamePlugin, GameHooks):
     def skills(self):
         return []
 
+    # ---------- сон и пробуждение (фасад для Runner/Collector) ----------
+    wake_swipe = 0.29
+    sleep_is_dark = True                     # L2M спит тёмным экраном экономии
+    log_settle_state = False
+    unknown_state_runs_client = False
+
+    def on_wake_asleep(self, runner, h):
+        # 05.12: окно спит - на экране экономии сразу видно, шло ли расписание. Запоминаем: в конце аккаунта окно не
+        # усыпляем и не будим заново, а сразу запускаем расписание из бодрствующего мира (экономим цикл сон/пробуждение)
+        try:
+            lost = runner.l2m_schedule_lost(h, True)
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
+            lost = False
+        runner.__dict__.setdefault("_l2m_lost", {})[h] = lost
+        if lost:
+            runner.log(f"Lineage2M окно {h}: на экране экономии «Идет автоохота» - расписание кончилось, запущу в конце захода")
+
+    def settle_fast(self, runner, h):
+        # окно только что читали и оно на переднем плане: сразу смотрим значок расписания, без повторной активации
+        gd = runner.games["l2m"]
+        n, _ = gd.detect(runner.ctx.grab(), runner.win, h, ["l2m_done"])
+        if n == "l2m_done":
+            return runner.l2m_to_sleep(h)
+        return None
+
+    def settle_by_state(self, runner, h, state, what):
+        if state == "ok" and what == "l2m_done":
+            return runner.l2m_to_sleep(h)
+        return None
+
     # ---------- алмазы (фасад для Runner) ----------
     diamonds_defer_unseen_inline = True      # во время цикла панели не видно (телепорт) - дочитает конец цикла
     diamonds_settle_after_inline = False     # L2M сам засыпает после расписания

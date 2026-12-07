@@ -26,6 +26,10 @@ class RFPlugin(GamePlugin, GameHooks):
     def skills(self):
         return []
 
+    # ---------- сон и пробуждение ----------
+    wake_swipe = 0.22
+    sleep_anchors = ("rf_sleep", "rf_done")
+
     # ---------- алмазы (фасад для Runner) ----------
     def read_diamonds(self, runner, idx, game, nick, h, inline=False):
         return runner.read_rf_diamond(idx, game, nick, h)

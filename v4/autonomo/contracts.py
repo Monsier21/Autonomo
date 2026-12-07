@@ -92,6 +92,25 @@ class GamePlugin(ABC):
     def read_diamonds(self, runner: Any, idx: int, game: str, nick: str, h: Any, inline: bool = False) -> str:
         return ""
 
+    # Sleep / wake: what differs between games when a window is woken up, put back to power-saving and checked.
+    wake_swipe = 0.25                  # swipe length (share of window width) that wakes the window
+    sleep_is_dark = False              # the sleeping screen is just dark
+    sleep_anchors: tuple = ()          # anchors of sleeping screens that are not dark
+    sleep_beats_world = False          # a sleep anchor wins over "world" (the sleep hint also matches a world anchor)
+    log_settle_state = True            # log the recognised screen before putting the window to sleep
+    unknown_state_runs_client = True   # screen not recognised after a read -> drive the window to sleep the usual way
+
+    def on_wake_asleep(self, runner: Any, h: Any) -> None:
+        """The window is asleep and about to be woken: look at the sleeping screen first if it tells something."""
+
+    def settle_fast(self, runner: Any, h: Any) -> Optional[bool]:
+        """Cheap check right after a read (window in front): result of putting it to sleep, or None - go the usual way."""
+        return None
+
+    def settle_by_state(self, runner: Any, h: Any, state: str, what: Any) -> Optional[bool]:
+        """Game-specific way to sleep from a recognised screen: result, or None - go the usual way."""
+        return None
+
     def offline_left(self, ctx: SkillContext) -> Optional[int]:
         """Offline farming time left, minutes."""
         return None

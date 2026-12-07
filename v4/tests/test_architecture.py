@@ -85,3 +85,21 @@ def test_launchers_are_plugins():
         assert getattr(L.Launchers, m) is getattr(PurpleMixin, m)
     src = open(L.__file__, encoding="utf-8").read()
     assert "def launch_" not in src
+
+
+def test_sleep_wake_facade_values_match_old_tables():
+    """07.12 фасад 2/6: значения переехали из таблиц Runner.WAKE_SWIPE и Collector.SLEEP в плагины - те же самые."""
+    from autonomo.plugins import get
+    old_swipe = {"l2m": 0.29, "rf": 0.22, "vampir": 0.22}
+    old_sleep = {"rf": ["rf_sleep", "rf_done"], "vampir": ["v_sleep", "economy"], "l2m": []}
+    for g in ("l2m", "rf", "vampir"):
+        p = get(g)
+        assert p.wake_swipe == old_swipe[g]
+        assert list(p.sleep_anchors) == old_sleep[g]
+    assert get("l2m").sleep_is_dark and not get("rf").sleep_is_dark and not get("vampir").sleep_is_dark
+    assert get("vampir").sleep_beats_world and not get("rf").sleep_beats_world
+    assert not get("l2m").unknown_state_runs_client and get("rf").unknown_state_runs_client
+    import core.cycle as CY
+    import core.collector as CO
+    src = open(CY.__file__, encoding="utf-8").read() + open(CO.__file__, encoding="utf-8").read()
+    assert "WAKE_SWIPE" not in src and "SLEEP = {" not in src

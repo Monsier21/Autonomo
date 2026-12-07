@@ -1337,7 +1337,18 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
 
 
     # ---------- одно окно ----------
-    SLEEP = {"rf": ["rf_sleep", "rf_done"], "vampir": ["v_sleep", "economy"], "l2m": []}   # L2M спит тёмным экраном
+    def _sleep_names(self, g, gd):
+        """Якоря спящих (не тёмных) экранов игры - из плагина (sleep_anchors), только те, что есть у игры."""
+        return [n for n in self._plug(g).sleep_anchors if n in gd.anchors]
+
+    def _plug(self, g):
+        """Плагин игры (общий реестр plugins/) - то, что у каждой игры своё."""
+        from autonomo.plugins import get
+        p = get(g, log=self.log)
+        if p is None:
+            raise RuntimeError(f"нет плагина игры {g}")
+        return p
+   # L2M спит тёмным экраном
 
     def asleep_text(self, g, h):
         return is_sleep_text(self.full_text(self.words(g, h)))
@@ -1348,11 +1359,11 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             if self.r.wake(g, h):
                 continue
             gd = self.r.games[g]
-            names = [n for n in self.SLEEP[g] if n in gd.anchors]
+            names = self._sleep_names(g, gd)
             n, _ = gd.detect(self.ctx.grab(), self.win, h, names) if names else (None, 0)
             # 30.11: у Vampir экран «Проведите по центру…» (якорь economy) входит и в список «мир» - quick_world считал окно
             # проснувшимся, меню не открывалось, разбор пропускался. Для Vampir сон проверяем раньше «мира».
-            if not (g == "vampir" and n) and self.quick_world(g, h):
+            if not (self._plug(g).sleep_beats_world and n) and self.quick_world(g, h):
                 return                                      # проснулось и виден мир - дальше не проверяем
             if n or self.asleep_text(g, h):
                 self.r.wake(g, h, force=True)
@@ -1511,14 +1522,14 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 return
             x, y, w, hh = self.rect(h)
             scr = self.ctx.grab()
-            if g == "l2m":
+            if self._plug(g).sleep_is_dark:
                 from . import l2m_diamonds as L2
                 a = scr.crop(x, y, w, hh)
                 ok = a is not None and L2.asleep(a)
                 det = "экран тёмный" if ok else "экран не тёмный"
             else:
                 gd = self.r.games[g]
-                names = [n for n in self.SLEEP[g] if n in gd.anchors]
+                names = self._sleep_names(g, gd)
                 n, _ = gd.detect(scr, self.win, h, names) if names else (None, 0)
                 ok = bool(n) or self.asleep_text(g, h)
                 det = f"экран {n}" if n else ("текст сна" if ok else "спящий экран не узнан")

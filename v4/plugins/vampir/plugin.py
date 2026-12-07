@@ -26,6 +26,17 @@ class VampirPlugin(GamePlugin, GameHooks):
     def skills(self):
         return []
 
+    # ---------- сон и пробуждение ----------
+    wake_swipe = 0.22
+    sleep_anchors = ("v_sleep", "economy")
+    sleep_beats_world = True                 # «Проведите по центру…» (economy) - и сон, и якорь мира
+
+    def settle_by_state(self, runner, h, state, what):
+        if state == "bad" and what in ("v_support_toast", "world_menu"):
+            if runner.vampir_quick_eco(h):
+                return True
+        return None
+
     # ---------- алмазы (фасад для Runner) ----------
     def read_diamonds(self, runner, idx, game, nick, h, inline=False):
         return runner.read_vampir_diamond(idx, game, nick, h)
