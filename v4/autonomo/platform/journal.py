@@ -9,6 +9,8 @@ import re
 import threading
 import time
 
+from . import events
+
 KEEP_DAYS = 3
 SIZE = (960, 540)
 
@@ -102,7 +104,7 @@ class StepLog:
             return
         # 07.12: "no reaction on the frame" is no longer a warn (reference); "section did not open (game did not react)" - a real
         # miss of the next step, we do not hide it
-        if level in ("warn", "error") and not msg.startswith(("проверка итога", "Тестировщик")):
+        if level in ("warn", "error") and not {"verify.outcome", "src.tester"} & set(events.classify(msg)[0]):
             self.notable.append({"src": "log", "level": level, "msg": msg[:300], "t": time.strftime("%H:%M:%S"),
                                  "near": self.n})       # frames - at the nearest step (near)
         try:

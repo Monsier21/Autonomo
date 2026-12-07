@@ -15,6 +15,7 @@ import json
 import os
 import re
 
+from autonomo.platform import events as evt
 from .layout import NAME_RX
 
 KNOWN = [  # (pattern, cause, what to fix)
@@ -71,7 +72,7 @@ class Analyst:
         self.base, self.ai, self.log, self.say = base, ai, log, say
 
     def analyse(self, events):
-        bad = [e for e in events if e.get("level") in ("warn", "error") and "прогон остановлен" not in e.get("msg", "")]
+        bad = [e for e in events if e.get("level") in ("warn", "error") and "run.stopped" not in evt.codes_of(e)]
         groups = collections.OrderedDict()
         for e in bad:
             k = _norm(e["msg"])
@@ -136,14 +137,13 @@ class Predictor:
     def study(self, days=14):
         now = dt.datetime.now()
         ev = read_log(self.base, now - dt.timedelta(days=days))
-        fails = [e for e in ev if "ПРОВАЛ" in e.get("msg", "") and "клиент" in e.get("msg", "")]
+        fails = [e for e in ev if "client.failed" in evt.codes_of(e)]
         by_hour = collections.Counter(e["_t"].hour for e in fails)
-        by_game = collections.Counter(e["msg"].split(" клиент")[0] for e in fails)
+        by_game = collections.Counter(evt.param(e, "title") for e in fails)
         deaths = collections.Counter()
         for e in ev:
-            m = re.match(r"(.+?) клиент (\d+): экран '(l2m_dead|v_dead)'", e.get("msg", ""))
-            if m:
-                deaths[(m.group(1), m.group(2), e["_t"].date())] += 1
+            if "client.dead" in evt.codes_of(e):
+                deaths[(evt.param(e, "title"), str(evt.param(e, "client_no")), e["_t"].date())] += 1
         dead_days = collections.Counter((g, c) for g, c, _ in deaths)
         maint = collections.Counter()
         for e in ev:

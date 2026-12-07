@@ -23,6 +23,7 @@ who uses what. **Before a fix find the line here and check all the listed places
 | Pace (pauses, hover, frame freshness) | `core/shared.py`: `TUNING`; `config.ini [speed]` | `collector.nap`, `pace.fresh`, `inputs.click(quick_hover)`, `_bag_settle`. Change **only** here |
 | Pauses right after a click | `collector.nap(sec)` | only lines right after `self.click(...)` at the same level; in waiting loops use `self.log.sleep` |
 | A press with a reaction check | `collector.click` -> `pace.click` | all Collector clicks; `_last_react` is read by `nap` |
+| Journal event codes | `autonomo/platform/events.py` (the only message → code table); `Log` writes `codes` + parameters | `core/metrics.py` (dashboard), `core/crew.py` LogReader, `core/analyst.py`, step journal. Analysts read codes, never message wording; a new event they need = a new rule in `events.RULES` + a test in `tests/test_events.py` |
 | Comparison with past runs | `core/runwatch.py`, `run_history.json` | the end of `Collector.run`; a signal into the log and Telegram |
 
 ## "Done" marks (memory files, all keyed by nick through `NickMap`)

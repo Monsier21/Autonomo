@@ -13,6 +13,7 @@ import re
 import shutil
 import time
 
+from autonomo.platform import events
 from .layout import GAMES, NAME_RX
 
 DAY = 86400
@@ -44,8 +45,8 @@ class LogReader:
     """After a run: what is new and what repeats. Only reads the journal logs/<date>.jsonl."""
     KEEP_RUNS = 30
     REPEAT_RUNS = 3                 # a warning in this many runs in a row - "repeating"
-    START, END = "СБОРЩИК НАГРАД начат", "СБОРЩИК НАГРАД закончен"
-    IGNORE = ("Тестировщик", "Разведчик", "деплой")
+    START, END = "collector.start", "collector.end"
+    IGNORE = ("src.tester", "src.scout", "src.deploy")
 
     def __init__(self, base, log, say):
         self.base = base
@@ -78,9 +79,9 @@ class LogReader:
         """Journal records from the last "started" (not earlier than t0 - 60 s) to "finished"."""
         t_from = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0 - 60))
         recs = [r for r in self._records(t0) if str(r.get("ts", "")) >= t_from]
-        start = max((i for i, r in enumerate(recs) if self.START in str(r.get("msg", ""))), default=0)
+        start = max((i for i, r in enumerate(recs) if self.START in events.codes_of(r)), default=0)
         recs = recs[start:]
-        end = next((i for i, r in enumerate(recs) if self.END in str(r.get("msg", ""))), len(recs) - 1)
+        end = next((i for i, r in enumerate(recs) if self.END in events.codes_of(r)), len(recs) - 1)
         return recs[:end + 1]
 
     def analyse(self, recs):
@@ -88,21 +89,20 @@ class LogReader:
         facts = {"cycles": 0, "diamonds": [], "shop_skipped": 0, "waits": "", "spin": []}
         for r in recs:
             m = str(r.get("msg", ""))
-            if any(w in m for w in self.IGNORE):
+            codes = events.codes_of(r)
+            if any(c in codes for c in self.IGNORE):
                 continue
             if r.get("level") in ("warn", "error"):
                 warns.setdefault(self.key(m), {"n": 0, "example": m[:160], "level": r.get("level")})["n"] += 1
-            ms = re.search(r"золотая цель выпала за (\d+) с", m)
-            if ms:
-                facts["spin"].append(int(ms.group(1)))      # roll time as a separate column, does not go into "noise" (your decision 06.12)
-            mm = re.search(r"алхимий: (\d+)", m)
-            if mm:
-                facts["cycles"] += int(mm.group(1))
-            if "алмазы" in m and ("отправлено" in m or "НЕ РАСПОЗНАНО" in m):
+            if "alch.spin" in codes:
+                facts["spin"].append(int(events.param(r, "secs")))      # roll time as a separate column, does not go into "noise" (your decision 06.12)
+            if "alch.cycles" in codes:
+                facts["cycles"] += int(events.param(r, "n"))
+            if "diamonds.result" in codes:
                 facts["diamonds"].append(m.split("алмазы", 1)[1][:60].strip())
-            if "магазин уже обработан" in m:
+            if "shop.skipped" in codes:
                 facts["shop_skipped"] += 1
-            if "плёнка: прогон" in m:
+            if "film.summary" in codes:
                 facts["waits"] = m.split("плёнка:", 1)[1].strip()[:200]
         return warns, facts
 
@@ -196,7 +196,7 @@ class LogReader:
     def _collect_candidates(self, recs, t0):
         """The run stopped for lack of items - the alchemy plan frame goes into "candidates" (you look and,
                 if it is a new case, add it to the verification set tests/data/golden)."""
-        if not any("для алхимии не хватает предметов" in str(r.get("msg", "")) for r in recs):
+        if not any("alch.no_items" in events.codes_of(r) for r in recs):
             return 0
         dst = os.path.join(self.base, "training", "golden_candidates")
         n = 0

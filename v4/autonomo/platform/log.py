@@ -5,7 +5,7 @@ import os
 import threading
 import time
 
-from . import safedel
+from . import events, safedel
 from .errors import Stopped  # noqa: F401  (re-export: agent.py imports from here)
 
 
@@ -66,6 +66,13 @@ class Log:
         now = dt.datetime.now()
         line = now.strftime("%Y-%m-%d %H:%M:%S") + "  " + msg
         ev = {"ts": now.isoformat(timespec="seconds"), "level": level, "msg": msg, **self.ctx, **extra}
+        if "codes" not in ev:                      # event codes: analysts read these, not the wording of the message
+            codes, params = events.classify(msg)
+            ev["codes"] = codes
+            if codes:
+                ev.setdefault("code", codes[0])
+            for k, v in params.items():
+                ev.setdefault(k, v)
         if shot:
             ev["shot"] = os.path.basename(shot)
         with self.lock:

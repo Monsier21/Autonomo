@@ -7,34 +7,33 @@ import json
 import os
 import re
 
+from autonomo.platform import events
 from .layout import GAMES, LOG_TITLE, SHORT_BY_LOG, TITLE, game
 
+# Categories are event codes (autonomo/platform/events.py), not message wording.
 GUESS = {                       # accuracy: each such event - the agent did not recognise but guessed or repeated
-    "blind": r"вслепую",
-    "retry": r"попытка [2-9] из|с \d-й попытки|повторю|вторая попытка|ещё раз",
-    "unknown": r"экран не узнан",
-    "ai": r"^ИИ Оператор:",
-    "fail": r"ПРОВАЛ",
+    "blind": "guess.blind",
+    "retry": "guess.retry",
+    "unknown": "guess.unknown_screen",
+    "ai": "guess.ai",
+    "fail": "client.fail",
 }
 # recognised by text - NOT a guess (the L2M sleep screen is recognised only by text, character selection by text before the picture):
 # counted separately, for reference
-TEXT = r"по тексту\)"
+TEXT = "guess.by_text"
 LEARN = {
-    "new": r"предложил новую картинку|связь исправлена|выучил|выучен|запомнил",
-    "reused": r"как вы ответили в прошлый раз|из памяти|по прошлому опыту",
+    "new": "learn.new",
+    "reused": "learn.reused",
 }
 HUMAN = {                       # autonomy: a human was needed
-    "asked": r"жду вашего ответа|спрашиваю вас",
-    "stop": r"прогон остановлен",
-    "manual": r"вручную|сами\b|зайдите",        # only in warnings/errors
+    "asked": "human.asked",
+    "stop": "run.stopped",
+    "manual": "human.manual",   # only in warnings/errors
 }
-STAGES = [                      # a stage lasts from its mark to the next mark (or the end of the run)
-    *[(game(g).get("stage_name", TITLE[g]), rf"^--- {re.escape(LOG_TITLE[g])}: попытка 1 из") for g in GAMES],
-    *[tuple(m) for g in GAMES for m in (game(g).get("stage_marks") or [])],
-    ("алмазы", r"^алмазы: (читаю|\d+ прочитаны во время цикла)"),
-]
-ENDS = [r"ПОЛНЫЙ ЦИКЛ v3 закончен", r"^алмазы: отправлено \d+ из"]
-CLIENT_OK = re.compile(r"^(" + "|".join(re.escape(x) for x in LOG_TITLE.values()) + r") клиент \d+: ГОТОВО за (\d+) с")
+# Stage start marks: the client-attempt event of a game (title from layout) + game-owned message patterns (layout stage_marks)
+STAGES = [(game(g).get("stage_name", TITLE[g]), LOG_TITLE[g]) for g in GAMES]
+STAGE_MARKS = [tuple(m) for g in GAMES for m in (game(g).get("stage_marks") or [])]   # (name, regex on the message)
+ENDS = ["run.cycle_end", "diamonds.done"]
 SHORT = SHORT_BY_LOG
 
 
@@ -86,33 +85,43 @@ def compute(entries):
     weak, marks, seen, cl = {}, [], set(), {}
     for e in entries:
         msg, lvl = str(e.get("msg", "")), e.get("level", "info")
-        if re.search(TEXT, msg):
+        codes = events.codes_of(e)
+        if TEXT in codes:
             res["text"] += 1
-        for k, rx in GUESS.items():
-            if re.search(rx, msg):
+        for k, code in GUESS.items():
+            if code in codes:
                 res["guess"][k] += 1
-                wk = weak_key(msg)
-                weak[wk] = weak.get(wk, 0) + 1
+                if TEXT not in codes:         # recognised-by-text lines are not "weak spots" (the app used to filter them by wording)
+                    wk = weak_key(msg)
+                    weak[wk] = weak.get(wk, 0) + 1
                 break
-        for k, rx in LEARN.items():
-            if re.search(rx, msg):
+        for k, code in LEARN.items():
+            if code in codes:
                 res["learn"][k] += 1
                 break
-        for k, rx in HUMAN.items():
+        for k, code in HUMAN.items():
             if k == "manual" and lvl not in ("warn", "error"):
                 continue
-            if re.search(rx, msg):
+            if code in codes:
                 res["human"][k] += 1
                 break
-        for name, rx in STAGES:
+        if "client.attempt" in codes and events.param(e, "att") == 1:
+            title = events.param(e, "title")
+            for name, t in STAGES:
+                if t == title and name not in seen:
+                    seen.add(name)
+                    marks.append((e["_t"], name))
+        if "diamonds.start" in codes and "алмазы" not in seen:
+            seen.add("алмазы")
+            marks.append((e["_t"], "алмазы"))
+        for name, rx in STAGE_MARKS:
             if name not in seen and re.search(rx, msg):
                 seen.add(name)
                 marks.append((e["_t"], name))
-        if any(re.search(rx, msg) for rx in ENDS):
+        if any(c in codes for c in ENDS):
             marks.append((e["_t"], None))
-        m = CLIENT_OK.search(msg)
-        if m:
-            cl.setdefault(SHORT[m.group(1)], []).append(int(m.group(2)))
+        if "client.ready" in codes and events.param(e, "title") in SHORT:
+            cl.setdefault(SHORT[events.param(e, "title")], []).append(int(events.param(e, "secs")))
     stages = {}
     for i, (t, name) in enumerate(marks):
         if name is None:
