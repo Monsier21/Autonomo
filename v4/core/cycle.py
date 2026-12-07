@@ -510,7 +510,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 if not ok:
                     last_fail = r
                 self.info[g][c] = (self.acc_name(g, h), ok, int(time.time() - t), att, "" if ok else r.fail_reason)
-                self.log(f"{gd.title} клиент {c}: {'ГОТОВО' if ok else 'ПРОВАЛ'} за {int(time.time() - t)} с (попытка {att})")
+                self.log(T("cycle.client_ready" if ok else "cycle.client_failed", title=gd.title, client_no=c, secs=int(time.time() - t), att=att))
             if all(status.values()):
                 break
             if att == 3:

@@ -63,6 +63,10 @@ A game plugin (private repo): `game.py`, `skills/`, `screens.yaml`, `anchors/`, 
 - The app database: in the public repo — only the schema and demo data.
 - Learned data: `data/<game>/`, the format version in the files; a migration script from v3.
 
+## Messages and language
+
+Every user-visible message is `T("id", **params)` (`autonomo/i18n.py`); text lives in `autonomo/locales/{ru,en}.yaml` and `plugins/*/locales`, language is `config.ini [ui] lang` (missing English falls back to Russian, `T` never raises). `T` returns a `Msg` carrying its id, event codes and parameters, so `Log` writes codes instead of wording and analysts never parse text (see `autonomo/platform/events.py`). Game recognition words and memory keys are data, not messages, and stay in the game's language.
+
 ## Protection against breakage
 - Tests for each game (reference frames + rehearsals); deploy is blocked if even one game fails.
 - CI on GitHub: the platform + the demo plugin.

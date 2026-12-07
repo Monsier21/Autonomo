@@ -400,3 +400,5 @@ tester.tester_the_alchemy_name_strip: {t: "Тестировщик: полоса 
 tester.tester_the_rehearsals_did_not: {t: "Тестировщик: репетиции не запустились ({e!r})", codes: ["src.tester"]}
 tester.tester_the_screen_text_was: {t: "Тестировщик: текст экрана не сохранён ({e!r})", codes: ["src.tester"]}
 tester.tester_the_shot_was_not: {t: "Тестировщик: снимок не сохранён ({e!r})", codes: ["src.tester"]}
+cycle.client_ready: {t: "{title} клиент {client_no}: ГОТОВО за {secs} с (попытка {att})", codes: ["client.ready"]}
+cycle.client_failed: {t: "{title} клиент {client_no}: ПРОВАЛ за {secs} с (попытка {att})", codes: ["client.fail", "client.failed"]}

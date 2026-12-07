@@ -400,3 +400,5 @@ tester.tester_the_alchemy_name_strip: "Tester: the alchemy name strip by prepara
 tester.tester_the_rehearsals_did_not: "Tester: the rehearsals did not start ({e!r})"
 tester.tester_the_screen_text_was: "Tester: the screen text was not saved ({e!r})"
 tester.tester_the_shot_was_not: "Tester: the shot was not saved ({e!r})"
+cycle.client_ready: "{title} client {client_no}: DONE in {secs} s (attempt {att})"
+cycle.client_failed: "{title} client {client_no}: FAILED in {secs} s (attempt {att})"
