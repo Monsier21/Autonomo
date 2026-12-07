@@ -9,9 +9,10 @@ from core.rehearsal import rehearse
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REC = os.path.join(BASE, "training", "recordings")
-PLUGIN_GAMES = ("l2m",)
-RECS = sorted(d for d in os.listdir(REC) if d.split("_")[0] in PLUGIN_GAMES and d != "_superseded") \
-    if os.path.isdir(REC) else []
+PLUGIN_GAMES = ("l2m", "rf")
+RECS = sorted(d for d in os.listdir(REC) if d.split("_")[0] in PLUGIN_GAMES and d != "_superseded"
+              and any(f.endswith(".jpg") for f in os.listdir(os.path.join(REC, d)))) \
+    if os.path.isdir(REC) else []          # запись без кадров (rf_20261127_154859 - только steps.json) не проигрывается
 
 
 def _trace(w):
