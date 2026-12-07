@@ -1,4 +1,5 @@
 """06.12: остаток офлайна RF - окно «Выйти из игры?» с «Нет / Да / Режим вне игры» (кадр пользователя). Жмём только «Нет»."""
+import pytest
 from core.collector import Collector
 
 
@@ -123,3 +124,31 @@ def test_white_digits_region_starts_after_word_igry_not_after_ocr_junk():
     x0 = crops[0][0]
     assert igry["x"] + igry["w"] <= x0 < igry["x"] + igry["w"] + 40      # сразу за «игры», а не за «нет»
     assert crops[-1][:2] == (int(2560 * 0.535), int(1440 * 0.553))         # запасное постоянное место
+
+
+@pytest.mark.parametrize("name,want", [("rf_offline_left_060916.png", "06:09:16"), ("rf_offline_left_062535.png", "06:25:35")])
+def test_lcd_digits_real_frames(name, want):
+    """07.12: кадры окна «Выйти из игры?» (Brinisbar 06:09:16, Hanniba 06:25:35) - цифры остатка по сегментам."""
+    import os
+    import numpy as np
+    from PIL import Image
+    from plugins.rf import lcd_digits
+    a = np.asarray(Image.open(os.path.join(os.path.dirname(__file__), "data", name)).convert("RGB"))
+    for thr in (200, 215, 230):
+        assert lcd_digits.read(a, thr) == want
+
+
+def test_left_rf_white_uses_segments_before_ocr():
+    import os
+    import numpy as np
+    from PIL import Image
+    from core.collector import Collector
+    a = np.asarray(Image.open(os.path.join(os.path.dirname(__file__), "data", "rf_offline_left_062535.png")).convert("RGB"))
+    c = Collector.__new__(Collector)
+    logs = []
+    c.log = lambda m, **k: logs.append(m)
+    c.rect = lambda h: (0, 0, 2560, 1440)
+    c.ctx = type("X", (), {"grab": lambda s: type("S", (), {"crop": lambda s, *a_: a})()})()
+    c.r = type("R", (), {"_ocr_text": lambda s, *a_, **k: (_ for _ in ()).throw(AssertionError("OCR не нужен"))})()
+    assert c._left_rf_white(1, "Hanniba", []) == 6 * 60 + 25
+    assert any("по сегментам цифр: 06:25:35" in m for m in logs)

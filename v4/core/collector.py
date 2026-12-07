@@ -1935,10 +1935,19 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin):
                 break
         regs.append((int(x + w * 0.535), int(y + hh * 0.553), int(x + w * 0.66), int(y + hh * 0.60)))
         seen = []
+        from plugins.rf import lcd_digits
         for X0, Y0, X1, Y1 in regs:
             a_ = self.ctx.grab().crop(X0, Y0, X1 - X0, Y1 - Y0)
             if a_ is None:
                 continue
+            # 07.12 14:03: OCR на этом «электронном» шрифте пуст на всех попытках - сначала разбор по сегментам цифр;
+            # верим, только если два порога дали одно и то же и это правильное время (минуты/секунды < 60)
+            r1, r2 = lcd_digits.read(a_, 215), lcd_digits.read(a_, 200)
+            seen.append(f"сегм:{r1}")
+            m_ = re.fullmatch(r"(\d{1,2}):([0-5]\d):([0-5]\d)", r1 or "")
+            if m_ and r1 == r2:
+                self.log(f"запас офлайна: RF {nick} - время прочитано по сегментам цифр: {r1}")
+                return int(m_.group(1)) * 60 + int(m_.group(2))
             from PIL import ImageFilter
             for thr, thick in ((215, False), (215, True), (200, False), (230, True)):
                 img = DO.binarize(a_, thr=thr, scale=4)
