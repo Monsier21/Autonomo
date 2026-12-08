@@ -33,3 +33,38 @@ impression.
 7. **Tests (more in `tests/AUDIT.md`).** Logic with state (the queue, "done" marks, time, restart) -
    only by simulation on real data (`tests/test_sim_queue.py`). A new test is first shown failing on the old
    code. A test checking source text does not count.
+
+## Current state (v4) — read this first in a new chat
+*Updated 2026-12-08. Keep this section short: state and queue only; history is in git, details in `LESSONS.md`.*
+
+**In production.** v4 is the real agent (`v4/agent.py`), the app runs from `v4/app` (Docker project `game-tracker`, volume
+`game-tracker_pgdata`). v3 is frozen (tag `v3-stable-20261207`), its morning task is Disabled, "GameLauncher v4 AGENT"
+(logon +40 s, `agent.py --morning`) is the morning start. Stop key: **Pause/Break** (F12 is taken by another program).
+
+**Queue (in this order).**
+1. Check the next morning run (log lines `агент запущен`, `ПОЛНЫЙ ЦИКЛ закончен`) and the first real run of the click guard:
+   grep the log for `клик не отправлен` — frequent hits mean a legitimate window is being blocked (`[safety] click_guard`).
+2. Stage C: the reverse memory sync to v3 (`autonomo/platform/statesync.py`) stays until ~2026-12-10, then switch it off.
+3. Stage D: delete the transition code (statesync with v3, the 7-day text fallback in `events`), rename old memory files.
+4. Open bugs: RF Brinisbar offline remainder is not read (OCR garbage, agent answers "No"); Vampir anti-cheat error
+   E019101A (cause unknown, user relaunches by hand); Russian strings passed through variables (collector statuses,
+   `KIND_TITLES`, deploy labels).
+5. Publication ("Autonomo" repo): secrets to env vars, demo plugin, README/CI, screenshots with blurred nicks.
+
+**How to apply a change.** Commit, then write `v4/deploy_request.json`
+(`{"backend": false, "frontend": false, "agent": true, "reason": "..."}`): the agent applies it itself when idle
+(DB backup, health check, rollback). Last-good copy: `.deploy/agent_good`.
+
+**Traps.**
+- Clicks: all input goes through `autonomo/platform/input.py`; `target(h)` sets the window a click is checked against
+  (set in `run_client` and `Collector.click`); launcher clicks and separate passes (diamonds, RF offline remainder) are not guarded yet.
+- Messages: user-facing text goes through `T("id", ...)` with ru and en entries; `tests/test_i18n_calls.py` checks kwargs against
+  placeholders; `tests/test_cyrillic_ratchet.py` allows Russian literals only for OCR/game words (baseline can only go down).
+- Some tests exec sliced `agent.py` source and need `T` in their namespace.
+- The full pytest run does not fit in 180 s here: run it in chunks, and only the tests relevant to the change.
+- After a `git commit` from the sandbox, `.git/*.lock` files remain: rename them with `mv`, never delete.
+- Anchors (`plugins/*/anchors/*.png`): `TRANSBLACK_PREFIX` makes pure-black pixels transparent; exact-colour match otherwise.
+
+**Owner's rules.** Answer briefly; shell commands one per block, numbered, with the expected output; never delete or
+overwrite his files (move to a `to-delete` folder, he empties it); find the global root cause first, not piecemeal patches;
+recommend which model to switch to before each new task; don't dump raw logs into the chat — count and summarise them.
