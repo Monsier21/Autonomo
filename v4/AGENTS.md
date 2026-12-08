@@ -44,6 +44,9 @@ impression.
 **Queue (in this order).**
 1. Check the next morning run (log lines `агент запущен`, `ПОЛНЫЙ ЦИКЛ закончен`) and the first real run of the click guard:
    grep the log for `клик не отправлен` — frequent hits mean a legitimate window is being blocked (`[safety] click_guard`).
+   - Morning 08.12 (07:04, before both fixes were deployed): NameError `t1` broke the L2M "I open it myself" pass after the
+     first window and dropped those windows from the summary ("L2M 1/1", "5 of 5" are understated). Fixed in 27f5505.
+     The click guard went live at 08:48, so its first full cycle is still unchecked; also check the L2M count there.
 2. Stage C: the reverse memory sync to v3 (`autonomo/platform/statesync.py`) stays until ~2026-12-10, then switch it off.
 3. Stage D: delete the transition code (statesync with v3, the 7-day text fallback in `events`), rename old memory files.
 4. Open bugs: RF Brinisbar offline remainder is not read (OCR garbage, agent answers "No"); Vampir anti-cheat error
