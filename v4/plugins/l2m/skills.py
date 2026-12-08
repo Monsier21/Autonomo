@@ -22,6 +22,8 @@ class L2MMixin:
                 they run out -> in the same field "Souls" -> souls (skipping the "soulshots") -> the bag closes once."""
         g = "l2m"
         where0 = f"открытие {items[0][1]}"
+        self._bag_words = tuple(w.lower() for w, _ in items)   # the search field shows one of them while the bag is open
+        self._bag_back = True
         if not self.click(*self._at(h, L2M_BAG["icon"]), f"L2M {nick}: сумка (значок вверху)", g, h, where0, "сумка", "nav"):
             return 0
         self.log.sleep(1.0)
@@ -43,8 +45,10 @@ class L2MMixin:
                 self.log(T("l2m.skills.bag_search_retry", nick=nick, word=word),
                          level="warn")
                 self.back(g, h, 3)
-                self.click(*self._at(h, L2M_BAG["icon"]), f"L2M {nick}: сумка (значок вверху, повтор)", g, h, where0, "сумка", "nav")
-                self.log.sleep(1.0)
+                if not self._bag_shown(h):                  # 08.12: the bag had come back late - the icon closed it again
+                    self.click(*self._at(h, L2M_BAG["icon"]), f"L2M {nick}: сумка (значок вверху, повтор)", g, h, where0,
+                               "сумка", "nav")
+                    self.log.sleep(1.0)
                 n = self._open_word(h, nick, word, what)
             if n is None:                                   # the search was not entered even the second time - we go no further
                 self._verify(g, h, nick, f"{what}: открыть все", False, f"«{word}» не ввелось в поиск сумки")
@@ -61,8 +65,9 @@ class L2MMixin:
             self._bag_free = cnt[1] - cnt[0]
             self.log(T("l2m.skills.collector_l2m_the_bag_holds", nick=nick, v=cnt[0], v2=cnt[1], bag_free=self._bag_free))
             self._bag_state_put(nick, used=cnt[0], cap=cnt[1])
-        self.click(*self._at(h, L2M_BAG["close"]), "закрываю сумку")
-        self.nap(1.0)
+        if self._bag_back or self._bag_shown(h):             # the bag is gone: the "close" point is in the world (quests)
+            self.click(*self._at(h, L2M_BAG["close"]), "закрываю сумку")
+            self.nap(1.0)
         return total
     def _bag_settle(self, h, timeout=None):
         """Wait until the bag item list stops changing (two consecutive frames are almost the same). Usually 0.3-0.5 s."""
@@ -85,6 +90,28 @@ class L2MMixin:
                     prev = cur
         except Exception:
             self.log.sleep(1.0)
+    def _bag_shown(self, h):
+        """The bag is on screen: the "All NNN/128" counter or a search word ("Card"/"Souls") in its field (frame 08.12 20:09)."""
+        # narrow regions: quest lines lie right under the bag (their "0/100" and words must not count)
+        if self._bag_count(h):
+            return True
+        try:
+            t = self.full_text(self.words("l2m", h, region=(0.78, 0.13, 0.86, 0.21), fast=True))
+        except Stopped:
+            raise
+        except Exception:
+            return False
+        return bool(set(re.findall(r"\w+", t)) & set(getattr(self, "_bag_words", ())))
+    def _bag_wait(self, h, nick, timeout):
+        """Wait for the bag to come back (after the summon the screen stays dark for up to ~15 s). False - it did not."""
+        t0 = time.time()
+        while True:
+            if self._bag_shown(h):
+                return True
+            if time.time() - t0 >= timeout:
+                self.log(T("l2m.skills.bag_not_shown", nick=nick, secs=int(timeout)), level="warn")
+                return False
+            self.log.sleep(0.7)
     def _open_word(self, h, nick, word, what):
         """In an open bag: search word and open all found (by the first cell; for souls - the first without "soulshots").
                 None - the word was not entered into the search."""
@@ -95,6 +122,10 @@ class L2MMixin:
         field = (0.78, 0.13, 0.86, 0.21)                     # bag search line (window fractions)
         txt = self.full_text(self.words(g, h, region=field))
         if lw not in txt.replace(" ", ""):
+            if getattr(self, "_bag_back", True) is False:
+                if not self._bag_wait(h, nick, 5):
+                    return None                              # the bag is not there: under the field are quests
+                self._bag_back = True
             if not self.click(*self._at(h, L2M_BAG["search"]), f"L2M {nick}: строка поиска в сумке", g, h, where,
                               "строка поиска", "nav"):
                 return None
@@ -185,6 +216,8 @@ class L2MMixin:
             if not self._cards_result(g, h, nick):
                 break
             opened += 1
+            if not self._bag_back:                           # the bag is not back: a dark frame is not "empty", stop here
+                break
         if opened:
             self.log(T("l2m.skills.collector_l2m_opened", nick=nick, what=what, opened=opened))
         return opened
@@ -223,6 +256,9 @@ class L2MMixin:
                 if c:
                     self.click(c[0][1], c[0][2], f"L2M {nick}: «Выход» - пачка открыта", g, h, "открытие карт", "выход", "nav")
                     self.nap(1.0)
+                    # 08.12 20:08: after a long summon animation the screen stayed dark ~10 s - "no more cards" was decided
+                    # on a dark frame and the search was typed into nowhere. Wait for the bag itself
+                    self._bag_back = self._bag_wait(h, nick, 15)
                     return True
                 # the caption was not read, but at the bottom centre there is an orange button (on summon screens it is only
                 # "Show all" / "Go to result" / "Repeat")
@@ -238,6 +274,7 @@ class L2MMixin:
                     bag_seen += 1
                     if bag_seen >= 2:
                         self.log(T("l2m.skills.collector_l2m_the_bag_is", nick=nick))
+                        self._bag_back = True
                         return True
                 else:
                     bag_seen = 0

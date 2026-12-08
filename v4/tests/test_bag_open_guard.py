@@ -21,6 +21,7 @@ def make(word_results):
     o.click = lambda *a, **k: o.events.append("click") or True
     o.back = lambda g, h, n=3, **k: o.events.append("back")
     o._bag_count = lambda h: None                    # счётчик нечитаем - на решение не влияет
+    o._bag_shown = lambda h: False                   # 01.12: сумки на экране нет - значок жмём
     o._open_word = lambda h, nick, word, what: o.events.append("word") or next(res)
     o._word_empty = False
     o._bag_free = None

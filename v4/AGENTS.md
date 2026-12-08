@@ -48,7 +48,9 @@ impression.
      first window and dropped those windows from the summary ("L2M 1/1", "5 of 5" are understated). Fixed in 27f5505.
      The click guard went live at 08:48, so its first full cycle is still unchecked; also check the L2M count there.
    - 08.12 18:28: the silence watchdog restarted the agent during a long L2M alchemy forecast (Brinisbar). Fixed (a log line
-     every minute of waiting); check after deploy that a forecast over 15 min survives.
+     every minute of waiting); check after deploy that a forecast over 15 min survives. Confirmed 20:10 (6 min, no restart).
+   - 08.12 20:08 (06aHa): after a long summon animation the agent did not wait for the bag (one card left, souls skipped, a
+     click hit a quest). Fixed: wait for the bag after «Выход», no clicks in it while it is gone. Check: grep `сумки нет на экране`.
 2. Stage C: the reverse memory sync to v3 (`autonomo/platform/statesync.py`) stays until ~2026-12-10, then switch it off.
 3. Stage D: delete the transition code (statesync with v3, the 7-day text fallback in `events`), rename old memory files.
 4. Open bugs: RF Brinisbar offline remainder is not read (OCR garbage, agent answers "No"); Vampir anti-cheat error
