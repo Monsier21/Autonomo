@@ -579,12 +579,15 @@ class L2MMixin:
                 after_head = False
                 for t, _ws in lines:
                     t = re.sub(r"\s+", " ", (t or "").strip())
+                    # 08.12 20:17: a server announcement over the name ("... is summoned in the location Giran.") was taken for
+                    # the item. Notes and announcements are sentences with a full stop; the item is "• +7 Name •" (10 frames)
+                    sentence = t.endswith(".")
                     head = "получен предм" in t.lower()               # "... process completed, item received" - the next line is the item
                     t = re.sub(r"^[^\w+]+|[^\w)]+$", "", t)           # "• +8 Lightning Leather Gloves •" - without dots at the edges
                     if head or len(t) < 4 or skip.search(t.lower()):
                         after_head = head
                         continue
-                    if re.search(r"преследован|остановлен|смены|отмены цели", t.lower()):
+                    if sentence or re.search(r"преследован|остановлен|смены|отмены цели|в локации", t.lower()):
                         continue                                      # 07.12 23:22: yellow note between the title and the item; keep waiting for the item
                     m = re.match(r"^\+(\d+)\s+(.+)$", t)
                     plus, name = (int(m.group(1)), m.group(2)) if m else (0, t)
@@ -646,11 +649,12 @@ class L2MMixin:
                 # 06.12 [account]: won "Crystal (bound)" - not equipment, without "+N" and not in the reference, so the line
                 # was dropped ("not read"). The name is in the strip right under the title (above it there may be a yellow
                 # line "Pursuit stopped..."): we take the first suitable line of the strip as the item name
-                note = re.compile(r"преследован|остановлен|смены|отмены цели|коснитесь|результат|успешно|завершен|получен")
+                note = re.compile(r"преследован|остановлен|смены|отмены цели|коснитесь|результат|успешно|завершен|получен|в локации")
                 for t, _ws in self.words(g, h, region=(0.2, 0.22, 0.8, 0.40), fast=True):
                     t = re.sub(r"\s+", " ", (t or "").strip())
+                    sentence = t.endswith(".")                        # a note or a server announcement, not a name
                     t = re.sub(r"^[^\w+]+|[^\w)]+$", "", t)
-                    if len(t) < 4 or skip.search(t.lower()) or note.search(t.lower()):
+                    if sentence or len(t) < 4 or skip.search(t.lower()) or note.search(t.lower()):
                         continue
                     found.append((0, t, None))
                     break

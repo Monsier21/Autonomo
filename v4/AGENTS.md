@@ -51,6 +51,8 @@ impression.
      every minute of waiting); check after deploy that a forecast over 15 min survives. Confirmed 20:10 (6 min, no restart).
    - 08.12 20:08 (06aHa): after a long summon animation the agent did not wait for the bag (one card left, souls skipped, a
      click hit a quest). Fixed: wait for the bag after «Выход», no clicks in it while it is gone. Check: grep `сумки нет на экране`.
+   - 08.12 20:17 (06aHa): a server announcement («... в локации Гиран.») was reported as the alchemy item. Fixed: sentences
+     ending with «.» are never the item (item lines are «• +N Name •»). Replay of all 10 saved frames: 9 right, 1 «не прочитан».
 2. Stage C: the reverse memory sync to v3 (`autonomo/platform/statesync.py`) stays until ~2026-12-10, then switch it off.
 3. Stage D: delete the transition code (statesync with v3, the 7-day text fallback in `events`), rename old memory files.
 4. Open bugs: RF Brinisbar offline remainder is not read (OCR garbage, agent answers "No"); Vampir anti-cheat error

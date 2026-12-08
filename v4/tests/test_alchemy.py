@@ -660,3 +660,39 @@ def test_alch_result_yellow_note_between_title_and_item():
     c._alch_read_won(1, "X")
     c._alch_tally("X")
     assert c.stats["alch"]["X"]["won"][0].startswith("колишмард")
+
+
+def _won_reader(frames):
+    """_alch_read_won over successive OCR frames (each reading takes the next frame, the last one repeats)."""
+    c = C.Collector.__new__(C.Collector)
+    c.log = type("L", (), {"__call__": lambda s, *a, **k: None, "sleep": lambda s, t: None,
+                           "shot": lambda s, *a, **k: None})()
+    c.stats = {}
+    c.ctx = type("X", (), {"grab": lambda s: None})()
+    W = lambda t: {"t": t, "x": 0, "y": 0, "w": 10, "h": 10}
+    n = [0]
+
+    def words(g, h, region=None, scale=None, fast=False):
+        f = frames[min(n[0], len(frames) - 1)]
+        n[0] += 1
+        return [(t, [W("x")]) for t in f]
+    c.words = words
+    c._alch_read_won(1, "X")
+    c._alch_tally("X")
+    return c.stats["alch"]["X"]["won"][0]
+
+
+HEAD = "\лхимический процесс успешно завершен, получен предме-"
+ANNOUNCE = "демонический меч .$#раледрираааекс.я в локации гиран."
+
+
+def test_alch_result_server_announcement_is_not_the_item():
+    """08.12 20:17 06aHa: поверх имени шло фиолетовое объявление сервера «Демонический Меч Зарич призывается в локации
+    Гиран.», а сам предмет «+7 Кеншанберк» ещё проявлялся. В Telegram ушло объявление вместо предмета."""
+    won = _won_reader([[HEAD, ANNOUNCE, "+9"], [HEAD, ANNOUNCE, "• +7 кеншанберк •", "+9"]])
+    assert won.startswith("кеншанберк +7"), won
+
+
+def test_alch_result_only_announcement_is_not_read_not_guessed():
+    won = _won_reader([[HEAD, ANNOUNCE, "+9"]])
+    assert won is None, won
