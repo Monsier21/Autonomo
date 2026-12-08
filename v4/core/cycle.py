@@ -1,6 +1,7 @@
 """Scenarios: a full cycle of three games, a smart check (watchdog), starting the diamond reading."""
 from autonomo.i18n import T  # noqa: E402
 import configparser
+import contextlib
 import json
 import re
 import os
@@ -425,21 +426,27 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         if n:
             self.log(T("cycle.game_windows_are_minimised_less", n=n))
 
+    def _target(self, h):
+        """Clicks inside the block are checked against window h (input.target); a fake input without it - no check."""
+        t = getattr(self.ctx.inp, "target", None)
+        return t(h) if t else contextlib.nullcontext()
+
     def run_client(self, g, h, c):
         self.log.ctx = {"game": g, "client": c}
         try:
-            plug = self.plugin(g)
-            plug.before_run_client(self, h)          # L2M: the window sleeps (saving screen) - wake it first
-            r = ClientRun(self.games[g], h, c, self.ctx)
-            ok = r.run()
-            if ok:
-                self.diamond_inline(g, h)            # full cycle: the window is awake - read the diamonds at once
-            if ok:
-                plug.after_run_client(self, h)       # L2M: saving mode right away
-            if ok:
-                self.__dict__.setdefault("_done_wins", set()).add(h)
-                self.park(g, h)                      # went through the skills and sleeps - minimise (video memory for the next windows)
-            return ok, r
+            with self._target(h):
+                plug = self.plugin(g)
+                plug.before_run_client(self, h)          # L2M: the window sleeps (saving screen) - wake it first
+                r = ClientRun(self.games[g], h, c, self.ctx)
+                ok = r.run()
+                if ok:
+                    self.diamond_inline(g, h)            # full cycle: the window is awake - read the diamonds at once
+                if ok:
+                    plug.after_run_client(self, h)       # L2M: saving mode right away
+                if ok:
+                    self.__dict__.setdefault("_done_wins", set()).add(h)
+                    self.park(g, h)                      # went through the skills and sleeps - minimise (video memory for the next windows)
+                return ok, r
         finally:
             self.log.ctx = {}
 

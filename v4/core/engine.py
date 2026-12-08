@@ -3,6 +3,7 @@
 The same for all games. Each game's specifics are only in plugins/<game>/game.yaml.
 """
 from autonomo.i18n import T  # noqa: E402
+import contextlib
 import os
 import re
 import time
@@ -128,7 +129,9 @@ class ClientRun:
     def click(self, x, y):
         _, cpos = self.g.frame(self.ctx.win, self.h, self.calib)
         px, py = cpos(x, y)
-        self.ctx.inp.click(px, py)
+        t = getattr(self.ctx.inp, "target", None)
+        with (t(self.h) if t else contextlib.nullcontext()):
+            self.ctx.inp.click(px, py)
 
     def found(self, names, margin=40):
         self.ctx.win.activate(self.h)

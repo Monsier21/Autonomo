@@ -1,7 +1,12 @@
 """Mouse: click like AutoHotkey SendEvent (hover, press, release)."""
+import contextlib
 import ctypes
+import os
 import random
+import threading
 import time
+
+from autonomo.i18n import T
 
 user32 = ctypes.windll.user32
 LEFTDOWN, LEFTUP = 0x0002, 0x0004
@@ -50,6 +55,99 @@ def move(x, y):
     user32.SetCursorPos(int(round(x)), int(round(y)))
 
 
+# ---- click guard: the click must land in the window we work with --------------------------------------------
+# 07.12 (offline run): the Netmarble launcher opened over the game and covered its confirmation dialog; clicks went "blind" by screen
+# coordinates into the wrong window, and nobody knew which window was active at the press. So before a click we check which top-level
+# window is UNDER the point: it must be the target window (or a window of the same process - its own popups). Otherwise we bring the target
+# forward and check again; if it is still covered we do NOT click, say who covers it and return False ("no reaction" - the step retries).
+# The target is set by target(h) around the work with a window (run_client, Collector.click); without a target nothing is checked.
+GUARD = {"enabled": True, "retries": 2, "ignore_exes": ()}
+LOG = None                                   # log function (set by the agent); None - silent
+_tl = threading.local()
+_told = {}
+
+
+@contextlib.contextmanager
+def target(h):
+    """The window the clicks inside the block are meant for."""
+    prev = getattr(_tl, "h", 0)
+    _tl.h = h
+    try:
+        yield
+    finally:
+        _tl.h = prev
+
+
+def _root_at(x, y):
+    import ctypes.wintypes as wt
+    h = user32.WindowFromPoint(wt.POINT(int(x), int(y)))
+    return user32.GetAncestor(h, 2) if h else 0          # GA_ROOT
+
+
+def _desc(h):
+    """Short description of a window for the journal: 'exe: title'."""
+    if not h:
+        return ""
+    try:
+        from . import windows as W
+        return f"{W.exe(h) or '?'}: {W.title(h)[:40]}"
+    except Exception:
+        return "?"
+
+
+def snapshot(x, y):
+    """What is active and what is under the point - goes to the step journal with every click."""
+    try:
+        return {"fg": _desc(user32.GetForegroundWindow()), "under": _desc(_root_at(x, y))}
+    except Exception:
+        return {}
+
+
+def _belongs(root, h):
+    """The window under the point is the target itself or belongs to the same process (its own popup/dialog)."""
+    if root == h:
+        return True
+    from . import windows as W
+    p = W.pid(root)
+    if not p:                                # cannot tell (protected process) - do not block
+        return True
+    if p == os.getpid() or W.exe(root) in GUARD["ignore_exes"]:
+        return True                          # the agent's own overlay or an exe the user told us to ignore
+    return p == W.pid(h)
+
+
+def _tell(msg):
+    now = time.time()
+    if LOG and now - _told.get(msg, 0) > 20:
+        _told[msg] = now
+        try:
+            LOG(msg, level="warn")
+        except Exception:
+            pass
+
+
+def allowed(x, y):
+    """May we click at (x, y)? True also when there is no target / the guard is off / the window is gone."""
+    h = getattr(_tl, "h", 0)
+    if not (h and GUARD["enabled"]):
+        return True
+    try:
+        from . import windows as W
+        if not W.exists(h):
+            return True
+        for i in range(GUARD["retries"] + 1):
+            root = _root_at(x, y)
+            if root and _belongs(root, h):
+                return True
+            if i < GUARD["retries"]:
+                W.activate(h)
+                time.sleep(0.25)
+        _tell(T("input.click_blocked", who=_desc(root), win=_desc(h)))
+        return False
+    except Exception:
+        return True                          # the guard must never break the work itself
+
+
 def _hv():
     try:
         from .tuning import TUNING
@@ -61,6 +159,8 @@ def _hv():
 def click(x, y, hover=False, after=0.45, quick_hover=False):
     """hover=True - for launchers: they react to a click only after hovering.
         quick_hover - the game windows themselves (Collector): a short hover - 0.1 + 0.15 s instead of 0.25 + 0.45 s."""
+    if not allowed(x, y):
+        return False
     x, y = _jit(x, y)
     if hover:
         _glide(x - 6, y - 4)
@@ -77,6 +177,7 @@ def click(x, y, hover=False, after=0.45, quick_hover=False):
     user32.mouse_event(LEFTUP, 0, 0, 0, 0)
     if after:
         _wait(after)
+    return True
 
 
 def swipe(x1, y1, x2, y2, steps=12, dur=0.4):
@@ -92,6 +193,8 @@ def swipe(x1, y1, x2, y2, steps=12, dur=0.4):
 
 def dclick(x, y):
     """Double click (use an item in the bag) - two presses in a row at one point, with no jitter between them."""
+    if not allowed(x, y):
+        return False
     x, y = _jit(x, y)
     _glide(x, y)
     move(x, y)
@@ -102,6 +205,7 @@ def dclick(x, y):
         user32.mouse_event(LEFTUP, 0, 0, 0, 0)
         time.sleep(0.09)
     _wait(0.3)
+    return True
 
 
 class _KI(ctypes.Structure):
@@ -165,8 +269,8 @@ def _wrap(kind, fn, describe):
     return w
 
 
-click = _wrap("click", click, lambda x, y, *a, **k: {"x": int(x), "y": int(y)})
-dclick = _wrap("dclick", dclick, lambda x, y: {"x": int(x), "y": int(y)})
+click = _wrap("click", click, lambda x, y, *a, **k: dict(snapshot(x, y), x=int(x), y=int(y)))
+dclick = _wrap("dclick", dclick, lambda x, y: dict(snapshot(x, y), x=int(x), y=int(y)))
 swipe = _wrap("swipe", swipe, lambda x1, y1, x2, y2, *a, **k: {"x": int(x1), "y": int(y1), "x2": int(x2), "y2": int(y2)})
 type_text = _wrap("type", type_text, lambda text: {"text": text if len(text) <= 12 else f"<{len(text)} симв.>"})
 key_vk = _wrap("key", key_vk, lambda vk, times=1: {"vk": vk, "times": times})

@@ -316,6 +316,7 @@ film.item: "«{t}» +{s:.0f} с"
 film.longest_after: "; дольше всего после: {items}"
 film.run_film_frames_presses: "плёнка прогона: {v} кадров, {v2} нажатий - {dir}"
 film.summary: {t: "плёнка: прогон {end:.0f} с, ожидали зря ~{lost:.0f} с{tail}", codes: ["film.summary"]}
+input.click_blocked: "клик не отправлен: окно игры перекрыто чужим окном ({who}), цель - {win}"
 launchers.launch_could_not_start: "запуск: не удалось запустить {start_path}: {e}"
 launchers.launch_the_launcher_is_not: "запуск: лаунчер {exe} не открыт, запускаю"
 launchers.launch_the_launcher_window_game: "запуск: окно лаунчера 'Игра запущена' ({why}), нажимаю OK"

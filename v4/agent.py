@@ -110,6 +110,11 @@ class Agent:
         hc = self.cfg["human"]
         inputs.HUMAN.update(enabled=hc.get("enabled", "on") != "off", jitter=hc.getint("jitter_px", 3),
                             delay=hc.getint("delay_pct", 20) / 100, glide=hc.get("glide", "on") != "off")
+        # click guard: the click must land in the window we work with (turn off: [safety] click_guard = off)
+        sc = self.cfg["safety"] if self.cfg.has_section("safety") else {}
+        inputs.GUARD.update(enabled=sc.get("click_guard", "on") != "off",
+                            ignore_exes=tuple(x.strip().lower() for x in sc.get("click_guard_ignore", "").split(",") if x.strip()))
+        inputs.LOG = self.log
         self.ocr = vision.Ocr("ru")
         self.ocr.on_error = lambda m: self.log(m, level="warn")
         self.ctx = Context(win, inputs, self.log, self.ocr, self.notify)

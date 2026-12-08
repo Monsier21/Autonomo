@@ -13,6 +13,7 @@ How it works:
 Every press is written to the run journal; an unclear screen - a snapshot and a move to the next section.
 """
 from autonomo.i18n import T  # noqa: E402
+import contextlib
 from .collector_common import (BLOCK, CANCEL, CLAIM, CONFIRM, DOT_BOX, EXIT_BTN, EXIT_Q, EXTRA_LABELS, GAMES_ORDER, ICON_DY, MENU_BTN, MENU_REGION, MENU_WORDS, NickMap, OCR_SCALE, PAID, SAFE_QUESTIONS, SKILLS, SectionStop, Stopped, TAP_CLOSE, TITLE, TUNING, VISIT, WORLD, _n, _num, ctypes, is_sleep_text, json, merge_rows, nick_key, np, os, re, reddots, time)  # noqa: F401  names stay available as collector.X
 from .errors import ClientDropped
 from .col_rf import RFMixin, rf_auc_dots, rf_auc_active  # noqa: F401
@@ -482,6 +483,12 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             pass
 
     def click(self, x, y, why, g=None, h=None, where="", label="", kind="safe"):
+        """The press itself - inside input.target(window): the click is checked against the window it is meant for."""
+        t = getattr(self.ctx.inp, "target", None)
+        with (t(h or getattr(self, "cur_h", None)) if t else contextlib.nullcontext()):
+            return self._click(x, y, why, g, h, where, label, kind)
+
+    def _click(self, x, y, why, g=None, h=None, where="", label="", kind="safe"):
         """kind: safe (close/cancel - no question), nav, claim, dot, confirm, paid - through the gate."""
         if kind in ("claim", "dot") and getattr(self, "_bag_full", False):
             self.log(T("collector.collector_the_bag_is_overfull", why=why))
