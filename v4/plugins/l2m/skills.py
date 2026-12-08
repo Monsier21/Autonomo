@@ -1394,10 +1394,13 @@ class L2MMixin:
         if not self.click(bx, by, f"L2M {nick}: «Автоматический прогноз сотворения» (оранжевая кнопка внизу)", g, h,
                           "алхимия", "прогноз сотворения", "paid"):
             return False
-        t0 = time.time()
+        t0 = beat = time.time()
         self.log(T("l2m.skills.collector_l2m_alchemy_the_forecast", nick=nick))
         while time.time() - t0 < 90 * 60:                   # there is no adena limit; the time limit is so as not to hang forever
             self.log.sleep(2.0)
+            if time.time() - beat >= 60:                    # 08.12: a silent wait looked like a hang - the watchdog restarted the agent
+                beat = time.time()
+                self.log(T("l2m.skills.collector_l2m_alchemy_still_waiting", nick=nick, mins=int((beat - t0) // 60)))
             # without waiting for calm: while it spins the screen does not calm - reading noticeably slowed the stop
             t = self.full_text(self.words(g, h, fast=True))
             if "происходит остановка" in t or "цель прогноза появля" in t:

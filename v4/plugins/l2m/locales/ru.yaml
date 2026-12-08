@@ -57,6 +57,7 @@ l2m.skills.collector_l2m_alchemy_result_slot: "сборщик: L2M {nick} - ре
 l2m.skills.collector_l2m_alchemy_the_cell: "сборщик: L2M {nick} - алхимия: в клетке для круга {v} заточка +{pv}, а нужна +{need} («{name}») - не кладу, убираю положенное"
 l2m.skills.collector_l2m_alchemy_the_confirmation: "сборщик: L2M {nick} - алхимия: окно подтверждения не появилось (на экране: «{v}») - набор в кругах оставляю, начну в следующий заход"
 l2m.skills.collector_l2m_alchemy_the_forecast: "сборщик: L2M {nick} - алхимия: прогноз крутится до золотой цели (может быть долго)"
+l2m.skills.collector_l2m_alchemy_still_waiting: "сборщик: L2M {nick} - алхимия: жду золотую цель, прошло {mins} мин"
 l2m.skills.collector_l2m_alchemy_the_golden: {t: "сборщик: L2M {nick} - алхимия: золотая цель выпала за {secs} с", codes: ["alch.spin"]}
 l2m.skills.collector_l2m_alchemy_the_previous: "сборщик: L2M {nick} - алхимия: прошлый прогноз уже на цели «{hit}» (золото {gf:.2f}) - «Начать»"
 l2m.skills.collector_l2m_alchemy_there_is: "сборщик: L2M {nick} - алхимия: нет «Нажмите здесь, чтобы добавить целевой предмет»"

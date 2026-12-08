@@ -57,6 +57,7 @@ l2m.skills.collector_l2m_alchemy_result_slot: "collector: L2M {nick} - alchemy r
 l2m.skills.collector_l2m_alchemy_the_cell: "collector: L2M {nick} - alchemy: the cell for circle {v} has enchant +{pv}, but +{need} is needed (\"{name}\") - not placing, clearing what was placed"
 l2m.skills.collector_l2m_alchemy_the_confirmation: "collector: L2M {nick} - alchemy: the confirmation window did not appear (on screen: \"{v}\") - leaving the set in the circles, I will start on the next visit"
 l2m.skills.collector_l2m_alchemy_the_forecast: "collector: L2M {nick} - alchemy: the forecast runs until the golden target (may take long)"
+l2m.skills.collector_l2m_alchemy_still_waiting: "collector: L2M {nick} - alchemy: waiting for the golden target, {mins} min passed"
 l2m.skills.collector_l2m_alchemy_the_golden: "collector: L2M {nick} - alchemy: the golden target dropped in {secs} s"
 l2m.skills.collector_l2m_alchemy_the_previous: "collector: L2M {nick} - alchemy: the previous forecast is already on target \"{hit}\" (gold {gf:.2f}) - \"Start\""
 l2m.skills.collector_l2m_alchemy_there_is: "collector: L2M {nick} - alchemy: there is no \"Нажмите здесь, чтобы добавить целевой предмет\""
