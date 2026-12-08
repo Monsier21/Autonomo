@@ -158,7 +158,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             t = time.time()
             ok, r = self.run_client(g, h, i)
             out.append((n, ok, int(time.time() - t), "" if ok else r.fail_reason))
-            self.log(T('cycle.in_s', title=self.games[g].title, n=n, watch_label=plug.watch_label, v=T("common.done_caps") if ok else T("common.failed_caps"), v2=int(time.time() - t1)))
+            self.log(T('cycle.in_s', title=self.games[g].title, n=n, watch_label=plug.watch_label, v=T("common.done_caps") if ok else T("common.failed_caps"), v2=int(time.time() - t)))
         return out
 
     def raw_clients(self, g):
