@@ -54,3 +54,25 @@ def test_vram_gate_no_probe_no_tracking():
     logs = []
     g = VramGate(lambda m, **k: logs.append(m), None, probe=lambda: None)
     assert g.ok("x") is True and g.launches == [] and logs == []
+
+
+def test_need_is_per_game_from_measurements(tmp_path):
+    """09.12 13:16: L2M 1715 ждал 1500 МБ при 1255 свободных, а окно L2M берёт ~450 МБ (9 замеров)."""
+    import json
+    f = tmp_path / "vram_took.json"
+    f.write_text(json.dumps({"l2m": [443, 498, 225, 509, 450, 485, 437, 431, 443], "vampir": [1312, 1481, 1490]}))
+    g = VramGate(Log(), lambda m: None, 1500, 0, probe=lambda: 1255)
+    g.took_file = str(f)
+    assert g.need("L2M 1715") < 1255 and g.ok("L2M 1715")
+    assert g.need("Vampir Hanniba") == 1500 and not g.ok("Vampir Hanniba")     # тяжёлое окно - как раньше
+    assert g.need("RF Brinisbar") == 1500                                        # нет замеров - как раньше
+
+
+def test_measurement_with_other_launch_is_not_learned(tmp_path):
+    g = VramGate(Log(), None, 1500, 0, probe=lambda: 1000)
+    g.took_file = str(tmp_path / "t.json")
+    a = {"what": "L2M A", "before": 2000, "t": 1.0}
+    b = {"what": "L2M B", "before": 1800, "t": 2.0}
+    g.launches = [a, b]
+    g._after(a)                                         # B запускался в эти 2 мин - число общее
+    assert g.took().get("l2m", []) == []

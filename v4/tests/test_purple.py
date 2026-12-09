@@ -457,3 +457,15 @@ def test_same_nick_in_two_rows_is_rechecked(tmp_path, monkeypatch):
     import json
     learned = json.load(open(tmp_path / "emails.json", encoding="utf-8"))
     assert learned[sig("co")]["nick"] == "1715"
+
+
+def test_confirmed_nick_leaves_other_rows():
+    """09.12: старый неверный урок держал 06aHa в двух строках - каждый запуск перепроверял обе."""
+    import hashlib
+    from plugins.launchers.purple.launcher import PurpleMixin
+    p = PurpleMixin.__new__(PurpleMixin)
+    p._pu_emap_save = lambda e: None
+    s7, s8 = (hashlib.sha384(x).hexdigest() for x in (b"row7", b"row8"))
+    emap = {s7: {"nick": "06aHa", "label": "a"}, s8: {"nick": "06aHa", "label": "b"}}
+    p._emap_store(emap, s7, "06aHa", "a")
+    assert list(emap) == [s7]

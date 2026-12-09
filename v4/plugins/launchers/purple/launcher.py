@@ -645,7 +645,10 @@ class PurpleMixin:
         return best[1] if best[0] <= 60 else ""
 
     def _emap_store(self, emap, sig, nick, label):
-        for k in [k for k, v in emap.items() if isinstance(v, dict) and self._sig_dist(k, sig) <= 60]:
+        # one account - one row: a nick confirmed here is removed from other rows (09.12: an old wrong lesson kept 06aHa
+        # in two rows - every launch rechecked both)
+        for k in [k for k, v in emap.items() if isinstance(v, dict)
+                  and (self._sig_dist(k, sig) <= 60 or (nick and v.get("nick") == nick))]:
             emap.pop(k)
         emap[sig] = {"nick": nick, "label": label}
         self._pu_emap_save(emap)

@@ -68,6 +68,8 @@ impression.
      visited, an unknown one in strict mode (only buttons read as «Получить»). Spend guard in collector.gate for claim/dot,
      all games: no press when the row shows a PRICE («за N алмазов/ключей», «цена N», «стоимость N»). Cards/souls: no 30/25
      caps, open until the search is empty. Known pre-existing failure: tests/test_bag_full.py::test_no_claim_when_full (no ctx).
+   - VRAM gate need is per game from real measurements (vram_took.json, 1.6x typical + 300, never above min_free);
+     a confirmed gear nick is removed from other rows.
    - RF window launched by hand: map_window gives the only unmapped window to the only account without a live entry
      and writes the map (core/cycle.py).
    - Offline mark removed when the window of an "offline" account is open 2 min while the agent is quiet (07:48 RF crash

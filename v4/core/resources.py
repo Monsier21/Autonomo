@@ -82,6 +82,46 @@ class VramGate:
         # 07.12: how much a new window really takes - measured before launch and after_sec after (for choosing min_free)
         self.after_sec = 120
         self.launches = []               # [{what, before, t}] - launches during the agent's work
+        # 09.12 13:16: L2M 1715 waited for 1500 MB with 1255 free (12 windows, all minimised - nothing to free), while an L2M
+        # window really takes ~450-500 MB (8 measurements this morning). The need is per game, from real measurements:
+        # 1.6 x the typical window + 300 MB, never above min_free. No measurements - min_free as before
+        self.took_file = None            # set by the Runner: <base>/vram_took.json {game: [MB, ...]}
+        self._took = None
+
+    @staticmethod
+    def _game(what):
+        return str(what).split(" ", 1)[0].lower()
+
+    def took(self):
+        if self._took is None:
+            self._took = {}
+            if self.took_file:
+                try:
+                    import json
+                    with open(self.took_file, encoding="utf-8") as f:
+                        self._took = {k: [int(x) for x in v][-12:] for k, v in json.load(f).items()}
+                except Exception:
+                    self._took = {}
+        return self._took
+
+    def need(self, what):
+        xs = sorted(x for x in self.took().get(self._game(what), []) if x > 0)
+        if len(xs) < 3:
+            return self.min_free
+        typical = xs[len(xs) // 2]
+        return max(700, min(self.min_free, int(typical * 1.6 + 300)))
+
+    def _remember(self, what, took):
+        d = self.took()
+        d.setdefault(self._game(what), []).append(int(took))
+        d[self._game(what)] = d[self._game(what)][-12:]
+        if self.took_file:
+            try:
+                import json
+                with open(self.took_file, "w", encoding="utf-8") as f:
+                    json.dump(d, f)
+            except Exception:
+                pass
 
     def _track(self, what, free):
         """Launch allowed: record "before" and measure "after" after after_sec (in a separate thread, the run does not wait)."""
@@ -102,6 +142,8 @@ class VramGate:
         others = [r["what"] for r in self.launches if r is not rec and rec["t"] < r["t"] <= time.time()]
         took = rec["before"] - now
         rec["after"], rec["took"] = now, took
+        if not others and took > 0:              # another launch in the same 2 min - the number is shared, not learned
+            self._remember(rec["what"], took)
         self.log(T("resources.vram_after", what=rec['what'], before=rec['before'], mins=self.after_sec // 60, now=now, took=took, others=T("resources.others", others=', '.join(others)) if others else ''))
 
     def ok(self, what):
@@ -112,19 +154,20 @@ class VramGate:
         said = False
         while True:
             free = self.probe()
-            if free is None or free >= self.min_free:
+            need = self.need(what)
+            if free is None or free >= need:
                 if said:
                     self.log(T("resources.resources_video_memory_became_mb", free=free, what=what))
                 self._track(what, free)
                 return True
             if not said:
                 said = True
-                self.log(T("resources.resources_free_video_memory_mb", free=free, min_free=self.min_free, what=what), level="warn")
+                self.log(T("resources.resources_free_video_memory_mb", free=free, min_free=need, what=what), level="warn")
                 if self.park and self.park():            # first minimise the finished windows - memory may free up at once
                     continue
             if time.time() - t0 >= self.wait_sec:
                 self.log(T("resources.resources_video_memory_was_not", v=self.wait_sec // 60, what=what), level="warn")
                 if self.say:
-                    self.say(T("resources.not_launched_free_video_memory", what=what, free=free, min_free=self.min_free))
+                    self.say(T("resources.not_launched_free_video_memory", what=what, free=free, min_free=need))
                 return False
             self.log.sleep(5)

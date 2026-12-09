@@ -88,6 +88,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         from .resources import VramGate
         self.launch.vram_gate = VramGate(self.log, ctx.notify, cfg.getint("resources", "min_free_vram_mb", fallback=1500),
                                          cfg.getint("resources", "vram_wait_sec", fallback=180), park=self.park_idle)
+        self.launch.vram_gate.took_file = os.path.join(base, "vram_took.json")
         self.launch.accounts = lambda: (getattr(self, "registry_rows", lambda: [])() or [])
         self.maintenance = lambda g: None     # the Scout puts here "is maintenance of game g going now"
         self.on_postpone = lambda g, minutes, why: None   # the Scout: a patch/closed server seen at launch -> a window like maintenance
