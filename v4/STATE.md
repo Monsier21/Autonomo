@@ -9,10 +9,10 @@ Pending checks (grep v4/agent_log.txt):
 - priorities: `ресурсы: окон игр`, no `не дала изменить`
 
 Queue:
-1. Chronic from reports/OPEN_ISSUES.md (L2M mail 18 letters, slower window 162 s vs 110 s).
+1. Chronic from reports/OPEN_ISSUES.md, except the accepted norm below.
 2. Stage C: switch off v3 statesync (autonomo/platform/statesync.py) after 2026-12-10.
 3. Stage D: remove transition code (statesync, 7-day text fallback in events), rename old memory files.
 4. Bugs: RF Brinisbar offline remainder OCR; Vampir anti-cheat E019101A; Russian strings via variables.
 5. Publication: secrets to env, demo plugin, README/CI, blurred nicks.
+Owner 09.12: L2M mail "18 letters not taken" (Einhasad energy full) and "slower than usual" warnings = NORM, not a bug; do not change mail.
 Known failing test: tests/test_bag_full.py::test_no_claim_when_full.
-Details of old queue items: git history / to-delete/tokens_backup_20261209/AGENTS.md.old
