@@ -1047,6 +1047,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             while time.time() - t0 < min(8.0, 4 * self.k(h)):
                 if not self.menu_open(g, h):
                     self._menu_up = False
+                    self._entered = label
                     return True
                 self.log.sleep(0.3)
         self.trace(f"раздел_не_открылся_{label}", self.words(g, h), lossless=True)      # 30.11: what is on the screen - for analysis
@@ -1458,6 +1459,20 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 raise
             self.log(T("collector.collector_diamonds_after_collection_were", v=TITLE[g], nick=nick, e=e), level="warn")
 
+    # report: which skills were applied to which accounts (owner 09.12: a line of emoji with "accounts done / windows")
+    SKILL_EMOJI = {"почта": "📩", "бонусы": "🏆", "событие": "🏆", "особое": "🏆", "достижения": "🏆", "сезонный": "🎫",
+                   "магазин": "🛒", "аукцион": "⚖️", "рынок": "⚖️", "портреты": "🖼", "клан": "🛡"}
+    SKILL_ORDER = ("📩", "🏆", "🎫", "🛒", "♣️", "⚖️", "🔨", "🖼", "🛡", "💀", "🎟")
+
+    def mark_skill(self, g, nick, emo):
+        """Remember: the skill `emo` was applied in this account's window (counted once per account)."""
+        self.stats.setdefault("sk", {}).setdefault(g, {}).setdefault(emo, set()).add(nick)
+
+    def skills_line(self, g, total):
+        sk = self.stats.get("sk", {}).get(g, {})
+        parts = [f"{e} {len(sk[e])}/{total}" for e in self.SKILL_ORDER if sk.get(e)]
+        return "  ·  " + " | ".join(parts) if parts else ""
+
     def _claim_section(self, g, h, nick, label, lines):
         """Enter a menu section and collect (by the section's look). 0 - did not enter / nothing to collect."""
         got = 0
@@ -1468,6 +1483,8 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             got += r if r is not None else self.crawl(g, h, f"{TITLE[g]} «{label}»")
             if got > before:
                 plug.after_claim(self, label)
+                if label in self.SKILL_EMOJI:
+                    self.mark_skill(g, nick, self.SKILL_EMOJI[label])
             if got == before and not getattr(self, "_bag_full", False):   # no room - this is not "the game changed"
                 self.zero_in_dotted(g, h, nick, label)
         return got
@@ -1909,16 +1926,22 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         for g in GAMES_ORDER:
             s = self.stats.get(g)
             if s:
-                lines.append(f"{'✅' if s['ok'] == s['all'] else '❌'} {TITLE[g]} {s['ok']}/{s['all']} · забрано {s['got']}")
+                lines.append(f"{'✅' if s['ok'] == s['all'] else '❌'} {TITLE[g]} {s['ok']}/{s['all']}" + self.skills_line(g, s["all"]))
         paid = [re.sub(r"\s*\(цена не прочитана\)", "", x) for x in self.stats.get("paid", [])
                 if "алхимия (предметы исчезнут)" not in x]      # alchemy - in its own block below
         alch = self.stats.get("alch", {})
         alch_lines = []
         for nk, d in alch.items():
             sl = d.get("slots") or []
-            res = "; ".join(f"{i + 1}) {w or 'название не прочитано'}" for i, w in enumerate(d["won"]))
-            slots = ", ".join(str(x or "?") for x in sl)
-            alch_lines.append(f"⚗ {nk}: круток {d['tries']}" + (f", слоты {slots}" if sl else "") + f" - {res}")
+            spins = []
+            for i, w in enumerate(d["won"]):
+                w = w or "название не прочитано"
+                m_ = re.search(r"([\U0001F7E0-\U0001F7EB\u2B1B\u2B1C]+)\s*$", w)       # the rarity square goes after the slot
+                emo = m_.group(1) if m_ else ""
+                name = w[:m_.start()].rstrip() if m_ else w
+                slot = sl[i] if i < len(sl) and sl[i] else "?"
+                spins.append(f"слот [{slot}]{emo} - {name}")
+            alch_lines.append(f"⚗️ {nk}: трай [{d['tries']}], " + " | ".join(spins))
         notes = self.stats.get("notes", [])
         ansc = self.stats.get("answers", {})
         if ansc:

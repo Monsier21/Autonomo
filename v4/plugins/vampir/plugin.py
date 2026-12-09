@@ -132,7 +132,10 @@ class VampirPlugin(GamePlugin, GameHooks):
         only = getattr(col, "only", None)
         if not (only and only[1] not in ("morning",)):
             try:
-                st.got += col.vampir_bag(h, nick)
+                n_ = col.vampir_bag(h, nick)
+                st.got += n_
+                if n_:
+                    col.mark_skill(g, nick, "🔨")
             except SectionStop:
                 col.back(g, h, 3)
             except Exception as e:

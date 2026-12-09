@@ -250,10 +250,14 @@ class L2MPlugin(GamePlugin, GameHooks):
         if not getattr(col, "only", None) and (col.on(g, "cards") or col.on(g, "souls")) and col._bag_tight(nick):
             # 29.11 23:12: last time the bag was full - first cards and souls (they free room), then the shop and sections
             col.log(T("l2m.plugin.collector_l2m_the_bag_was", nick=nick))
-            st.got += col._open_packs(g, h, nick)
+            n_ = col._open_packs(g, h, nick)
+            st.got += n_
+            if n_:
+                col.mark_skill(g, nick, "♣️")
         if col.on(g, "shop"):
             try:
-                col.l2m_shop(h, nick)
+                if col.l2m_shop(h, nick):
+                    col.mark_skill(g, nick, "🛒")
             except SectionStop:
                 col.log(T("l2m.plugin.collector_l2m_shop_finished_by", nick=nick))
                 col.back(g, h, 3)
@@ -301,7 +305,10 @@ class L2MPlugin(GamePlugin, GameHooks):
                 return 0
         # 29.11 22:21 (your answer): with a FULL inventory alchemy cannot start, souls and cards always work -
         # first they (room), then alchemy, then picking up the sections
-        st.got += col._open_packs(g, h, nick)
+        n_ = col._open_packs(g, h, nick)
+        st.got += n_
+        if n_:
+            col.mark_skill(g, nick, "♣️")
         if col.on(g, "alchemy"):
             st.got += _alch_run()
         if st.recovering and st.starved:
@@ -315,7 +322,10 @@ class L2MPlugin(GamePlugin, GameHooks):
             try:
                 col.close_menu(g, h)
                 col.back(g, h, 4)
-                st.got += col.l2m_shop(h, nick)
+                n_ = col.l2m_shop(h, nick)
+                st.got += n_
+                if n_:
+                    col.mark_skill(g, nick, "🛒")
             except SectionStop:
                 col.back(g, h, 3)
         if getattr(col, "_mail_retry", False) and not (only and only[1] not in ("morning",)):

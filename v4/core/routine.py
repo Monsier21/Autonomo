@@ -83,7 +83,10 @@ def run_window(col, hooks, g, h, nick):
             st.done.add(label)
             try:
                 if label in PAID[g]:                       # the menu is already open - the scenario presses the icon in it
+                    col._entered = None
                     getattr(col, f"paid_{g}")(h, nick, only=label, lines=lines)
+                    if col._entered == label and label in col.SKILL_EMOJI:
+                        col.mark_skill(g, nick, col.SKILL_EMOJI[label])     # entered = there was something (red dot) and the scenario ran
                     continue
                 st.got += col._claim_section(g, h, nick, label, lines)
             except SectionStop:

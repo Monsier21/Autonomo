@@ -144,7 +144,10 @@ class RFPlugin(GamePlugin, GameHooks):
             col.stats[g]["ok"] += 1
             return True
         if col.on("rf", "events"):
-            st.got += col.rf_event_bar(h, nick)
+            n_ = col.rf_event_bar(h, nick)
+            st.got += n_
+            if n_:
+                col.mark_skill(g, nick, "🏆")
         st.done.add("событие")
         return False
 
@@ -152,7 +155,10 @@ class RFPlugin(GamePlugin, GameHooks):
         only = getattr(col, "only", None)
         if not (only and only[1] not in ("morning",)):
             try:
-                st.got += col.rf_dismantle(h, nick)
+                n_ = col.rf_dismantle(h, nick)
+                st.got += n_
+                if n_:
+                    col.mark_skill(g, nick, "🔨")
             except SectionStop:
                 col.back(g, h, 3)
             except Exception as e:
