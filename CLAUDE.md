@@ -18,4 +18,4 @@ Owner's rules:
 - Ask clarifying questions before coding an open task.
 
 Subagents (`.claude/agents`, local Claude Code only): `log-analyst` (run analysis), `reviewer` (pass it `git diff --stat` + file paths). Fix flow: root cause (Opus) -> plan -> fix + test (Sonnet) -> relevant tests -> reviewer -> deploy on owner's go.
-No subagents (cloud thread)? Read logs only via grep with counts and line slices of one run; before deploy walk through the reviewer checklist yourself.
+Cloud thread (no `.claude/agents`): spawn a general-purpose agent with the text of `.claude/agents/<name>.md` as its prompt plus the task (it can use the device folder tools); for review also pass `git diff --stat` and file paths.
