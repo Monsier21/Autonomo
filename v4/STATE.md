@@ -17,3 +17,4 @@ Queue:
 Owner 09.12: L2M mail "18 letters not taken" (Einhasad energy full) and "slower than usual" warnings = NORM, not a bug; do not change mail. Its Telegram notes/warns are removed (plugins/l2m/sections.py logs info only); needs agent deploy.
 Known failing test: tests/test_bag_full.py::test_no_claim_when_full.
 TG report 09.12: per-game line = emoji skills with accounts/windows (core/collector.py mark_skill/skills_line); alchemy "трай [N], слот [s]🟦 - предмет". Unverified live; needs agent deploy.
+Tester 09.12 (0c6248f, needs agent deploy): Telegram OCR alert only on regression (text_ok_names in tester.json); menu_case expects visit+paid only. Not tested locally (no pytest).
