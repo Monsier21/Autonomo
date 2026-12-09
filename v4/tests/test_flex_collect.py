@@ -121,3 +121,52 @@ def test_mimir_tab_never_presses_reward_track():
     S.season_claim(c, "l2m", 1, "сезонный")
     assert not [x for x, why in clicks if "задание" in why], clicks
     assert any("мимира" in why for _, why in clicks)                          # во вкладку зашёл
+
+
+def test_mail_einhasad_question_every_press_stops_after_two():
+    """09.12 06aHa: после каждого «Получить все» - вопрос «Эйнхасад переполнена» (ОК), а 7 писем остаются.
+    Было 7 нажатий впустую; теперь число писем после вопроса не изменилось дважды - стоп."""
+    title = [W("Почта", 1635, 36)]
+    page = title + [W("Полученные письма: 7 шт.", 300, 120), W("Получить все", 1614, 967)]
+    c = Collector.__new__(Collector)
+    c.log, c.stats = Log(), {}
+    c.words = lambda g, h, region=None, **k: page
+    c.rect = lambda h: (0, 0, 1920, 1080)
+    c.active = lambda box: True
+    asked = []
+    clicks = []
+    c.click = lambda x, y, why, *a, **k: (clicks.append(why), True)[1]
+    # вопрос появляется сразу после каждого нажатия
+    c.handle_popup = lambda *a, **k: (len(asked) < len(clicks)) and not asked.append(1)
+    c.claim_all_button("l2m", 1, "L2M «почта»", "почта")
+    assert len(clicks) <= 2, clicks
+    assert "осталось 7" in c.stats["notes"][0]
+
+
+def test_repeat_price_checked_once_per_batch_and_presses_are_quick():
+    """09.12: ~440 нажатий в призыве, каждое ждало «реакцию» и читало строку на цену.
+    Теперь цена у «Повтора» проверяется на первом нажатии пачки, нажатия в призыве - быстрые."""
+    c = Collector.__new__(Collector)
+    c.log, c.stats = Log(), {}
+    c.rect = lambda h: (0, 0, 1920, 1080)
+    c.mode = "auto"
+    seq = [[W("Повтор", 1100, 980)]] * 5 + [[W("Выход", 960, 980)]]
+    c.words = lambda g, h, region=None, **k: seq.pop(0) if len(seq) > 1 else seq[0]
+    c._orange_span = lambda *a, **k: None
+    c.nap = lambda s: None
+    c._bag_wait = lambda *a, **k: True
+    c.ctx = types.SimpleNamespace(ocr=object(), pace=None)
+    spend_reads, quick = [], []
+    c.spend_near = lambda *a, **k: (spend_reads.append(1), "")[1]
+    c.mem = lambda: {}
+    c.learned = lambda e: True
+
+    def click(x, y, why, g=None, h=None, where="", label="", kind="safe", quick_=None, **k):
+        quick.append((label, k.get("quick", False)))
+        if kind != "safe" and g is not None and not c.gate(g, h, x, y, why, c.key(g, h, where, label, x, y), kind):
+            return False
+        return True
+    c.click = click
+    assert c._cards_result("l2m", 1, "Муха") is True
+    assert len(spend_reads) == 1, spend_reads
+    assert all(q for lab, q in quick if lab in ("повтор", "показать все")), quick

@@ -230,13 +230,14 @@ class L2MMixin:
         empty = 0
         empty_t0 = None                                      # since when there have been no buttons (patience - by time)
         bag_seen = 0
+        rep_key = None                                       # the «Повтор» row was checked for a price on the first press
         # 09.12: «Повтор» ×9 used up the old 25 steps and the batch "failed". Each «Повтор» opens the next batch of the same
         # cards - as many as there are; stop on a price (above), when the game says there are none, or on a hang guard
         for _ in range(TUNING.get("summon_steps_max", 800)):
             self.log.check_stop()
             lines = self.words(g, h, region=(0.0, 0.84, 1.0, 1.0))
             t = self.full_text(lines)
-            if any(k in t for k in ("алмаз", "купить", "приобрести", "грн", "uah")):
+            if any(k in t for k in ("алмаз", "купить", "приобрести", "грн", "uah")) or self.SPEND_RX.search(t):
                 c = self.phrase(lines, CANCEL, exact=True)
                 self.log(T("l2m.skills.collector_l2m_something_about_payment", nick=nick), level="warn")
                 if c:
@@ -247,8 +248,17 @@ class L2MMixin:
                 rep = None                                   # «Повтор» stays but there is nothing more to open
             if rep:
                 cx = self._orange_span(h, rep[0][2], rep[0][1]) or rep[0][1]
-                if not self.click(cx, rep[0][2], f"L2M {nick}: «Повтор» (ещё такие же)", g, h, "открытие карт", "повтор", "claim"):
+                # 09.12 (51 min collection, ~440 summon presses): the price check of the row - once per batch (the bottom strip
+                # is still read on every step: «алмаз/купить» there stops at once); the screen after - read by this loop itself
+                self._spend_checked = rep_key
+                try:
+                    ok = self.click(cx, rep[0][2], f"L2M {nick}: «Повтор» (ещё такие же)", g, h, "открытие карт", "повтор",
+                                    "claim", quick=True)
+                finally:
+                    self._spend_checked = None
+                if not ok:
                     return False                             # refused (a price next to it): no blind repeats
+                rep_key = self.key(g, h, "открытие карт", "повтор", cx, rep[0][2])
                 empty = 0
                 continue
             for ph, lab in ((("показать все", "показа"), "показать все"),
@@ -256,7 +266,7 @@ class L2MMixin:
                 c = self.phrase(lines, ph, region=bottom)
                 if c:
                     cx = self._orange_span(h, c[0][2], c[0][1]) or c[0][1]   # the button's centre, not of the read piece
-                    self.click(cx, c[0][2], f"L2M {nick}: «{lab}»", g, h, "открытие карт", lab, "nav")
+                    self.click(cx, c[0][2], f"L2M {nick}: «{lab}»", g, h, "открытие карт", lab, "nav", quick=True)
                     break
             else:
                 c = self.phrase(lines, ("выход",), exact=True, region=bottom)

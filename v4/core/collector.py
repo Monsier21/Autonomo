@@ -201,7 +201,9 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
     def gate(self, g, h, x, y, why, key, kind):
         """Whether it may be pressed. Learned - yes; "never" - no; "self" mode - only learned and a free "receive";
                 learning mode - a question in the app with a snapshot and a mark, wait for the answer."""
-        if kind in ("claim", "dot") and h is not None and getattr(getattr(self, "ctx", None), "ocr", None):
+        # 09.12: a series of the same button (summon «Повтор») - the row was checked on the first press, the next ones skip the OCR
+        skip = getattr(self, "_spend_checked", None) == key
+        if kind in ("claim", "dot") and h is not None and not skip and getattr(getattr(self, "ctx", None), "ocr", None):
             sp = self.spend_near(g, h, x, y)
             if sp:
                 self.log(T("collector.spend_blocked", why=why, t=sp[:80]), level="warn")
@@ -507,13 +509,14 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         except Exception:
             pass
 
-    def click(self, x, y, why, g=None, h=None, where="", label="", kind="safe"):
-        """The press itself - inside input.target(window): the click is checked against the window it is meant for."""
+    def click(self, x, y, why, g=None, h=None, where="", label="", kind="safe", quick=False):
+        """The press itself - inside input.target(window): the click is checked against the window it is meant for.
+                quick - the caller reads the next screen itself (summon screens): only a short reaction check."""
         t = getattr(self.ctx.inp, "target", None)
         with (t(h or getattr(self, "cur_h", None)) if t else contextlib.nullcontext()):
-            return self._click(x, y, why, g, h, where, label, kind)
+            return self._click(x, y, why, g, h, where, label, kind, quick)
 
-    def _click(self, x, y, why, g=None, h=None, where="", label="", kind="safe"):
+    def _click(self, x, y, why, g=None, h=None, where="", label="", kind="safe", quick=False):
         """kind: safe (close/cancel - no question), nav, claim, dot, confirm, paid - through the gate."""
         if kind in ("claim", "dot") and getattr(self, "_bag_full", False):
             self.log(T("collector.collector_the_bag_is_overfull", why=why))
@@ -541,7 +544,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         # toggles (≡ opens and closes the menu), and a late first press + a repeat = closed again.
         # Whether to press once more is decided by the next step on a fresh (calm) screen snapshot.
         # transitions (menu, section): the caller itself waits for the needed screen further on - only a short check here
-        quick = (kind == "nav" and "меню" not in why) or "смотрю название предмета" in why \
+        quick = quick or (kind == "nav" and "меню" not in why) or "смотрю название предмета" in why \
             or "эйнхасад" in why.lower() or "убираю подсказку" in why     # 06.12 (your decision): the "Einhasad energy overflow" window - the reaction cannot be determined, we do not write false "did not react"
         # "reading the name": the tooltip fades faster than a second, the reaction detector does not catch it -
         # 01.12 chronic false "did not react" (5 of 8 runs) and an extra 1.7 s per cell

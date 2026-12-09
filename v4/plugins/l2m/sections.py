@@ -27,10 +27,13 @@ class L2MSectionsMixin:
                 break
             if p:
                 asked = True
+                self.log.sleep(0.8)                     # the letter count updates a moment after the question's OK
                 continue
             n = count(lines)
-            if presses and not asked and n is not None and n == last_n:
-                idle += 1                                # pressed, there was no question, the same number of letters
+            # 09.12 06aHa: «Эйнхасад переполнена» -> OK after every press, yet 7 letters stayed (7 presses). The count after
+            # the question is what matters: the same number twice in a row - these letters are not taken
+            if presses and n is not None and n == last_n:
+                idle += 1                                # pressed (with or without the question), the same number of letters
                 if idle >= 2:
                     self.log(T("l2m.sections.collector_receive_all_collects_nothing", where=where, n=n),
                              level="warn")
