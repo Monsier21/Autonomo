@@ -178,8 +178,12 @@ class Agent:
                                  verify=lambda: check_samples(self.runner.games, os.path.join(BASE, "replay")))
         self.ctx.anchor_fix = self.fixer.on_unknown
         say = lambda key, text, urgent: self.secretary.say(key, text, urgent)
-        from core.resources import Priorities
-        self.prio = Priorities([g.exe for g in self.runner.games.values()], self.log)
+        from core.resources import Priorities, parse_cores
+        import psutil as _ps
+        self.prio = Priorities([g.exe for g in self.runner.games.values()], self.log,
+                               cores=parse_cores(self.cfg.get("resources", "game_cores", fallback="2-"), _ps.cpu_count() or 1),
+                               eco=self.cfg.get("resources", "eco", fallback="on") != "off",
+                               fresh_sec=self.cfg.getint("resources", "fresh_sec", fallback=300))
         self.analyst = Analyst(BASE, self.ai, self.log, say)
         self.predictor = Predictor(BASE, self.log, say)
         self.scout = Scout(BASE, self.ai, self.api, self.log,
@@ -661,7 +665,7 @@ class Agent:
 
     # ---------- PC Watchdog and Secretary (do not touch the games) ----------
     HEALTH_KEYS = {"gpu_hot": "Температура видеокарты", "gpu_stuck": "Видеокарта", "vram": "Видеопамять",
-                   "ram": "Оперативная память", "disk": "Системный диск"}
+                   "ram": "Оперативная память", "disk": "Системный диск", "commit": "Закреплённая память"}
 
     def _after_drops(self):
         """The Collector found crashed clients (the "Не удалось переместиться" window, character selection) - the check will bring the windows up.
@@ -971,9 +975,6 @@ class Agent:
                         self.submit("check", "после техработ")
                 self.collect_tick()                      # Collector - once a day after the reset
                 self.fixer.poll()                        # your "Accept/Keep" answers about anchor pictures
-                # game priorities: in the background - below normal (the system and the agent do not lag); "I'm playing" - normal
-                if self.cfg.get("resources", "priorities", fallback="on") != "off":
-                    self.prio.apply(low=not self.paused())
                 hm = time.strftime("%H:%M")
                 if hm in self.predictor.extra_checks() and getattr(self, "_extra_done", "") != hm and not self.busy:
                     self._extra_done = hm
@@ -1299,9 +1300,27 @@ class Agent:
         self.notify(T("agent.skill_check_on_window_questions", skill=skill, nick=nick))
         self.submit("collect", f"проверка навыка {skill} · {nick}")
 
+    def prio_loop(self):
+        """Game windows: the background ones give way, the foreground one (the agent's or yours) gets everything (core/resources.py)."""
+        if self.cfg.get("resources", "priorities", fallback="on") == "off":
+            return
+        err = 0
+        while True:
+            try:
+                self.prio.tick()
+            except Exception as e:
+                if time.time() - err > 600:          # never silent, never a flood
+                    err = time.time()
+                    self.log(T("agent.priorities_error", e=e), level="warn")
+            time.sleep(0.5)        # the window the agent focuses gets full speed at once
+
     def _exit_now(self, icon=None):
         """"Exit" from the tray: remove the icon and end the process for sure (background threads would otherwise keep it alive)."""
         self.log(T("agent.exit_from_the_tray"))
+        try:
+            self.prio.restore()                      # game windows back to normal: the agent no longer follows the front window
+        except Exception:
+            pass
         try:
             self.log.stop_flag.set()
         except Exception:
@@ -1377,7 +1396,7 @@ class Agent:
         except Exception as e:
             self.log(T("agent.deploy_the_launch_mark_was", e=e), level="warn")
         for fn in (self.worker, self.poll_loop, self.watchdog_loop, self.hotkey_loop, self.team_loop, self.offline.loop,
-                   self.deploy_loop, self.check_wait_loop, self.offline_schedule_loop):
+                   self.deploy_loop, self.check_wait_loop, self.offline_schedule_loop, self.prio_loop):
             threading.Thread(target=fn, daemon=True).start()
         # the agent was updated (code/pictures changed) - the Tester checks the saved screens
         threading.Thread(target=lambda: (time.sleep(60), self.tester.check_on_start()), daemon=True).start()

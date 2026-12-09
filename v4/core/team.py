@@ -12,6 +12,8 @@ import time
 
 import psutil
 
+from autonomo.i18n import T
+
 from .layout import SHORT_BY_LOG
 
 NO_WINDOW = 0x08000000
@@ -53,6 +55,29 @@ def _reboot_pending():
     return False
 
 
+def commit_gb():
+    """Committed memory (RAM + page file) in use and its current limit, GB: (used, limit) or None.
+    09.12: 13 windows = ~50 GB of commit (L2M ~3.7 GB each, Vampir ~4.7) - at the limit Windows refuses memory and the
+    games crash, even with free RAM left. The page file is system managed here, so the limit grows while the disk allows."""
+    try:
+        import ctypes
+        from ctypes import wintypes as w
+
+        class PI(ctypes.Structure):
+            _fields_ = [("cb", w.DWORD)] + [(n, ctypes.c_size_t) for n in (
+                "CommitTotal", "CommitLimit", "CommitPeak", "PhysicalTotal", "PhysicalAvailable", "SystemCache",
+                "KernelTotal", "KernelPaged", "KernelNonpaged", "PageSize")] + [(n, w.DWORD) for n in (
+                "HandleCount", "ProcessCount", "ThreadCount")]
+        pi = PI()
+        pi.cb = ctypes.sizeof(pi)
+        if not ctypes.WinDLL("psapi").GetPerformanceInfo(ctypes.byref(pi), pi.cb):
+            return None
+        g = pi.PageSize / 2**30
+        return round(pi.CommitTotal * g, 1), round(pi.CommitLimit * g, 1)
+    except (ImportError, AttributeError, OSError):
+        return None
+
+
 def pc_snapshot(game_windows=0):
     """PC health snapshot (read-only)."""
     vm = psutil.virtual_memory()
@@ -66,6 +91,7 @@ def pc_snapshot(game_windows=0):
         "reboot_pending": _reboot_pending(),
         "uptime_h": round((time.time() - psutil.boot_time()) / 3600, 1),
         "game_windows": game_windows,
+        "commit": commit_gb(),
     }
 
 
@@ -95,6 +121,9 @@ class PcGuard:
                                       "игры могут начать вылетать."))
         if self._hold("ram", s["ram"] >= 92, 2):
             out.append(("ram", True, f"Оперативная память занята на {s['ram']}% - игры могут начать вылетать."))
+        c = s.get("commit")
+        if c and c[1] and self._hold("commit", c[0] / c[1] >= 0.95, 3):
+            out.append(("commit", True, T("team.commit_high", used=c[0], limit=c[1], disk=s["disk_free_gb"])))
         if s["disk_free_gb"] < 10:
             out.append(("disk", True, f"💾 На системном диске осталось {s['disk_free_gb']} ГБ."))
         elif s["disk_free_gb"] < 25:
@@ -114,6 +143,8 @@ def health_line(s):
     if g:
         parts.append(f"видеокарта {g.get('pstate')} · {g.get('temp') or 0:.0f} °C · {g.get('power') or 0:.0f} Вт")
     parts.append(f"память {s['ram']}%")
+    if s.get("commit"):
+        parts.append(T("team.commit_line", used=s["commit"][0], limit=s["commit"][1]))
     parts.append(f"диск {s['disk_free_gb']:.0f} ГБ свободно")
     if s.get("reboot_pending"):
         parts.append("⚠️ ждёт перезагрузку")

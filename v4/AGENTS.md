@@ -82,6 +82,13 @@ impression.
    - 11:22 regression fixed (3140b07): the new-tab mode searched «Получить» over the whole window and pressed the reward track
      (Обычный/Премиум) 15 times. Now task «Получить» only in the task column, a dead press at the same place stops.
      App: «остановлено вручную» shows «⏹ остановлен вами» and is not counted as a failure (app/frontend AgentPage.jsx).
+   - 09.12 Process Lasso replaced by the agent (core/resources.Priorities, prio_loop every 2 s): background game windows -
+     below normal CPU, low I/O and memory priority, EcoQoS; the foreground one and windows younger than 300 s - normal;
+     all games on cores 2-15. With Lasso running the agent keeps off (owner closes Lasso + ProcessGovernor and its
+     autostart). Committed memory in the PC snapshot (09.12: 78 of 93 GB, page file system managed) + guard at 95%.
+     Check after the restart: log `ресурсы: окон игр`, no `не дала изменить`, summon/login speed in the front window as before.
+     Live 16:30: 13 of 13 managed, cores 0-1 at 20-26% vs ~58% on game cores; game total unchanged (~57%, games already at
+     minimum graphics). Owner: NO hard CPU cap (Job Object) for now - risk of disconnects/anti-cheat for ~10-15% CPU.
 2. Stage C: the reverse memory sync to v3 (`autonomo/platform/statesync.py`) stays until ~2026-12-10, then switch it off.
 3. Stage D: delete the transition code (statesync with v3, the 7-day text fallback in `events`), rename old memory files.
 4. Open bugs: RF Brinisbar offline remainder is not read (OCR garbage, agent answers "No"); Vampir anti-cheat error
