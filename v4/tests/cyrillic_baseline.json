@@ -12,7 +12,7 @@
  "core/ai.py": 21,
  "core/ai_operator.py": 33,
  "core/analyst.py": 33,
- "core/anchor_fixer.py": 6,
+ "core/anchor_fixer.py": 2,
  "core/api.py": 1,
  "core/backup.py": 4,
  "core/collector.py": 133,

@@ -175,7 +175,7 @@ class Agent:
         self.tester.ocr = self.ocr                    # check of text-recognition snapshots
         from core.tester import check_samples
         self.fixer = AnchorFixer(BASE, self.runner.games, self.api, self.log, self.notify, win,
-                                 verify=lambda: check_samples(self.runner.games, os.path.join(BASE, "replay")))
+                                 verify=lambda games=None: check_samples(games or self.runner.games, os.path.join(BASE, "replay")))
         self.ctx.anchor_fix = self.fixer.on_unknown
         say = lambda key, text, urgent: self.secretary.say(key, text, urgent)
         from core.resources import Priorities, parse_cores

@@ -111,10 +111,66 @@ def test_fixer_rolls_back_when_tester_fails(tmp_path):
         def _req(self, m, p, body=None, timeout=10):
             return {"id": 9} if m == "POST" else {"status": "right"}
     fx = AF.AnchorFixer(str(tmp_path), {"l2m": g}, Api(), lambda *a, **k: None, lambda *a: None, W,
-                        verify=lambda: [("l2m/x.png", "l2m_menu", None)])          # Тестировщик нашёл поломку
+                        verify=lambda *a: [("l2m/x.png", "l2m_menu", None)])          # Тестировщик нашёл поломку
     assert fx.on_unknown(g, 1, 0, scr) == 9
     fx.poll()
     assert (tmp_path / "anchors" / "l2m" / "l2m_done.png").read_bytes() == old     # картинка вернулась
+
+
+def test_fixer_classify_and_advice():
+    assert AF.classify(0.99, -83, -81) == "elsewhere"                  # 07:37 login_touch: та же картинка далеко
+    assert AF.classify(0.92, -83, -83, [(-83, -81)]) == "elsewhere"    # 07:42 server_dialog: тот же сдвиг, что у другого якоря
+    assert AF.classify(0.92, -83, -83) == "moved"
+    assert AF.classify(0.90, 1, 0) == "place"
+    assert AF.advice("moved", -83, -83, None)[0] == "reject"
+    assert AF.advice("moved", 6, 6, None)[0] == "accept"
+    assert AF.advice("moved", -83, -83, {"broken": [], "fixed": 2, "total": 5})[0] == "accept"
+
+
+def _fixer_env(tmp_path, verify=None):
+    shutil.copytree(os.path.join(BASE, "plugins", "l2m", "anchors"), tmp_path / "anchors" / "l2m")
+    g = GameDef(os.path.join(BASE, "plugins", "l2m", "game.yaml"), str(tmp_path / "anchors"))
+    posts = []
+
+    class Api:
+        status = "right"
+
+        def _req(self, m, p, body=None, timeout=10):
+            if m == "POST":
+                posts.append(body)
+                return {"id": 11}
+            return {"status": Api.status}
+    fx = AF.AnchorFixer(str(tmp_path), {"l2m": g}, Api(), lambda *a, **k: None, lambda *a: None, W, verify=verify)
+    return g, fx, posts
+
+
+def test_fixer_silent_when_same_picture_elsewhere(tmp_path):
+    g, fx, posts = _fixer_env(tmp_path)
+    scr = _screen_with(g, "l2m_done", shift=60)                         # та же картинка, но далеко от места
+    assert fx.on_unknown(g, 1, 0, scr) is None and not posts
+
+
+def test_fixer_precheck_blocks_breaking_picture(tmp_path):
+    calls = []
+
+    def verify(games=None):
+        calls.append(1)
+        return [] if len(calls) == 1 else [("l2m/x.png", "l2m_menu", None)]   # с новой картинкой экран сломался
+    g, fx, posts = _fixer_env(tmp_path, verify)
+    scr = _screen_with(g, "l2m_done", shift=6, add=58)
+    assert fx.on_unknown(g, 1, 0, scr) is None and not posts and len(calls) == 2
+    assert g.anchors["l2m_done"].path.endswith(os.path.join("l2m", "l2m_done.png"))   # якоря игры не тронуты
+
+
+def test_fixer_advised_keep_is_not_applied(tmp_path):
+    g, fx, posts = _fixer_env(tmp_path)
+    old = (tmp_path / "anchors" / "l2m" / "l2m_done.png").read_bytes()
+    os.makedirs(tmp_path / "anchors" / "_proposed" / "l2m")
+    shutil.copy(tmp_path / "anchors" / "l2m" / "l2m_menu.png", tmp_path / "anchors" / "_proposed" / "l2m" / "l2m_done.png")
+    fx._save({"pending": [{"game": "l2m", "name": "l2m_done", "id": 5, "dx": 0, "dy": 0, "suggested": "reject"}]})
+    fx.poll()                                                           # вы нажали совет ИИ «Не менять»
+    assert (tmp_path / "anchors" / "l2m" / "l2m_done.png").read_bytes() == old
+    assert fx._st()["pending"] == []
 
 
 def test_tester_alch_results_dump(tmp_path):
