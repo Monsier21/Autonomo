@@ -107,3 +107,5 @@ l2m.skills.bag_search_retry: "collector: L2M {nick} - \"{word}\" was not entered
 l2m.skills.bag_not_shown: "collector: L2M {nick} - the bag is not on screen for {secs} s - pressing nothing in it"
 l2m.sections.season_new_tab: "{where}: a new tab \"{tab}\" with a red dot - entering, pressing only \"Receive\" (spending is forbidden)"
 l2m.sections.season_claim_dead: "{where}: \"Receive\" at the same place does nothing - not pressing further"
+l2m.sections.mail_einhasad_full: "collector: {where} - {n} letters with Einhasad energy are not given while the energy is full - not pressing, no second visit"
+l2m.sections.mail_einhasad_full_note: "{g} mail: {n} letters wait - Einhasad energy is full (spend it, the letters will be taken in the next collection)"

@@ -68,6 +68,7 @@ impression.
      visited, an unknown one in strict mode (only buttons read as «Получить»). Spend guard in collector.gate for claim/dot,
      all games: no press when the row shows a PRICE («за N алмазов/ключей», «цена N», «стоимость N»). Cards/souls: no 30/25
      caps, open until the search is empty. Known pre-existing failure: tests/test_bag_full.py::test_no_claim_when_full (no ctx).
+   - Mail: Einhasad question twice and not fewer letters - stop, note, no second visit (_mail_einhasad).
    - VRAM gate need is per game from real measurements (vram_took.json, 1.6x typical + 300, never above min_free);
      a confirmed gear nick is removed from other rows.
    - RF window launched by hand: map_window gives the only unmapped window to the only account without a live entry

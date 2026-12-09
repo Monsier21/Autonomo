@@ -18,6 +18,8 @@ class L2MSectionsMixin:
                 return 0
             self.log.sleep(0.5)
         got, presses, idle, last_n, asked = 0, 0, 0, None, False
+        first_n, ein = None, 0                       # letters at the start; how many times the Einhasad question came
+        self._mail_einhasad = False
         count = lambda ls: next((int(m.group(1)) for m in (re.search(r"письма:?\s*(\d+)", self.full_text(ls)),) if m), None)
         for _ in range(limit * 2):
             self.log.check_stop()
@@ -27,9 +29,21 @@ class L2MSectionsMixin:
                 break
             if p:
                 asked = True
+                ein += 1
                 self.log.sleep(0.8)                     # the letter count updates a moment after the question's OK
                 continue
             n = count(lines)
+            first_n = first_n if first_n is not None else n
+            # 09.12 13:28 (1715, 9 letters): the question after every press, the count not always read - 5 presses and a
+            # second visit. Letters with Einhasad energy are not given while the energy is full: twice the question and
+            # not fewer letters - stop, and no second visit (the reason is known, it is not a game error)
+            if ein >= 2 and (n is None or first_n is None or n >= first_n):
+                left = n if n is not None else first_n
+                self._mail_einhasad = True
+                self.log(T("l2m.sections.mail_einhasad_full", where=where, n=left if left is not None else "?"), level="warn")
+                self.stats.setdefault("notes", []).append(
+                    T("l2m.sections.mail_einhasad_full_note", g=TITLE[g], n=left if left is not None else "?"))
+                break
             # 09.12 06aHa: «Эйнхасад переполнена» -> OK after every press, yet 7 letters stayed (7 presses). The count after
             # the question is what matters: the same number twice in a row - these letters are not taken
             if presses and n is not None and n == last_n:
@@ -40,9 +54,9 @@ class L2MSectionsMixin:
                     self.stats.setdefault("notes", []).append(
                         f"{TITLE[g]} почта: осталось {n} писем, которые не забираются - посмотрите (лишнее можно удалить)")
                     break
-            else:
-                idle = 0
-            last_n, asked = n, False
+            elif n is not None:
+                idle = 0                                 # an unread count is no news - it does not reset the count
+            last_n, asked = (n if n is not None else last_n), False
             b = [q for q in self.phrase(lines, button)
                  if x + w * box[0] <= q[1] <= x + w * box[2] and y + hh * box[1] <= q[2] <= y + hh * box[3]]
             if not b or presses >= limit or not self.active(b[0][4]):

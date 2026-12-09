@@ -140,7 +140,26 @@ def test_mail_einhasad_question_every_press_stops_after_two():
     c.handle_popup = lambda *a, **k: (len(asked) < len(clicks)) and not asked.append(1)
     c.claim_all_button("l2m", 1, "L2M «почта»", "почта")
     assert len(clicks) <= 2, clicks
-    assert "осталось 7" in c.stats["notes"][0]
+    assert "7 писем ждут" in c.stats["notes"][0] and c._mail_einhasad
+
+
+def test_mail_einhasad_with_unread_count_stops_too():
+    """09.12 13:28 (1715): счётчик писем после вопроса читался не всегда - было 5 нажатий и второй заход в почту."""
+    title = [W("Почта", 1635, 36)]
+    with_n = title + [W("Полученные письма: 9 шт.", 300, 120), W("Получить все", 1614, 967)]
+    no_n = title + [W("Получить все", 1614, 967)]
+    c = Collector.__new__(Collector)
+    c.log, c.stats = Log(), {}
+    reads = []
+    c.words = lambda g, h, region=None, **k: (reads.append(1), with_n if len(reads) % 2 else no_n)[1]
+    c.rect = lambda h: (0, 0, 1920, 1080)
+    c.active = lambda box: True
+    asked, clicks = [], []
+    c.click = lambda x, y, why, *a, **k: (clicks.append(why), True)[1]
+    c.handle_popup = lambda *a, **k: (len(asked) < len(clicks)) and not asked.append(1)
+    c.claim_all_button("l2m", 1, "L2M «почта»", "почта")
+    assert len(clicks) <= 2, clicks
+    assert c._mail_einhasad
 
 
 def test_repeat_price_checked_once_per_batch_and_presses_are_quick():

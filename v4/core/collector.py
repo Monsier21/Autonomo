@@ -1529,7 +1529,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 else:
                     self._verify(g, h, nick, f"«{label}»", label not in still,
                                  "точка погасла" if label not in still else "точка осталась после сбора")
-                    if label == self._plug(g).retry_section and label in still and not getattr(self, "_mail_second", False):
+                    if label == self._plug(g).retry_section and label in still and not getattr(self, "_mail_second", False) and not getattr(self, "_mail_einhasad", False):
                         self._mail_retry = True               # your decision 06.12: return to the mail at the end of the window
             for label in still:
                 if label not in todo:
