@@ -20,7 +20,7 @@ from plugins.launchers.purple.launcher import PURPLE_EXE, PURPLE_PROCS
 from .layout import GAMES          # games = plugins/<game> folders with layout.yaml (order - order)
 
 from .shared import nick_key, _LOOK   # noqa: F401  (a single definition for all runs - core/shared.py)
-from .errors import GameTimeout, Stopped
+from .errors import GameTimeout, GameUpdating, Stopped
 from plugins.l2m.runner import L2MRunnerMixin
 from plugins.vampir.runner import VampirRunnerMixin
 from plugins.rf.diamonds import RFDiamondsMixin
@@ -90,6 +90,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                                          cfg.getint("resources", "vram_wait_sec", fallback=180), park=self.park_idle)
         self.launch.accounts = lambda: (getattr(self, "registry_rows", lambda: [])() or [])
         self.maintenance = lambda g: None     # the Scout puts here "is maintenance of game g going now"
+        self.on_postpone = lambda g, minutes, why: None   # the Scout: a patch/closed server seen at launch -> a window like maintenance
         self.slots = lambda g: [1, 2]         # account registry: which launcher profiles (1, 2) are enabled
         self.watch = lambda g: []             # registry: "I open it myself" nicks - the agent does not launch them but handles them the same way
         self.watch_all = None                 # the same ignoring offline farming (for diamond goals: numbers do not shift)
@@ -292,6 +293,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         try:
             self.launch_game(g, want, need=len(self.clients(g)) + len(want),
                              names={sl: n for n, sl in slots_by_nick.items()})
+        except GameUpdating as e:
+            self.postpone_game(g, e)
+            return list(slots_by_nick)
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
@@ -305,8 +309,12 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 c = next(iter(slots_by_nick.values()))
             if c is None:
                 continue
+            try:
+                self.run_client(g, h, c)
+            except GameUpdating as e:
+                self.postpone_game(g, e)
+                break
             done.add(c)
-            self.run_client(g, h, c)
         return [n for n, sl in slots_by_nick.items() if sl not in done]
 
     # ---------- window: wake / minimise (one place for all runs) ----------
@@ -584,6 +592,11 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             self.log.deadline = time.time() + limit * 60 if limit > 0 else None      # time limit per game
             try:
                 st, lf = self.game_full(g) if want else ({}, None)
+            except GameUpdating as e:
+                self.log.deadline = None
+                summary.append(self.postpone_game(g, e))
+                total += len(want) + nwatch
+                continue
             except GameTimeout:
                 self.log(T("cycle.did_not_fit_in_min", title=self.games[g].title, limit=limit),
                          level="error")
@@ -608,6 +621,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                     parts.append(f"{nm}: {why}")
             try:
                 wp = self.watch_pass(g)
+            except GameUpdating as e:
+                parts.append(self.postpone_game(g, e))
+                wp = []
             except Exception as e:
                 if isinstance(e, Stopped):
                     raise
@@ -1171,6 +1187,19 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 raise
             return None
 
+    def postpone_game(self, g, e):
+        """GameUpdating: the game is patching or its server is closed - no more attempts now. The game goes into a window like
+                maintenance (the next cycles skip it, a check runs after it ends). Returns the summary line."""
+        until = time.strftime("%H:%M", time.localtime(time.time() + e.minutes * 60))
+        self.log(T("cycle.game_updating_postponed", title=self.games[g].title, why=e.why, until=until), level="warn")
+        try:
+            self.on_postpone(g, e.minutes, e.why)
+        except Exception as x:
+            if isinstance(x, Stopped):
+                raise
+            self.log(T("cycle.postpone_not_saved", title=self.games[g].title, e=x), level="error")
+        return T("cycle.game_updating_line", game=self.short(g), why=e.why, until=until)
+
     def short(self, g):
         """Short game name for messages (RF, Vampir, L2M) - from the plugin."""
         return self.plugin(g).short or g
@@ -1295,6 +1324,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                         self.log(T("cycle.check_no_windows_for_launching", title=gd.title, v=', '.join((names[sl] for sl in miss_slots))))
                 try:
                     self.launch_game(g, lg_want, need=lg_need, names=lg_names)
+                except GameUpdating as e:
+                    lines.append(self.postpone_game(g, e))
+                    continue                           # the patch/closed server blocks every window of the game - nothing to repair now
                 except Exception as e:
                     if isinstance(e, Stopped):
                         raise
@@ -1311,7 +1343,11 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                     problems += 1
                     lines.append(f"❌ {self.short(g)}: окна не было, запустить не удалось")
             for i, (h, why) in enumerate(todo, 1):
-                ok, r = self.run_client(g, h, i)
+                try:
+                    ok, r = self.run_client(g, h, i)
+                except GameUpdating as e:
+                    lines.append(self.postpone_game(g, e))
+                    break
                 name = f"{self.short(g)} {self.acc_name(g, h)}"
                 if ok:
                     ready += 1

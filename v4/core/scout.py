@@ -27,6 +27,8 @@ NM = "https://forum.netmarble.com/api/game/{game}/official/forum/{forum}"
 SOURCES = NEWS
 TITLES = TITLE
 CANDIDATE = re.compile(r"maintenance|техработ|технические работы|профилактик|обслуживани|patch|патч|server|сервер", re.I)
+# without the AI: maintenance words proper (not "patch"/"server") - such a title is told to the owner unread
+STRONG = re.compile("|".join(CANDIDATE.pattern.split("|")[:5]), re.I)
 TZ = {"UTC": 0, "GMT": 0, "МСК": 3, "MSK": 3, "KST": 9, "PST": -8, "PDT": -7, "CET": 1, "CEST": 2, "EET": 2,
       "EEST": 3, "KYIV": None, "КИЕВ": None, "LOCAL": None}
 
@@ -122,8 +124,18 @@ class Scout:
         return out
 
     # --- work
+    def postpone(self, g, minutes, why):
+        """09.12: the launch itself saw a patch / closed server (core/cycle.py postpone_game) - a window like maintenance: the
+                cycles skip the game, after the end the agent runs a check (agent.py). One such window per game."""
+        now = time.time()
+        w = {"game": g, "start": now, "end": now + minutes * 60, "title": why, "url": "", "note": why, "act": True, "src": "launch"}
+        self.st["windows"] = [x for x in self.st["windows"] if not (x["game"] == g and x.get("src") == "launch")] + [w]
+        self._save()
+        return w
+
     def run_once(self):
         new_windows = []
+        unchecked = []                          # 09.12: maintenance-like announcements the neural network could not read
         ok_games, fresh = 0, 0
         for g in SOURCES:
             try:
@@ -146,7 +158,14 @@ class Scout:
                 d = self.agent.decide(f"{g}:{aid}", f"Игра: {TITLES[g]}. Заголовок: {title}\n\nТекст:\n{body}",
                                       context=f"Сегодня {time.strftime('%Y-%m-%d')}.")
                 if d is None:
-                    continue                    # the neural network is unavailable or off - try next time
+                    # the neural network is unavailable (with the games open there is too little video memory) - try next time,
+                    # but do not report "no maintenance": 09.12 the morning patch went unnoticed this way (38 of 40 answers None)
+                    unchecked.append(f"{TITLES[g]}: {title}")
+                    told = self.st.setdefault("told", [])
+                    if aid not in told and STRONG.search(title):
+                        told.append(aid)
+                        self.say(T("scout.maybe_maintenance_unread", game=TITLES[g], title=title, url=url))
+                    continue
                 self.st["seen"][aid] = d.action
                 if d.action != "maintenance":
                     continue
@@ -165,7 +184,13 @@ class Scout:
         # pulse: shows the scout is working even when there is nothing new
         self.st["last"] = {"at": time.strftime("%H:%M"), "games": ok_games, "of": len(SOURCES), "new": fresh,
                            "maint": len(new_windows)}
-        self.log(T("scout.checked_maint", ok=ok_games, total=len(SOURCES), fresh=fresh, m=len(new_windows)) if fresh and new_windows else T("scout.checked_clear", ok=ok_games, total=len(SOURCES), fresh=fresh) if fresh else T("scout.checked_nothing", ok=ok_games, total=len(SOURCES)))
+        if len(self.st.get("told", [])) > 200:
+            self.st["told"] = self.st["told"][-100:]
+        if unchecked:
+            self.log(T("scout.checked_unverified", ok=ok_games, total=len(SOURCES), n=len(unchecked),
+                       titles="; ".join(unchecked[:3])[:240]))
+        else:
+            self.log(T("scout.checked_maint", ok=ok_games, total=len(SOURCES), fresh=fresh, m=len(new_windows)) if fresh and new_windows else T("scout.checked_clear", ok=ok_games, total=len(SOURCES), fresh=fresh) if fresh else T("scout.checked_nothing", ok=ok_games, total=len(SOURCES)))
         self._save()
         for w in new_windows:
             if w["act"]:

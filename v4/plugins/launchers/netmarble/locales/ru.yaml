@@ -12,7 +12,7 @@ launchers.netmarble.launcher.launch_rf_clients_open: "запуск RF: клие�
 launchers.netmarble.launcher.launch_rf_is_already_launched: "запуск RF: '{key}' уже запущен"
 launchers.netmarble.launcher.launch_rf_launcher_navigation: "запуск RF: навигация лаунчера ({x},{y})"
 launchers.netmarble.launcher.launch_rf_never_started_in: "запуск RF: '{key}' так и не запустился за 20 попыток"
-launchers.netmarble.launcher.launch_rf_the_launcher_is: {t: "запуск RF: '{key}' - лаунчер ещё ставит патч, закрываю окно и повторю через 20 с", codes: ["guess.retry"]}
+launchers.netmarble.launcher.launch_rf_the_launcher_is: {t: "запуск RF: '{key}' - патч другого приложения (ставит лаунчер или другое окно), закрываю окно, игру откладываю", codes: ["guess.retry"]}
 launchers.netmarble.launcher.launch_rf_the_launcher_opened: "запуск RF: лаунчер открыл Vampir вместо RF (был на странице Vampir) - окно Vampir оставляю, возвращаюсь на страницу RF"
 launchers.netmarble.launcher.launch_rf_the_needed_clients: "запуск RF: нужные клиенты уже открыты"
 launchers.netmarble.launcher.launch_rf_the_netmarble_launcher: "запуск RF: окно Netmarble Launcher не найдено"
@@ -31,3 +31,9 @@ launchers.netmarble.rf_loading: "запуск RF: '{key}' {what} ({secs} с)"
 launchers.netmarble.rf_pressed: "запуск RF: нажал 'Запустить игру' для '{key}'{rep}"
 launchers.netmarble.unidentified: "не опознан"
 launchers.netmarble.launcher.launch_rf_window_updating: "запуск RF: окно '{key}' не появилось за 45 с - лаунчер, видимо, ещё обновляется; жму снова"
+launchers.netmarble.patch_first_click: "{game} {key}: первое окно просит патч - жму «загрузить»; следующее окно запущу после установки"
+launchers.netmarble.patch_first_wait: "{game} {key}: патч ставится в первом окне ({min} мин)"
+launchers.netmarble.patch_first_done: "{game} {key}: патч установлен, окно на экране входа ({secs} с) - запускаю следующее"
+launchers.netmarble.patch_first_timeout: "{game} {key}: патч в первом окне не встал за {min} мин"
+launchers.netmarble.patch_first_stuck: "{game} {key}: кнопка загрузки патча не срабатывает (4 нажатия)"
+launchers.netmarble.patch_other: "{game} {key}: патч ставит другое окно или лаунчер"

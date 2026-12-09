@@ -285,6 +285,10 @@ class AiAgent:
         t = time.time()
         ans = self.ai.ask(self.prompt(question, context, self.memory()), image)
         secs = round(time.time() - t, 1)
+        if ans is None and getattr(self.ai, "cpu_mode", False):
+            # 09.12: too little video memory (the games are open) - the model was not even asked; not "an answer outside the list"
+            self.log(T("ai.ai_skipped_low_vram", title=self.title))
+            return None
         valid = isinstance(ans, dict) and ans.get("action") in self.actions
         note = f"{secs} с" + ("" if valid else f"; ответ вне белого списка: {str(ans)[:200]}")
         rec = None

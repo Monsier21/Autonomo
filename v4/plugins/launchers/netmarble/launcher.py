@@ -8,7 +8,7 @@ import time  # noqa: F401
 
 import psutil  # noqa: F401
 
-from core.errors import Stopped  # noqa: F401
+from core.errors import GameUpdating, Stopped  # noqa: F401
 
 NETMARBLE_EXE = "netmarble launcher.exe"
 NETMARBLE_PROCS = ("netmarble launcher.exe",)            # launcher processes (close after launching the games)
@@ -176,21 +176,8 @@ class NetmarbleMixin:
             if quick:
                 self.log(T("launchers.netmarble.launcher.launch_rf_the_window_appeared", key=key, v=int(time.time() - t1)))
                 return True
-            st = ""
-            t2 = time.time()
-            while time.time() - t2 < 60 and not st:
-                if not self.win.exists(h):
-                    st = "closed"
-                    break
-                g.normalize(self.win, h)
-                scr = self.grab()
-                n, _ = g.detect(scr, self.win, h, ["rf_patch", "rf_tap", "rf_hero", "rf_results", "rf_world", "rf_done", "rf_sleep"])
-                if n == "rf_patch":
-                    st = "patch"
-                elif n:
-                    st = "ok"
-                else:
-                    self.log.sleep(0.4)
+            # 09.12: the first window takes the patch («Начать загрузку») and reaches the login screen - only then the second one
+            st = self.patch_gate("rf", h, key, t1)
             if st in ("ok", ""):
                 self.log(T("launchers.netmarble.rf_loading", key=key, what=T("launchers.netmarble.loading_ok") if st else T("launchers.netmarble.loading_unknown"), secs=int(time.time() - t1)))
                 return True
@@ -205,11 +192,80 @@ class NetmarbleMixin:
                 if self.win.exists(h):
                     self.win.close(h)
                     self.log.sleep(2)
+                # 09.12: the launcher was patching for an hour - every repeat met the same screen. Postpone the game
+                pp = ((g.states.get("rf_patch") or {}).get("steps") or [{}])[0].get("postpone") or {}
+                if pp.get("why"):
+                    raise GameUpdating(pp.get("min", 30), pp["why"])
             else:
                 self.log(T("launchers.netmarble.launcher.launch_rf_the_window_closed", key=key), level="warn")
             self.log.sleep(20)
         self.log(T("launchers.netmarble.launcher.launch_rf_never_started_in", key=key), level="error")
         return False
+
+    # ---------- the first window takes the patch, the next one waits (09.12) ----------
+    def _win_text(self, scr, h):
+        ocr = self.ctx.ocr
+        if not (ocr and ocr.available):
+            return ""
+        from core import vision
+        x, y, w, hh = self.win.rect(h)
+        return vision.norm_text(" | ".join(l["text"] for l in ocr.read(scr.pil(x, y, w, hh))))
+
+    def patch_gate(self, gid, h, key, t_launch=None):
+        """09.12: on a patch day RF / Vampir ask for the patch in the window that opened FIRST; a second window launched meanwhile
+                breaks both ("patch of another application", "cannot start the game during the patch install" - the window closes).
+                So before the next launch the first window is brought past the patch: the "download" button is pressed and we wait
+                for a "patch is behind" screen (game.yaml patch_gate.ready). Returns "ok", "closed", "patch" (another window /
+                the launcher is patching) or "" (nothing recognised - as before, we go on)."""
+        g = self.games[gid]
+        pg = g.d.get("patch_gate") or {}
+        rx = {k: re.compile(pg[k], re.I) for k in ("ask", "busy", "conflict") if pg.get(k)}
+        t0 = t_launch or time.time()
+        limit = float(pg.get("max_min", 25)) * 60
+        clicks, last_click, ok_since, said = 0, 0.0, None, 0.0
+        while True:
+            self.log.check_stop()
+            el = time.time() - t0
+            if not self.win.exists(h):
+                return "closed"
+            g.normalize(self.win, h)
+            scr = self.grab()
+            txt = self._win_text(scr, h)
+            progress = re.search(r"\d\s*%", txt)
+            if "ask" in rx and rx["ask"].search(txt) and not (clicks and progress):
+                # the title may stay during the download: with a percentage on the screen we only wait (a second press
+                # could hit "cancel / pause" of the progress panel)
+                ok_since = None
+                if time.time() - last_click > 20:
+                    if clicks >= 4:
+                        raise GameUpdating(30, T("launchers.netmarble.patch_first_stuck", game=g.title, key=key))
+                    self.win.activate(h)
+                    _, cpos = g.frame(self.win, h)
+                    self.inp.click(*cpos(*pg["click"]))
+                    clicks += 1
+                    last_click = time.time()
+                    self.log(T("launchers.netmarble.patch_first_click", game=g.title, key=key), level="warn")
+            elif "conflict" in rx and rx["conflict"].search(txt):
+                return "patch"
+            else:
+                n, _ = g.detect(scr, self.win, h, pg.get("ready") or None)
+                busy = "busy" in rx and rx["busy"].search(txt)
+                if n and not busy:
+                    ok_since = ok_since or time.time()
+                    if time.time() - ok_since >= 4:
+                        if clicks:
+                            self.log(T("launchers.netmarble.patch_first_done", game=g.title, key=key, secs=int(el)))
+                        return "ok"
+                else:
+                    ok_since = None
+                    if not clicks and (el > 180 or (not busy and el > 120)):
+                        return ""                    # no patch asked: the old behaviour (the game run decides), never a long wait
+            if el > limit:
+                raise GameUpdating(30, T("launchers.netmarble.patch_first_timeout", game=g.title, key=key, min=int(limit // 60)))
+            if clicks and time.time() - said > 60:
+                said = time.time()
+                self.log(T("launchers.netmarble.patch_first_wait", game=g.title, key=key, min=int(el // 60)))
+            self.log.sleep(2)
 
     # ---------- Netmarble: Vampir ----------
     def launch_vampir(self, clients, save_map, want=(1, 2), need=None, names=None):
@@ -259,6 +315,8 @@ class NetmarbleMixin:
                 for w in clients():
                     if w not in prev:
                         save_map("vampir", key, w)
+                        if idx == 1 and 2 in want:
+                            self._vampir_gate(w, key)
                         break
                 self.log(T("launchers.netmarble.launcher.launch_clients_open", v=len(clients())))
             if idx == 1 and 2 not in want:
@@ -271,6 +329,11 @@ class NetmarbleMixin:
             self.log.sleep(1)
         self.log(T("launchers.netmarble.launcher.launch_clients_in_total", v=len(clients())))
         return len(clients()) >= need
+
+    def _vampir_gate(self, w, key):
+        """The next Vampir window only after this one is past «Загрузить» (patch_gate)."""
+        if self.patch_gate("vampir", w, key) == "patch":
+            raise GameUpdating(30, T("launchers.netmarble.patch_other", game="Vampir", key=key))
 
     def _launch_vampir_named(self, lh, clients, save_map, want, need, names):
         """05.12: launching Vampir by the profile NICK. Before, the profile was determined by order (first/second), and when the nick anchor in
@@ -322,6 +385,8 @@ class NetmarbleMixin:
             for w in clients():
                 if w not in prev:
                     save_map("vampir", cur, w)
+                    if slot != max(want):
+                        self._vampir_gate(w, nick)
                     break
             self.log(T("launchers.netmarble.launcher.launch_clients_open", v=len(clients())))
         t2 = time.time()

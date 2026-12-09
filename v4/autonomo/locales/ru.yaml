@@ -81,6 +81,7 @@ ai.ai_in_s_level: "ИИ {title}: {v} ({v2}) за {secs} с, уровень {lvl}
 ai.ai_ollama_started: "ИИ: Ollama запущен ({why})"
 ai.ai_ollama_was_not_running: "ИИ: Ollama не был запущен - запускаю"
 ai.ai_the_answer_was_discarded: "ИИ {title}: ответ отброшен ({note})"
+ai.ai_skipped_low_vram: "ИИ {title}: пропущено - мало видеопамяти (открыты игры), спрошу позже"
 ai.ai_the_neural_network_is: "ИИ {title}: нейросеть недоступна ({why})"
 ai_operator.ai_operator_an_unknown_screen: {t: "ИИ Оператор: {who} - незнакомый экран ночью: вопрос оставил в приложении, окно не трогаю", codes: ["guess.ai"]}
 ai_operator.ai_operator_could_not_send: {t: "ИИ Оператор: {who} - не смог отправить вопрос в приложение", codes: ["guess.ai"]}
@@ -254,6 +255,9 @@ cycle.launching_from_the_launcher_failed: "{title} ({why}): запуск из л
 cycle.launching_the_closed_accounts_from: "{title} ({why}): запускаю закрытые аккаунты {v} из лаунчера"
 cycle.line_during_cycle: "{line} (во время цикла)"
 cycle.maintenance_until_skipping: {t: "{title}: идут техработы до {v} - пропускаю", codes: ["scout.maintenance"]}
+cycle.game_updating_postponed: {t: "{title}: {why} - повторять бесполезно, откладываю до {until}, потом проверка", codes: ["game.updating"]}
+cycle.game_updating_line: "🛠 {game}: {why} - отложено до {until} (потом проверка)"
+cycle.postpone_not_saved: "{title}: окно откладывания не сохранено ({e}) - следующие циклы будут пробовать запуск"
 cycle.offline_farming_offline_reserve_h: "офлайн-кач: {v} {nick} - запас офлайна {v2} ч {v3} мин"
 cycle.only_suffix: ", только {only}"
 cycle.purple_config_ini_purple_has: "Purple: в config.ini [purple] нет profile1 - запуск L2M из шестерёнки работать не будет"
@@ -378,6 +382,8 @@ routine.collector_window_was_not_put: "сборщик: окно {h} не уло�
 scout.checked_clear: {t: "Разведчик: проверил объявления {ok} из {total} игр - новых {fresh}, техработ нет", codes: ["scout.maintenance", "src.scout"]}
 scout.checked_maint: {t: "Разведчик: проверил объявления {ok} из {total} игр - новых {fresh}, техработ {m}", codes: ["scout.maintenance", "src.scout"]}
 scout.checked_nothing: {t: "Разведчик: проверил объявления {ok} из {total} игр - нового нет", codes: ["src.scout"]}
+scout.checked_unverified: {t: "Разведчик: проверил объявления {ok} из {total} игр - НЕ проверено ИИ {n} (похожи на техработы): {titles}", codes: ["src.scout"]}
+scout.maybe_maintenance_unread: "🛠 Разведчик: похоже на техработы {game}, но ИИ не смог прочитать (мало видеопамяти): «{title}» {url}"
 scout.scout_announcements_not_received: {t: "Разведчик: {v} - объявления не получены ({v2})", codes: ["src.scout"]}
 scout.scout_did_not_read: {t: "Разведчик: не прочитал «{title}» ({v})", codes: ["src.scout"]}
 scout.scout_the_time_was_not: {t: "Разведчик: «{title}» - время не разобрано или уже прошло ({a})", codes: ["src.scout"]}

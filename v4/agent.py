@@ -185,6 +185,7 @@ class Agent:
         self.scout = Scout(BASE, self.ai, self.api, self.log,
                            lambda text: self.secretary.say("scout:" + text[:80], text, True))
         self.runner.maintenance = self.scout.active
+        self.runner.on_postpone = self.scout.postpone        # 09.12: a patch / closed server seen at launch
         # account registry (the "PC" page in the app): which launcher profiles to launch and check
         self.registry = Registry(self.api, BASE, self.log)
         reg = self.registry

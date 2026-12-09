@@ -11,7 +11,7 @@ import time
 import yaml
 
 from . import vision
-from .errors import Stopped
+from .errors import GameUpdating, Stopped
 
 
 class GameDef:
@@ -256,6 +256,12 @@ class ClientRun:
             self.log.sleep(s["sleep"] / 1000)
         if "fail" in s:
             return self.fail(state_name, s["fail"])
+        if "postpone" in s:
+            # 09.12: a patch / closed server - not a client failure: no restarts, the game waits (core/cycle.py postpone_game)
+            pp = s["postpone"]
+            self.fail_reason = f"{state_name}: {pp['why']}"
+            self.fail_shot = self.log.shot(self.scr(), f"update_{self.g.id}{self.c}")
+            raise GameUpdating(pp.get("min", 30), pp["why"])
         if "wait_gone" in s:
             self.wait_gone(state_name if pos is not None else state_name, s["wait_gone"] / 1000)
         if "wait_appear" in s:

@@ -22,3 +22,13 @@ class SectionStop(Exception):
 class ClientDropped(Exception):
     """The game client was kicked (the "Не удалось переместиться… перезапустите клиент" window, character selection screen): the account
         is skipped, the window is brought up by the check after the run."""
+
+
+class GameUpdating(Exception):
+    """The game is being patched or its server is closed (09.12: Purple countdown instead of "Play", RF "patch of another
+        application", Vampir "additional resources"): attempts are useless - the game is postponed for `minutes`, then checked."""
+
+    def __init__(self, minutes, why):
+        super().__init__(why)
+        self.minutes = max(5, int(minutes))
+        self.why = why

@@ -53,6 +53,15 @@ impression.
      click hit a quest). Fixed: wait for the bag after «Выход», no clicks in it while it is gone. Check: grep `сумки нет на экране`.
    - 08.12 20:17 (06aHa): a server announcement («... в локации Гиран.») was reported as the alchemy item. Fixed: sentences
      ending with «.» are never the item (item lines are «• +N Name •»). Replay of all 10 saved frames: 9 right, 1 «не прочитан».
+   - 09.12 morning = patch day: Purple timer instead of «Играть», RF «патч другого приложения», Vampir «загрузка доп. ресурсов»
+     were treated as failures (≈40 min of retries); the scout said «техработ нет» because its AI is skipped with games open
+     (VRAM < 7 GB, 38 of 40 answers None). Fixed: these screens raise `GameUpdating` → the game is postponed (scout window
+     `src: launch`), check after it ends; the scout logs «НЕ проверено ИИ» and tells the owner once.
+   - Owner: the patch must be downloaded, and only in the FIRST window (a second window during the patch breaks both). Done:
+     `patch_gate` in rf/vampir game.yaml + netmarble `patch_gate()`: window 1 → «Начать загрузку» / «Загрузить» → wait for a
+     login screen → only then window 2. Engine states rf_update / v_update press the same buttons. Purple: update button in place
+     of «Играть» by words from l2m game.yaml `purple_update` (no frame of it yet - verify on the next L2M update).
+     Check on the next patch day: grep `первое окно просит патч`, `отложено до`.
 2. Stage C: the reverse memory sync to v3 (`autonomo/platform/statesync.py`) stays until ~2026-12-10, then switch it off.
 3. Stage D: delete the transition code (statesync with v3, the 7-day text fallback in `events`), rename old memory files.
 4. Open bugs: RF Brinisbar offline remainder is not read (OCR garbage, agent answers "No"); Vampir anti-cheat error

@@ -6,7 +6,7 @@ import os  # noqa: F401
 import re  # noqa: F401
 import time  # noqa: F401
 
-from core.errors import Stopped  # noqa: F401
+from core.errors import GameUpdating, Stopped  # noqa: F401
 
 PURPLE_EXE = "purple.exe"
 PURPLE_PROCS = ("purple.exe", "purplelauncher.exe")         # launcher processes (close after launching the games)
@@ -188,6 +188,32 @@ class PurpleMixin:
         self.lclick(ph, 1215, 719, 1266, 820)
         self.log.sleep(1.3)
         return self.pu_panel_open(ph)
+
+    @staticmethod
+    def countdown_min(text):
+        """Minutes left by a "HH:MM:SS" timer on the Purple game button (09.12: "03:15:05" instead of "Play" - the server is
+                closed until the time runs out) or None."""
+        m = re.search(r"(?<!\d)(\d{1,2})\s*:\s*(\d{2})\s*:\s*(\d{2})(?!\d)", text or "")
+        if not m or int(m.group(2)) > 59 or int(m.group(3)) > 59:
+            return None
+        return int(m.group(1)) * 60 + int(m.group(2)) + 1
+
+    def pu_update_rx(self):
+        """(button, progress) regexes of the L2M update in Purple - from plugins/l2m/game.yaml purple_update (OCR words are data)."""
+        g = (getattr(self, "games", None) or {}).get("l2m")
+        pu = (g.d.get("purple_update") if g is not None else None) or {}
+        if not pu.get("button"):
+            return None, None
+        return re.compile(pu["button"], re.I), re.compile(pu.get("progress") or "(?!)", re.I)
+
+    def pu_countdown(self, ph):
+        """The timer in place of the "Play" button (relative area of the 1266x820 window) - minutes, or None."""
+        try:
+            return self.countdown_min(" ".join(t for t, _, _ in self._pu_lines(ph, 800, 680, 400, 80)))
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
+            return None
 
     def pu_state(self, ph):
         prun = bool(self.find_rel(ph, "pu_running"))
@@ -948,6 +974,7 @@ class PurpleMixin:
         second_clicked = False
         second_ok = False
         tries = 0
+        upd_t0 = upd_click = 0.0
         while time.time() - t0 < 360 and len(clients()) < need:
             self.win.activate(ph)
             self.log.sleep(0.6)
@@ -963,6 +990,31 @@ class PurpleMixin:
                 st = "running"
             if not st:
                 unk += 1
+                if unk in (3, 15):
+                    left = self.pu_countdown(ph)
+                    if left:
+                        # the server is closed until the timer ends: the game is postponed, repeats are useless (09.12: 3 x 8 min)
+                        self.log.shot(self.grab(), "purple_countdown")
+                        raise GameUpdating(left + 5, T("launchers.purple.server_closed_timer", left=left))
+                rx_btn, rx_prog = self.pu_update_rx()
+                if rx_btn and unk >= 3 and unk % 3 == 0:
+                    # 09.12: an update in place of "Play": press it and wait (the launch time is extended while it installs)
+                    lines = self._pu_lines(ph, 800, 680, 400, 80)
+                    prog = next((t for t, _, _ in lines if rx_prog.search(t)), None)
+                    btn = next(((t, sx, sy) for t, sx, sy in lines if rx_btn.search(t)), None)
+                    if prog or btn:
+                        upd_t0 = upd_t0 or time.time()
+                        if time.time() - upd_t0 > 40 * 60:
+                            raise GameUpdating(30, T("launchers.purple.update_timeout", min=40))
+                        if prog:
+                            self.log(T("launchers.purple.update_wait", t=prog, min=int((time.time() - upd_t0) // 60)))
+                        elif time.time() - upd_click > 180:          # one press per 3 min: a second one could pause the download
+                            upd_click = time.time()
+                            self.log(T("launchers.purple.update_click", t=btn[0]), level="warn")
+                            self.inp.click(btn[1], btn[2], after=0)
+                        t0 = time.time()                             # the launch time is extended while it installs
+                    else:
+                        upd_t0 = 0.0
                 if unk % 8 == 0:
                     # 07.12 07:03-07:11: Purple had just started, updated and redrew the window - the same "My games" screen
                     # was not recognised by the old window for 8 min, while the second attempt (window found anew) recognised it at once.

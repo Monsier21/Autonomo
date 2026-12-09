@@ -3,7 +3,7 @@ Moved from core/cycle.py verbatim (stage 2 step 4d); the Runner gets these metho
 from autonomo.i18n import T  # noqa: E402
 import time  # noqa: F401
 from core import vision  # noqa: F401
-from core.errors import Stopped  # noqa: F401
+from core.errors import GameUpdating, Stopped  # noqa: F401
 from core.shared import nick_key  # noqa: F401
 
 
@@ -17,6 +17,9 @@ class L2MRunnerMixin:
         try:
             self.launch.launch_l2m_profile2(lambda: self.raw_clients(g), miss, lambda h: self.win_nick(g, h),
                                             on_new=lambda h: self.run_client(g, h, 3))
+        except GameUpdating as e:
+            self.postpone_game(g, e)                       # 09.12: the server is closed / patching - the windows wait
+            return
         except Exception as e:
             if isinstance(e, Stopped) or not catch:
                 raise
