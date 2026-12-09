@@ -726,13 +726,21 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             cp = configparser.ConfigParser()
             cp.read(self.map_file, encoding=enc)
             sec = self.games[kind].exe.lower()
+            alive = lambda v: (lambda p: int(p[0]) in ws and (len(p) < 2 or not p[1].strip()
+                                                              or str(self.win.pid(int(p[0]))) == p[1].strip()))(v.split(","))
             v = cp.get(sec, nick.lower(), fallback="")
-            if not v:
-                return 0
-            p = v.split(",")
-            h = int(p[0])
-            if h in ws and (len(p) < 2 or not p[1].strip() or str(self.win.pid(h)) == p[1].strip()):
-                return h
+            if v and alive(v):
+                return int(v.split(",")[0])
+            # 09.12: RF Brinisbar was launched by hand - its window is not in the map, so the agent took it for closed
+            # (the "offline" mark stayed, the diamond run skipped it). Only one window is nobody's and only this account
+            # has no window - it is this account's window; written to the map
+            items = cp.items(sec) if cp.has_section(sec) else []
+            owned = {int(x.split(",")[0]) for _, x in items if alive(x)}
+            free = [w for w in ws if w not in owned]
+            orphans = {k for k, x in items if not alive(x)} | {nick.lower()}
+            if len(free) == 1 and orphans == {nick.lower()}:
+                self.save_map(kind, nick, free[0])
+                return free[0]
         except Exception:
             pass
         return 0
