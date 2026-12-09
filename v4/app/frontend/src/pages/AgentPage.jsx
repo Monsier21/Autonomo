@@ -788,13 +788,16 @@ const dayKey = (d) => {
   const diff = Math.round((new Date(new Date().toDateString()) - new Date(t.toDateString())) / 86400000);
   return diff === 0 ? tr("AgentPage.today") : diff === 1 ? tr("AgentPage.yesterday_2") : t.toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
 };
-const runRes = (r) => (r.finished_at ? (r.total ? `${r.ok ? '✓' : '✗'} ${r.ready}/${r.total}` : r.ok ? tr("AgentPage.ok") : tr("AgentPage.failure")) : tr("AgentPage.in_progress"));
-const runCls = (r) => (r.finished_at ? (r.ok ? 'ok' : 'bad') : 'live');
+// 09.12: a run stopped by the owner (Stop / F12) is not a failure - the agent writes "остановлено вручную" in its summary
+const isStopped = (r) => !!r.finished_at && !r.ok && /^(остановлено вручную|stopped by)/i.test(r.summary || '');
+const isBad = (r) => !!r.finished_at && !r.ok && !isStopped(r);
+const runRes = (r) => (r.finished_at ? (isStopped(r) ? tr("AgentPage.stopped_by_you") : r.total ? `${r.ok ? '✓' : '✗'} ${r.ready}/${r.total}` : r.ok ? tr("AgentPage.ok") : tr("AgentPage.failure")) : tr("AgentPage.in_progress"));
+const runCls = (r) => (r.finished_at ? (r.ok ? 'ok' : isStopped(r) ? 'live' : 'bad') : 'live');
 
 function Journal({ runs, open, setOpen, setBig }) {
   const [bad, setBad] = useState(false);
   const [more, setMore] = useState({});
-  const list = bad ? runs.filter((r) => r.finished_at && !r.ok) : runs;
+  const list = bad ? runs.filter(isBad) : runs;
   const groups = [];
   list.forEach((r) => {
     const k = dayKey(r.started_at);
@@ -817,7 +820,7 @@ function Journal({ runs, open, setOpen, setBig }) {
           <summary className="run-day-title muted">
             <span>{day}</span>
             <span className="run-day-sum">
-              {rs.length} · {rs.filter((r) => r.finished_at && !r.ok).length ? `✗ ${rs.filter((r) => r.finished_at && !r.ok).length}` : '✓'}
+              {rs.length} · {rs.filter(isBad).length ? `✗ ${rs.filter(isBad).length}` : '✓'}
             </span>
           </summary>
           {(more[day] ? rs : rs.slice(0, 8)).map((r) => (
@@ -1084,7 +1087,7 @@ export default function AgentPage({ diamonds }) {
   const paused = st?.state?.startsWith('pause:');
   const warns = st?.health ? healthWarn(st.health) : [];
   const lastRun = runs.find((r) => ['check', 'full', 'rf', 'vampir', 'l2m'].includes(r.kind) && r.finished_at);
-  const recentBad = runs.slice(0, 10).filter((r) => r.finished_at && !r.ok).length;
+  const recentBad = runs.slice(0, 10).filter(isBad).length;
   // windows on the PC per the agent (as in the "Accounts" tab): a window that dropped out is not counted as "farming"
   const wins = st?.health?.windows && Date.now() - st.health.at < 5 * 60 * 1000 ? st.health.windows : null;
   const gameSum = PC_GAMES.map(([gid]) => {

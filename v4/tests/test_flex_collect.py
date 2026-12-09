@@ -93,3 +93,31 @@ def test_cards_limits_removed():
     from plugins.l2m import skills
     src = inspect.getsource(skills)
     assert "for n in range(30)" not in src and "for _ in range(25)" not in src
+
+
+def test_mimir_tab_never_presses_reward_track():
+    """Кадр 11:22 (0012): в «Лаборатории Мимира» «Получить» есть только на дорожке наград справа («Обычный»/«Премиум»,
+    очки 0/3000) - агент жал её 15 раз. Задания жмутся только в своей колонке; дорожку - только «Получить награду»."""
+    from plugins.l2m.sections import L2MSectionsMixin as S
+    c = Collector.__new__(Collector)
+    c.log = Log()
+    c.stats = {}
+    c.ctx = types.SimpleNamespace(pace=None)
+    c.rect = lambda h: (0, 0, 1920, 1080)
+    tabs = [W("Сезонный пропуск 5-й годовщины", 60, 150), W("Памятный миг", 470, 150),
+            W("Экспериментальная Лаборатория Мимира", 780, 150)]
+    screen = tabs + [W("Получить", 1490, 494), W("Получить", 1730, 494),             # дорожка наград (x > 0.76)
+                     W("Прохождение Экспериментальной Лаборатории Мимира 0/1", 200, 270)]
+    c.words = lambda g, h, region=None, **k: screen
+    c._orange_buttons = lambda *a, **k: []
+    c._dot_near = lambda g, h, box, right=120: box[0] >= 700 and box[1] < 200      # точка только у новой вкладки
+    c._season_subtab = lambda *a, **k: False
+    c._bag_full = False
+    clicks = []
+    c.click = lambda x, y, why, *a, **k: (clicks.append((round(x), why)), True)[1]
+    for k in ("SEASON_TABS", "SEASON_KNOWN"):
+        setattr(c, k, getattr(S, k))
+    c._season_tabs_seq = S._season_tabs_seq.__get__(c)
+    S.season_claim(c, "l2m", 1, "сезонный")
+    assert not [x for x, why in clicks if "задание" in why], clicks
+    assert any("мимира" in why for _, why in clicks)                          # во вкладку зашёл

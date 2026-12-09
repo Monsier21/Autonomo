@@ -80,6 +80,7 @@
   "AgentPage.failure": "✗ сбой",
   "AgentPage.failure_2": "провал",
   "AgentPage.failures": "провалы",
+  "AgentPage.stopped_by_you": "⏹ остановлен вами",
   "AgentPage.failures_only": "только сбои",
   "AgentPage.farming": "фармит",
   "AgentPage.farming_2": "фармят {on}",

@@ -229,6 +229,7 @@ class L2MSectionsMixin:
                 if sub:
                     self.log.sleep(1.0)
                 claimed, prev_n, stuck = 0, None, 0
+                last_pos, dead = None, 0          # 09.12: «Получить» at the same place without any reaction - stop
                 for _ in range(15):
                     if getattr(self, "_bag_full", False):
                         break
@@ -251,15 +252,23 @@ class L2MSectionsMixin:
                         bx, by = ob[0]
                     else:
                         lines = self.words(g, h)
-                        btn = [c for c in self.phrase(lines, ("получить",), exact=True,
-                                                   region=task_reg if not strict else (x, y + hh * 0.15, x + w, y + hh * 0.95))
+                        btn = [c for c in self.phrase(lines, ("получить",), exact=True, region=task_reg)
                                if not re.search(r"получить\s+наград", c[0])]
                         if not btn:
                             break
                         b = sorted(btn, key=lambda c: c[2])[0]          # the top one
                         bx, by = b[1], b[2]
+                    pos = (round(bx / 25), round(by / 25))
                     if not self.click(bx, by, f"{where}: «Получить» (задание)", g, h, where, "получить", "claim"):
                         break
+                    if pos == last_pos and not getattr(self, "_last_react", True):
+                        dead += 1
+                        if dead >= 1:
+                            self.log(T("l2m.sections.season_claim_dead", where=where), level="warn")
+                            break
+                    else:
+                        dead = 0
+                    last_pos = pos
                     claimed += 1
                     got += 1
                 # "Receive reward" (pass levels): after the tasks - once; more - while the button has a red dot

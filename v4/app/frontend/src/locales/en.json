@@ -80,6 +80,7 @@
   "AgentPage.failure": "✗ failure",
   "AgentPage.failure_2": "failure",
   "AgentPage.failures": "failures",
+  "AgentPage.stopped_by_you": "⏹ stopped by you",
   "AgentPage.failures_only": "failures only",
   "AgentPage.farming": "farming",
   "AgentPage.farming_2": "farming {on}",
