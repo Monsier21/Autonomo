@@ -892,7 +892,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 an uncompressed menu snapshot as a case for the Tester (once per run per caption)."""
         try:
             from . import ocrcases
-            expect = sorted(set(MENU_WORDS[g]) | set(VISIT[g]) | set(PAID[g]))
+            expect = sorted(set(VISIT[g]) | set(PAID[g]))   # 09.12: only captions the skills click; menu_words only detect the menu
             found = {c[3] for c in self.phrase(lines, tuple(expect), exact=True)}
             miss = [e for e in expect if e not in found]
             told = getattr(self, "_case_told", set())

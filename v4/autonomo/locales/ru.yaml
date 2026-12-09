@@ -389,7 +389,7 @@ scout.scout_did_not_read: {t: "Разведчик: не прочитал «{titl
 scout.scout_the_time_was_not: {t: "Разведчик: «{title}» - время не разобрано или уже прошло ({a})", codes: ["src.scout"]}
 statesync.sync_with_v3_failed: "синхронизация с v3 не вышла ({e!r})"
 statesync.sync_with_v3_fresh_memory: "синхронизация с v3: взято свежих файлов памяти {v}"
-tester.ocr_labels: {t: "🧪 Тестировщик ({why}): распознавание текста - подписи не находятся на {bad} из {res} снимков (новых: {fresh}):\n{lines}", codes: ["src.tester"]}
+tester.ocr_labels: {t: "🧪 Тестировщик ({why}): распознавание текста - РЕГРЕССИЯ: подписи, которые раньше читались, перестали находиться ({bad} из {res} снимков):\n{lines}", codes: ["src.tester"]}
 tester.screens_not_recognized: {t: "🧪 Тестировщик ({why}): после изменений НЕ узнаются {bad} из {res} сохранённых экранов:\n{lines}\nСкажите об этом - откатим изменение (старые версии в old-versions).", codes: ["src.tester"]}
 tester.skills_diverged: {t: "🧪 Тестировщик ({why}): навыки разошлись с записями показом ({bad} из {recs}):\n{lines}", codes: ["src.tester"]}
 tester.tester: {t: "Тестировщик: {ln}", codes: ["src.tester"]}

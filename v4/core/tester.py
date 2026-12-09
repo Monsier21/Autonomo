@@ -299,25 +299,30 @@ class Tester:
             return
         bad = [(n, u, a) for n, u, a in res if u or a]
         known = set(self._st().get("text_bad_names") or [])      # "hard" snapshots that were already unreadable before
+        was_ok = set(self._st().get("text_ok_names") or [])      # snapshots that passed at the previous check
         fresh = [b for b in bad if b[0] not in known]
-        self._put(text_total=len(res), text_bad=len(bad), text_bad_names=sorted(b[0] for b in bad))
+        regress = [b for b in bad if b[0] in was_ok]             # passed before, fails now = the update broke something
+        self._put(text_total=len(res), text_bad=len(bad), text_bad_names=sorted(b[0] for b in bad),
+                  text_ok_names=sorted(n for n, u, a in res if not (u or a)))
         if not bad:
             self.log(T("tester.tester_text_the_captions_are", why=why, v=len(res)))
             return
         lines = [f"• {n}: " + "; ".join(x for x in (u and f"не разобраны {u}", a and f"не прочитаны {a}") if x)
-                 for n, u, a in bad if not known or n in [f[0] for f in fresh]][:8]
+                 for n, u, a in regress][:8]
         self._put(text_bad_list=[ln for ln in (f"{n}: не разобраны {u}; не прочитаны {a}" for n, u, a in bad)])
         if known and not fresh:
             # 07.12: the same known hard snapshots at every agent update - one line, no list and no warnings
             self.log(T("tester.tester_text_no_new_problems", why=why, v=len(bad), v2=len(res)))
             return
         self.log(T("tester.tester_text_captions_are_not", why=why, v=len(bad), v2=len(res), v3=len(fresh)), level="warn")
-        for ln in lines:                                   # only new snapshots - into the journal; the full list in tester.json
-            self.log(T("tester.tester", ln=ln), level="warn")
+        for n, u, a in fresh[:8]:                          # new hard snapshots - only into the journal (full list in tester.json)
+            self.log(T("tester.tester", ln=f"• {n}: не разобраны {u}; не прочитаны {a}"), level="warn")
+        if not regress:
+            return                                          # 09.12: new hard snapshots are a task for development, not a Telegram alert
         if time.time() - (self._st().get("text_notified") or 0) < 6 * 3600:
-            return                                              # new snapshots accumulate every day - at most once per 6 hours
+            return
         self._put(text_notified=time.time())
-        self.notify(T("tester.ocr_labels", why=why, bad=len(bad), res=len(res), fresh=len(fresh), lines='\n'.join(lines)))
+        self.notify(T("tester.ocr_labels", why=why, bad=len(regress), res=len(res), fresh=len(regress), lines='\n'.join(lines)))
 
     def _put(self, **kw):
         st = self._st()
