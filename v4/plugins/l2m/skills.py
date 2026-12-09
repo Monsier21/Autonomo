@@ -152,7 +152,9 @@ class L2MMixin:
                 return None
         opened = 0
         skip = set()                                         # cells with skill books ("Soul Memory") - we do not use them
-        for n in range(30):
+        # 09.12 (your rule): open ALL of them however many there are. Before - at most 30 cells per search; now the end is only
+        # "the search is empty" / "the screen does not change" / a full bag / a price; the cap is only a guard against a hang
+        for n in range(TUNING.get("cards_max", 600)):
             self.log.check_stop()
             if getattr(self, "_bag_full", False):
                 break
@@ -228,7 +230,9 @@ class L2MMixin:
         empty = 0
         empty_t0 = None                                      # since when there have been no buttons (patience - by time)
         bag_seen = 0
-        for _ in range(25):
+        # 09.12: «Повтор» ×9 used up the old 25 steps and the batch "failed". Each «Повтор» opens the next batch of the same
+        # cards - as many as there are; stop on a price (above), when the game says there are none, or on a hang guard
+        for _ in range(TUNING.get("summon_steps_max", 800)):
             self.log.check_stop()
             lines = self.words(g, h, region=(0.0, 0.84, 1.0, 1.0))
             t = self.full_text(lines)
@@ -239,9 +243,12 @@ class L2MMixin:
                     self.click(c[0][1], c[0][2], "открытие карт: оплата - «Отмена»")
                 return False
             rep = self.phrase(lines, ("повтор", "повто"), region=bottom)
+            if rep and re.search(r"недостаточно|не хватает|нет предмет", t):
+                rep = None                                   # «Повтор» stays but there is nothing more to open
             if rep:
                 cx = self._orange_span(h, rep[0][2], rep[0][1]) or rep[0][1]
-                self.click(cx, rep[0][2], f"L2M {nick}: «Повтор» (ещё такие же)", g, h, "открытие карт", "повтор", "claim")
+                if not self.click(cx, rep[0][2], f"L2M {nick}: «Повтор» (ещё такие же)", g, h, "открытие карт", "повтор", "claim"):
+                    return False                             # refused (a price next to it): no blind repeats
                 empty = 0
                 continue
             for ph, lab in ((("показать все", "показа"), "показать все"),

@@ -185,9 +185,21 @@ class L2MSectionsMixin:
         x, y, w, hh = self.rect(h)
         task_reg = (x + w * 0.60, y + hh * 0.08, x + w * 0.76, y + hh * 0.88)   # "Receive" buttons at the tasks
         got = 0
-        for tab in self.SEASON_TABS:
+        seen = set()
+        for tab in self._season_tabs_seq(g, h, where, seen):
             self.log.check_stop()
-            if tab:
+            strict = False
+            if isinstance(tab, tuple):
+                # 09.12: a tab the agent has not seen before («Экспериментальная Лаборатория Мимира» after the patch): entered
+                # by its red dot; inside only buttons READ as «Получить…» (no orange-colour guess), the spend guard is on
+                name, c0 = tab
+                strict = not any(k[:6] in name for k in self.SEASON_KNOWN)   # «памятный мит» (OCR) is still known
+                if strict:
+                    self.log(T("l2m.sections.season_new_tab", where=where, tab=name), level="warn")
+                if not self.click(c0[1], c0[2], f"{where}: вкладка «{name}»", g, h, where, f"вкладка|{name[:24]}", "nav"):
+                    continue
+                self.log.sleep(1.5)
+            elif tab:
                 # after "Receive reward" the game shows "Searching for information…" and the reward animation for 3-5 s
                 # full screen (29.11) - we wait for calm and look for the tab up to 3 times
                 pace = getattr(self.ctx, "pace", None)
@@ -221,8 +233,8 @@ class L2MSectionsMixin:
                     if getattr(self, "_bag_full", False):
                         break
                     # task buttons - by the orange colour (the caption is sometimes covered by a chat message, 29.11);
-                    # not found by colour - by the caption
-                    ob = self._orange_buttons(h, (0.645, 0.735), (0.10, 0.88))
+                    # not found by colour - by the caption. A new tab - only by the caption (its orange may be a paid button)
+                    ob = [] if strict else self._orange_buttons(h, (0.645, 0.735), (0.10, 0.88))
                     if ob:
                         # the same task is still at the top with a button - the game did not let it be collected (bag, overweight...)
                         row = self._row_strip(h, ob[0][1])
@@ -239,7 +251,8 @@ class L2MSectionsMixin:
                         bx, by = ob[0]
                     else:
                         lines = self.words(g, h)
-                        btn = [c for c in self.phrase(lines, ("получить",), exact=True, region=task_reg)
+                        btn = [c for c in self.phrase(lines, ("получить",), exact=True,
+                                                   region=task_reg if not strict else (x, y + hh * 0.15, x + w, y + hh * 0.95))
                                if not re.search(r"получить\s+наград", c[0])]
                         if not btn:
                             break
@@ -271,6 +284,32 @@ class L2MSectionsMixin:
                 if sub >= 3 or getattr(self, "_bag_full", False) or not self._season_subtab(g, h, where):
                     break
         return got
+
+    SEASON_KNOWN = ("сезонный пропуск", "башня испытаний", "памятный миг")
+
+    def _season_tabs_seq(self, g, h, where, seen):
+        """Tabs of the season pass in order: the fixed ones (as recorded 29.11), then EVERY other tab of the top strip that still
+                has a red dot - new ones too (09.12: «Лаборатория Мимира» kept the menu dot lit on 8 of 8 accounts)."""
+        seen.update(self.SEASON_KNOWN)
+        for t in self.SEASON_TABS:
+            seen.add(t or "")
+            yield t
+        for _ in range(4):
+            lines = self.words(g, h, region=(0.0, 0.10, 0.66, 0.18))
+            cand = []
+            for text, ws in lines:
+                name = text.strip().lower()
+                if len(name) < 4 or not ws or any(name.startswith(s) or s.startswith(name) for s in seen if s):
+                    continue
+                x0, y0 = min(q["x"] for q in ws), min(q["y"] for q in ws)
+                x1, y1 = max(q["x"] + q["w"] for q in ws), max(q["y"] + q["h"] for q in ws)
+                if self._dot_near(g, h, (x0, y0, x1, y1), right=90):
+                    cand.append((name, (text, (x0 + x1) / 2, (y0 + y1) / 2)))
+            if not cand:
+                return
+            name, c0 = cand[0]
+            seen.add(name)
+            yield (name, c0)
 
     def _season_subtab(self, g, h, where):
         """Season pass: on the left a column of sub-tab icons (frame 29.11 22:48, "Memorable moment" - there are two). Press the one that

@@ -179,9 +179,34 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
             return f"{g}|{where}|{label}"
         return f"{g}|{where}|точка@{int((x - wx) / w * 20)},{int((y - wy) / hh * 20)}"   # red dot - by place
 
+    # 09.12 (your rule after the patch): new menus may put a red dot next to a purchase for diamonds / keys. A "receive" or
+    # a red-dot press is never made when its row speaks of spending - in every game and even for a learned button
+    # only a PRICE counts (task conditions say «купить в магазине», «потратить 1000 адены» - those are free rewards):
+    SPEND_RX = re.compile(r"за\s*\d[\d\s.,]*\s*(?:\w+\s+)?(?:алмаз|ключ|кристал|рубин)|\bцена\b\s*:?\s*\d|стоимост\w*\s*:?\s*\d")
+
+    def spend_near(self, g, h, x, y):
+        """The text of the button's row if it speaks of spending (price, buy, "for N diamonds/keys"), otherwise ''."""
+        try:
+            wx, wy, _w, hh = self.rect(h)
+            fy = (y - wy) / hh
+            keep = getattr(self, "_last_lines", None)
+            lines = self.words(g, h, region=(0.0, max(0.0, fy - 0.025), 1.0, min(1.0, fy + 0.025)), fast=True)
+            self._last_lines = keep
+        except Stopped:
+            raise
+        except Exception:
+            return ""
+        return next((t for t, _ in lines if self.SPEND_RX.search(t.lower())), "")
+
     def gate(self, g, h, x, y, why, key, kind):
         """Whether it may be pressed. Learned - yes; "never" - no; "self" mode - only learned and a free "receive";
                 learning mode - a question in the app with a snapshot and a mark, wait for the answer."""
+        if kind in ("claim", "dot") and h is not None and getattr(getattr(self, "ctx", None), "ocr", None):
+            sp = self.spend_near(g, h, x, y)
+            if sp:
+                self.log(T("collector.spend_blocked", why=why, t=sp[:80]), level="warn")
+                self.stats.setdefault("notes", []).append(T("collector.spend_blocked_note", why=why, t=sp[:60]))
+                return False
         e = self.mem().get(key)
         if e and e.get("never"):
             return False

@@ -62,6 +62,12 @@ impression.
      login screen → only then window 2. Engine states rf_update / v_update press the same buttons. Purple: update button in place
      of «Играть» by words from l2m game.yaml `purple_update` (no frame of it yet - verify on the next L2M update).
      Check on the next patch day: grep `первое окно просит патч`, `отложено до`.
+   - 09.12 after the patch: 3 of 5 «сбой» runs were manual Stop (the app shows them as failures - the app code is not in
+     this repo, open). 1715 lost: unread gear OK + Esc taught «row 8 = 06aHa» (fixed 7ecb2c4, memory heals itself).
+     Season pass: a new tab «Экспериментальная Лаборатория Мимира» kept the dot on 8/8 - now every top tab with a red dot is
+     visited, an unknown one in strict mode (only buttons read as «Получить»). Spend guard in collector.gate for claim/dot,
+     all games: no press when the row shows a PRICE («за N алмазов/ключей», «цена N», «стоимость N»). Cards/souls: no 30/25
+     caps, open until the search is empty. Known pre-existing failure: tests/test_bag_full.py::test_no_claim_when_full (no ctx).
 2. Stage C: the reverse memory sync to v3 (`autonomo/platform/statesync.py`) stays until ~2026-12-10, then switch it off.
 3. Stage D: delete the transition code (statesync with v3, the 7-day text fallback in `events`), rename old memory files.
 4. Open bugs: RF Brinisbar offline remainder is not read (OCR garbage, agent answers "No"); Vampir anti-cheat error
