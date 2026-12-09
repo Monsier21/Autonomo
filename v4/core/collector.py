@@ -1807,7 +1807,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                         film.stop()
         alln = len(done) + len(fail) + len(notopen) + len(unlearned)
         text = (f"💤 Офлайн-кач · {len(done)}/{alln}" + (" (по расписанию)" if unattended else "")
-                + ("\n\nушли: " + ", ".join(done) if done else "") + ("\n❌ не вышло: " + ", ".join(fail) if fail else "")
+                + self._offline_groups(done, fail)
                 + ("\n🚪 окно не открыто: " + ", ".join(notopen) if notopen else "")
                 + ("\n🎓 не выучено (сначала отправьте вручную и подтвердите 2 раза): " + ", ".join(unlearned)
                    if unlearned else ""))
@@ -1815,6 +1815,17 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         self.offline_last = {"at": time.strftime("%H:%M"),
                              "text": f"ушли {len(done)} из {alln}" + (" (расписание)" if unattended else "")}
         return len(done), alln, text.replace("\n", "; ")
+
+    def _offline_groups(self, done, fail):
+        """Owner 09.12: "RF - Brinisbar✅, Hanniba✅" per game, a failed window is ❌ (names come as "<TITLE> <nick>")."""
+        marks = [(x, "✅") for x in done] + [(x, "❌") for x in fail]
+        out = []
+        for g in GAMES_ORDER:
+            pre = TITLE[g] + " "
+            items = [f"{x[len(pre):]}{m}" for x, m in marks if x.startswith(pre)]
+            if items:
+                out.append(f"{TITLE[g]} - " + ", ".join(items))
+        return ("\n\n" + "\n\n".join(out)) if out else ""
 
     def run(self, only=None, picks=None, force=False):
         """only = (game, skill, nick) - check one skill on one window (tray "Check a skill on one window").

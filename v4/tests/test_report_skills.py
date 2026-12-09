@@ -23,3 +23,9 @@ def test_skills_line_empty_when_nothing_applied():
 def test_label_emoji_map():
     E = Collector.SKILL_EMOJI
     assert E["почта"] == "📩" and E["бонусы"] == E["событие"] == "🏆" and E["рынок"] == E["аукцион"] == "⚖️"
+
+
+def test_offline_groups_per_game_with_marks():
+    c = _c()
+    t = c._offline_groups(["RF Brinisbar", "L2M Муха"], ["L2M Brinisbar"])
+    assert t == "\n\nRF - Brinisbar✅\n\nL2M - Муха✅, Brinisbar❌"
