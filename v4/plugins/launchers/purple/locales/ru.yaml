@@ -63,3 +63,6 @@ launchers.purple.second_try: {t: " (вторая попытка)", codes: ["gues
 launchers.purple.unknown_account: " (ещё не знаю, чей это аккаунт)"
 launchers.purple.launcher.launch_l2m_ok_unread: "запуск L2M: кнопку OK в шестерёнке не прочитал - закрываю Esc, ничего не нажимаю"
 launchers.purple.launcher.launch_l2m_window_missing: "запуск L2M: окно Purple не найдено"
+launchers.purple.ok_by_memory: "запуск L2M: OK в шестерёнке не прочитан - жму по прошлому месту"
+launchers.purple.rows_same_nick: "запуск L2M: {v} запомнен(ы) в двух строках шестерёнки - проверяю эти строки заново"
+launchers.purple.choice_not_applied: "запуск L2M: «{tag}» не применилась (у кнопки всё ещё {v}) - выбираю строку ещё раз"

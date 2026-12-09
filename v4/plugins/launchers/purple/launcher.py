@@ -474,11 +474,19 @@ class PurpleMixin:
             return
         b = next(((sx, sy) for t, sx, sy in self._pu_lines(ph, 380, 40, 560, 760)
                   if t.strip().replace("0", "о") in ("ок", "ok", "оk")), None)
+        wx, wy, _w, _h = self.win.rect(ph)
+        if b:
+            self._pu_ok_rel = (b[0] - wx, b[1] - wy)              # where OK was last read (for a frame where it is not read)
+        elif getattr(self, "_pu_ok_rel", None):
+            # 09.12 09:22: OK was not read, Esc CANCELLED the choice - the agent then took the old nick for the new row
+            b = (wx + self._pu_ok_rel[0], wy + self._pu_ok_rel[1])
+            self.log(T("launchers.purple.ok_by_memory"))
         if b and self._front(ph):
             self.inp.click(b[0], b[1], hover=True, after=0)
-        else:
-            self.log(T("launchers.purple.launcher.launch_l2m_ok_unread"), level="warn")
-            self._pu_escape()
+            return True
+        self.log(T("launchers.purple.launcher.launch_l2m_ok_unread"), level="warn")
+        self._pu_escape()
+        return False
 
     def _pu_ok_sure(self, ph, tries=3):
         """OK in the gear and make sure the window closed: under load Purple sometimes "eats" the click,
@@ -486,7 +494,8 @@ class PurpleMixin:
         for _ in range(tries):
             if not self._pu_gear_open(ph):
                 return True
-            self._pu_ok(ph)
+            if not self._pu_ok(ph):
+                return False                          # closed by Esc: the choice is NOT applied (select_row tries again)
             t = time.time()
             while time.time() - t < 5:
                 self.log.sleep(0.6)
@@ -809,6 +818,7 @@ class PurpleMixin:
                 if self.pu_login_prompt(ph):
                     self.pu_dismiss_login(ph, "")
                 tried = set()
+                retried = set()
                 found = False
                 for _step in range(10):
                     self.win.activate(ph)
@@ -826,6 +836,11 @@ class PurpleMixin:
                         if not known and label:
                             known = self._app_nick(label, names)
                         who.append((known, label, sig))
+                    # 09.12: one nick learned for two rows (a wrong lesson) - neither row is trusted, both are checked anew
+                    dup = {k for k in (w[0] for w in who) if k and sum(1 for w in who if w[0] == k) > 1}
+                    if dup:
+                        self.log(T("launchers.purple.rows_same_nick", v=", ".join(sorted(dup))), level="warn")
+                        who = [("" if w[0] in dup else w[0], w[1], w[2]) for w in who]
                     order = sorted(range(len(rows)), key=lambda j: (
                         0 if who[j][0] == nick else 1 if not who[j][0] else 2))
                     order = [j for j in order if (who[j][2] or str(j)) not in tried]
@@ -841,6 +856,14 @@ class PurpleMixin:
                     if not ok:
                         continue
                     cn, raw_name = self._pu_wait_name(ph, names, prev if getattr(self, "_pu_changed", True) else "")
+                    if getattr(self, "_pu_changed", True) and prev and cn == prev and known != prev:
+                        # another row was chosen, but the nick at the button did not change: the choice was not applied -
+                        # do not learn "this row is <prev>" and try the same row again (09.12: 1715 was lost this way)
+                        self.log(T("launchers.purple.choice_not_applied", tag=tag, v=prev), level="warn")
+                        if (sig or str(i)) not in retried:
+                            retried.add(sig or str(i))
+                            tried.discard(sig or str(i))
+                        continue
                     if cn and sig:
                         self._emap_store(emap, sig, cn, label)
                     if cn == nick or (not cn and known == nick):

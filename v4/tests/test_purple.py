@@ -46,7 +46,7 @@ def test_select_row_unchecks_old_checks_new_and_rechecks():
         clicks.append((x, y))
         state[YS.index(y)] = not state[YS.index(y)]
     L.inp = type("I", (), {"click": staticmethod(click)})()
-    L._pu_ok = lambda ph: clicks.append("ok")
+    L._pu_ok = lambda ph: clicks.append("ok") or True
     L._pu_gear_open = lambda ph: "ok" not in clicks
     L.pu_cancel_danger = lambda ph: False
     ok, total = L.pu_select_row(1, 2)
@@ -73,7 +73,7 @@ def test_select_row_retries_when_purple_lags():
             return
         state[j] = not state[j]
     L.inp = type("I", (), {"click": staticmethod(click)})()
-    L._pu_ok = lambda ph: oks.append(1)
+    L._pu_ok = lambda ph: oks.append(1) or True
     L._pu_gear_open = lambda ph: not oks
     L.pu_cancel_danger = lambda ph: False
     L._pu_escape = lambda: None
@@ -221,7 +221,7 @@ def test_row_signature_real_dialog():
 def test_ok_swallowed_is_pressed_again_until_gear_closes():
     L = _launcher(None, lambda: [], [])
     oks = []
-    L._pu_ok = lambda ph: oks.append(1)
+    L._pu_ok = lambda ph: oks.append(1) or True
     L._pu_gear_open = lambda ph: len(oks) < 2          # первый OK Purple «съел»
     assert L._pu_ok_sure(1) and len(oks) == 2
 
@@ -366,3 +366,94 @@ def test_purple_memory_files_in_agent_root():
     L = _launcher(None, lambda: [], [])
     assert os.path.normcase(L._pu_emap_path()) == os.path.normcase(os.path.join(root, "purple_accounts.json"))
     assert os.path.normcase(L._pu_rowmap_path()) == os.path.normcase(os.path.join(root, "purple_rows.json"))
+
+
+def test_ok_unread_esc_is_not_a_choice():
+    """09.12 09:22: OK не прочитан, окно закрыто Esc - выбор НЕ применён, это не успех."""
+    L = _launcher(None, lambda: [], [])
+    L._pu_ok = lambda ph: False
+    L._pu_gear_open = lambda ph: True
+    assert L._pu_ok_sure(1) is False
+
+
+def test_ok_pressed_at_last_known_place_when_not_read():
+    clicks, frames = [], [[{"text": "OK", "x": 300, "y": 600, "w": 40, "h": 20}], []]
+    L = _launcher(None, lambda: frames.pop(0) if frames else [], clicks)
+    L.pu_danger = lambda ph: ""
+    L._pu_gear_open = lambda ph: True
+    L._front = lambda h: True
+    L.grab = lambda: type("S", (), {"pil": lambda self, *a: None})()
+    assert L._pu_ok(1) and L._pu_ok(1)
+    assert len(clicks) == 2 and clicks[0] == clicks[1]          # второй раз - по запомненному месту, без Esc
+
+
+def _gear_case(tmp_path, monkeypatch, swallow_first=False, emap_seed=None):
+    accounts = [("mage", "Отто"), ("fo", "Лушпайка"), ("di", "Lakemoredi"), ("ar", "Thyone"), ("ho", "Hanniba"),
+                ("sh", "Brinisbar"), ("mo", "06aHa"), ("co", "1715")]
+    st = {"sel": "mo", "windows": ["Отто", "06aHa"], "launched": [], "swallow": swallow_first}
+    L = _launcher(None, lambda: [], [])
+    L.l2m_order = ORDER
+    L.find_launcher = lambda *a: 1
+    L.win = type("W", (), {"rect": staticmethod(lambda h: (726, 349, 1266, 820)), "activate": staticmethod(lambda h: None),
+                           "is_min": staticmethod(lambda h: False), "is_max": staticmethod(lambda h: False),
+                           "move": staticmethod(lambda *a: None)})()
+    L.pu_is_profile = lambda ph, n: True
+    L.pu_main_running = lambda ph, raw: True
+    L.pu_login_prompt = lambda ph: False
+    L.pu_state = lambda ph: ("multi", True)
+    L.pu_panel_open = lambda ph: True
+    L.pu_open_panel = lambda ph: True
+    L._pu_gear = lambda ph: True
+    L._pu_close_gear = lambda ph: True
+    L.grab = lambda: None
+    L.log.shot = lambda *a: None
+    L.log.check_stop = lambda: None
+    L.notify = lambda t: None
+    L.say = lambda t: None
+    monkeypatch.setattr(Launchers, "_pu_emap_path", lambda self: str(tmp_path / "emails.json"))
+    import hashlib
+    sig = lambda k: hashlib.sha384(k.encode()).hexdigest()
+    if emap_seed:
+        import json
+        json.dump({sig(k): {"nick": n, "label": ""} for k, n in emap_seed.items()},
+                  open(tmp_path / "emails.json", "w", encoding="utf-8"))
+    L._pu_rows = lambda ph: [(600 + 52 * j, k == st["sel"], "", sig(k)) for j, (k, _) in enumerate(accounts)]
+
+    def select(ph, i):
+        L._pu_changed = True
+        if st["swallow"]:
+            st["swallow"] = False                                # OK не прочитан, Esc - выбор не применился
+            return True, len(accounts)
+        st["sel"] = accounts[i][0]
+        return True, len(accounts)
+    L.pu_select_row = select
+    L._pu_panel_name = lambda ph: dict(accounts)[st["sel"]]
+
+    def launch(ph, raw, nick):
+        st["launched"].append(nick)
+        st["windows"].append(nick)
+        return True
+    L.launch_selected = launch
+    raw = lambda: list(range(len(st["windows"])))
+    nick_of = lambda h: st["windows"][h]
+    return L, st, raw, nick_of, sig
+
+
+def test_choice_not_applied_does_not_lose_the_account(tmp_path, monkeypatch):
+    """09.12: строку 1715 выбрали, OK не прошёл - кнопка показывала 06aHa. Раньше: «строка 8 - это 06aHa», 1715 не найден."""
+    L, st, raw, nick_of, sig = _gear_case(tmp_path, monkeypatch, swallow_first=True, emap_seed={"co": "1715", "mo": "06aHa"})
+    assert L.launch_l2m_profile2(raw, ["1715"], nick_of)
+    assert st["launched"] == ["1715"]
+    import json
+    learned = json.load(open(tmp_path / "emails.json", encoding="utf-8"))
+    assert learned[sig("co")]["nick"] == "1715"                  # неверный урок не записан
+
+
+def test_same_nick_in_two_rows_is_rechecked(tmp_path, monkeypatch):
+    """Память после 09.12: строки mo и co обе «06aHa» - 1715 всё равно находится и память исправляется."""
+    L, st, raw, nick_of, sig = _gear_case(tmp_path, monkeypatch, emap_seed={"co": "06aHa", "mo": "06aHa", "mage": "Отто"})
+    assert L.launch_l2m_profile2(raw, ["1715"], nick_of)
+    assert st["launched"] == ["1715"]
+    import json
+    learned = json.load(open(tmp_path / "emails.json", encoding="utf-8"))
+    assert learned[sig("co")]["nick"] == "1715"
