@@ -68,6 +68,9 @@ impression.
      visited, an unknown one in strict mode (only buttons read as «Получить»). Spend guard in collector.gate for claim/dot,
      all games: no press when the row shows a PRICE («за N алмазов/ключей», «цена N», «стоимость N»). Cards/souls: no 30/25
      caps, open until the search is empty. Known pre-existing failure: tests/test_bag_full.py::test_no_claim_when_full (no ctx).
+   - 11:22 regression fixed (3140b07): the new-tab mode searched «Получить» over the whole window and pressed the reward track
+     (Обычный/Премиум) 15 times. Now task «Получить» only in the task column, a dead press at the same place stops.
+     App: «остановлено вручную» shows «⏹ остановлен вами» and is not counted as a failure (app/frontend AgentPage.jsx).
 2. Stage C: the reverse memory sync to v3 (`autonomo/platform/statesync.py`) stays until ~2026-12-10, then switch it off.
 3. Stage D: delete the transition code (statesync with v3, the 7-day text fallback in `events`), rename old memory files.
 4. Open bugs: RF Brinisbar offline remainder is not read (OCR garbage, agent answers "No"); Vampir anti-cheat error
