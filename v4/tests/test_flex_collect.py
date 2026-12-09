@@ -140,7 +140,7 @@ def test_mail_einhasad_question_every_press_stops_after_two():
     c.handle_popup = lambda *a, **k: (len(asked) < len(clicks)) and not asked.append(1)
     c.claim_all_button("l2m", 1, "L2M «почта»", "почта")
     assert len(clicks) <= 2, clicks
-    assert "7 писем ждут" in c.stats["notes"][0] and c._mail_einhasad
+    assert not c.stats.get("notes") and c._mail_einhasad     # owner 09.12: no Telegram note
 
 
 def test_mail_einhasad_with_unread_count_stops_too():

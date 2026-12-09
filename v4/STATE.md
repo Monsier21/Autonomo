@@ -14,5 +14,5 @@ Queue:
 3. Stage D: remove transition code (statesync, 7-day text fallback in events), rename old memory files.
 4. Bugs: RF Brinisbar offline remainder OCR; Vampir anti-cheat E019101A; Russian strings via variables.
 5. Publication: secrets to env, demo plugin, README/CI, blurred nicks.
-Owner 09.12: L2M mail "18 letters not taken" (Einhasad energy full) and "slower than usual" warnings = NORM, not a bug; do not change mail.
+Owner 09.12: L2M mail "18 letters not taken" (Einhasad energy full) and "slower than usual" warnings = NORM, not a bug; do not change mail. Its Telegram notes/warns are removed (plugins/l2m/sections.py logs info only); needs agent deploy.
 Known failing test: tests/test_bag_full.py::test_no_claim_when_full.

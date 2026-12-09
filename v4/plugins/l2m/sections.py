@@ -40,19 +40,16 @@ class L2MSectionsMixin:
             if ein >= 2 and (n is None or first_n is None or n >= first_n):
                 left = n if n is not None else first_n
                 self._mail_einhasad = True
-                self.log(T("l2m.sections.mail_einhasad_full", where=where, n=left if left is not None else "?"), level="warn")
-                self.stats.setdefault("notes", []).append(
-                    T("l2m.sections.mail_einhasad_full_note", g=TITLE[g], n=left if left is not None else "?"))
+                # 09.12 owner: mail leftovers are the norm - log only, no Telegram note / warning
+                self.log(T("l2m.sections.mail_einhasad_full", where=where, n=left if left is not None else "?"))
                 break
             # 09.12 06aHa: «Эйнхасад переполнена» -> OK after every press, yet 7 letters stayed (7 presses). The count after
             # the question is what matters: the same number twice in a row - these letters are not taken
             if presses and n is not None and n == last_n:
                 idle += 1                                # pressed (with or without the question), the same number of letters
                 if idle >= 2:
-                    self.log(T("l2m.sections.collector_receive_all_collects_nothing", where=where, n=n),
-                             level="warn")
-                    self.stats.setdefault("notes", []).append(
-                        f"{TITLE[g]} почта: осталось {n} писем, которые не забираются - посмотрите (лишнее можно удалить)")
+                    # 09.12 owner: the leftover is the norm - log only (info), no Telegram note / warning
+                    self.log(T("l2m.sections.collector_receive_all_collects_nothing", where=where, n=n))
                     break
             elif n is not None:
                 idle = 0                                 # an unread count is no news - it does not reset the count
