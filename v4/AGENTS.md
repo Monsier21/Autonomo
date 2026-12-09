@@ -68,6 +68,8 @@ impression.
      visited, an unknown one in strict mode (only buttons read as «Получить»). Spend guard in collector.gate for claim/dot,
      all games: no press when the row shows a PRICE («за N алмазов/ключей», «цена N», «стоимость N»). Cards/souls: no 30/25
      caps, open until the search is empty. Known pre-existing failure: tests/test_bag_full.py::test_no_claim_when_full (no ctx).
+   - Offline mark removed when the window of an "offline" account is open 2 min while the agent is quiet (07:48 RF crash
+     marked "closed by you"; manual relaunch kept the mark: app «💤1», diamond run skipped the account).
    - Summon speed-up: quick presses on summon screens, «Повтор» price row checked once per batch (strip still checks SPEND_RX
      every step); mail stops after 2 presses with the same letter count even with the Einhasad question.
    - 11:22 regression fixed (3140b07): the new-tab mode searched «Получить» over the whole window and pressed the reward track

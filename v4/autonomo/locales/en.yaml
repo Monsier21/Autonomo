@@ -336,6 +336,7 @@ offline.offline_farming_observation_error: "offline farming: observation error (
 offline.offline_farming_the_offline_reserve: "offline farming: {v} {name} - the offline reserve in the game window is {v2} h {v3} min"
 offline.offline_farming_the_offline_window: "offline farming: the offline window was not read ({e!r}; {v})"
 offline.offline_farming_the_window_disappeared: "offline farming: {v} {nick} - the window disappeared while you were away from the PC (a crash?)"
+offline.window_back_mark_removed: "offline farming: {v} {nick} - the window is open again, removed the \"offline\" mark"
 offline.offline_farming_the_window_is: "offline farming: {v} {nick} - the window is set up, removed the \"offline ended\" mark"
 offline.offline_farming_you_answered_this: "offline farming: {v} {v2} - you answered \"this is a crash\", opening"
 offline.offline_until_you_closed_the: "💤 {v} {nick} · offline until {v2}\nyou closed the window; if it is a crash - \"Open again\" in the app"

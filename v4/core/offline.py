@@ -46,6 +46,7 @@ class OfflineWatch:
         self.busy_end = 0.0
         self.cleared = {}                   # (g, nick) -> when the "offline ended" mark was removed
         self.lost = {}                      # (g, nick) -> when the window vanished while the agent was busy
+        self.back_on = {}                   # (g, nick) -> since when the window of an "offline" account is open again
 
     # ---------- is the account's window there ----------
     def present(self, g, nick, slot):
@@ -216,6 +217,19 @@ class OfflineWatch:
         off_now = set()
         for g, nick, slot in self.accounts():
             if self.reg.is_off(g, nick):
+                # 09.12: RF windows fell at 07:48 (you were at the PC -> "closed by you", offline until 15:48), then you / the app
+                # launched them again - the mark stayed: the app showed «💤1» for an open window, the diamond run skipped the
+                # account ("no window on purpose"). A window that is open for 2 min while the agent is quiet = the account is online
+                if quiet_agent and self.present(g, nick, slot) is True:
+                    t_on = self.back_on.setdefault((g, nick), now)
+                    if now - t_on >= 120:
+                        self.back_on.pop((g, nick), None)
+                        self.reg.set_offline(g, nick, None)
+                        self.seen[(g, nick)] = True
+                        self.log(T("offline.window_back_mark_removed", v=self.r.short(g), nick=nick))
+                        continue
+                else:
+                    self.back_on.pop((g, nick), None)
                 off_now.add((g, nick))
                 continue
             p = self.present(g, nick, slot)

@@ -162,3 +162,34 @@ def test_ended_mark_cleared_when_window_started_by_user(tmp_path):
     assert len(clears()) == 1
     w.tick()
     assert len(clears()) == 1                                # не чаще раза в 10 минут
+
+
+def test_offline_mark_removed_when_window_open_again(tmp_path, monkeypatch):
+    """09.12: RF окна упали в 07:48 при вас -> «закрыто вами», офлайн до 15:48; окна запустили снова, а отметка осталась
+    (в приложении «💤1» при открытом окне, сбор алмазов пропустил аккаунт). Окно открыто 2 мин при тихом агенте - снять."""
+    clock = [time.time()]
+    monkeypatch.setattr(time, "time", lambda: clock[0])
+    titles = {1: ("l2m", "Лушпайка")}
+    w, r, _, _ = _watch(tmp_path, titles)
+    w.busy_end = clock[0] - 600
+    r.refresh = lambda *a, **k: None                       # заглушка сервера не хранит отметку - не перечитываем
+    r.set_offline("l2m", "Лушпайка", 8, "окно закрыто вами")
+    w.tick()
+    assert r.is_off("l2m", "Лушпайка")                      # сразу не снимаем
+    clock[0] += 130
+    w.tick()
+    assert not r.is_off("l2m", "Лушпайка")
+
+
+def test_offline_mark_kept_while_agent_opens_window_itself(tmp_path, monkeypatch):
+    """Агент сам открывает окно офлайн-аккаунта (прочитать запас) - пока он занят, отметку не трогаем."""
+    clock = [time.time()]
+    monkeypatch.setattr(time, "time", lambda: clock[0])
+    titles = {1: ("l2m", "Лушпайка")}
+    w, r, _, _ = _watch(tmp_path, titles, busy="collect")
+    r.refresh = lambda *a, **k: None                       # заглушка сервера не хранит отметку - не перечитываем
+    r.set_offline("l2m", "Лушпайка", 8, "отправлено агентом")
+    w.tick()
+    clock[0] += 300
+    w.tick()
+    assert r.is_off("l2m", "Лушпайка")

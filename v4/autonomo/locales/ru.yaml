@@ -336,6 +336,7 @@ offline.offline_farming_observation_error: "офлайн-кач: ошибка н
 offline.offline_farming_the_offline_reserve: "офлайн-кач: {v} {name} - в окне игры запас офлайна {v2} ч {v3} мин"
 offline.offline_farming_the_offline_window: "офлайн-кач: окно офлайна не прочитано ({e!r}; {v})"
 offline.offline_farming_the_window_disappeared: "офлайн-кач: {v} {nick} - окно пропало, пока вас не было за ПК (вылет?)"
+offline.window_back_mark_removed: "офлайн-кач: {v} {nick} - окно снова открыто, отметку «в офлайне» снял"
 offline.offline_farming_the_window_is: "офлайн-кач: {v} {nick} - окно заведено, отметку «офлайн кончился» снял"
 offline.offline_farming_you_answered_this: "офлайн-кач: {v} {v2} - вы ответили «это вылет», открываю"
 offline.offline_until_you_closed_the: "💤 {v} {nick} · офлайн до {v2}\nвы закрыли окно; если это вылет - «Открыть снова» в приложении"
