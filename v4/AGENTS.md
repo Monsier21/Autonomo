@@ -68,6 +68,8 @@ impression.
      visited, an unknown one in strict mode (only buttons read as «Получить»). Spend guard in collector.gate for claim/dot,
      all games: no press when the row shows a PRICE («за N алмазов/ключей», «цена N», «стоимость N»). Cards/souls: no 30/25
      caps, open until the search is empty. Known pre-existing failure: tests/test_bag_full.py::test_no_claim_when_full (no ctx).
+   - Summon loop: bottom strip read without calm wait, 0.4 s poll, animation taps by their own clock (~2 s, ~4 s).
+     Most of a summon is the game itself (loading «Поиск информации», reveal) - ~3 s a press is the floor.
    - Mail: Einhasad question twice and not fewer letters - stop, note, no second visit (_mail_einhasad).
    - VRAM gate need is per game from real measurements (vram_took.json, 1.6x typical + 300, never above min_free);
      a confirmed gear nick is removed from other rows.

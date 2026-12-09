@@ -94,3 +94,19 @@ def test_purple_main_in_offline_does_not_block_gear_accounts():
     lc.main_off = lambda: True
     lc.lclick = lambda *a, **k: (_ for _ in ()).throw(AssertionError("основной в офлайне нельзя запускать"))
     assert lc.pu_main_running(1, lambda: [], timeout=5) is True
+
+
+def test_summon_animation_taps_by_its_own_clock(monkeypatch):
+    """09.12: после «Повтор» новая анимация считается заново: тапы примерно через 2 и 4 с, не сразу."""
+    clock = [1000.0]
+    monkeypatch.setattr(time, "time", lambda: clock[0])
+    frames = [[W("Повтор", 500, 760)]] + [[]] * 40 + [[W("Выход", 500, 760)]]
+    c = _col(clock, lambda: frames.pop(0) if len(frames) > 1 else frames[0])
+    c.key = lambda *a: "k"
+    c._bag_wait = lambda *a, **k: True
+    t_press = []
+    orig = c.click
+    c.click = lambda x, y, why, *a, **k: (t_press.append((round(clock[0] - 1000.0, 1), why)), orig(x, y, why))[1]
+    assert c._cards_result("l2m", 1, "Муха") is True
+    taps = [t for t, why in t_press if "тап" in why]
+    assert len(taps) == 2 and 1.5 <= taps[0] <= 3 and taps[1] >= 3.5, t_press

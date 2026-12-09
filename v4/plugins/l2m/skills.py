@@ -231,11 +231,14 @@ class L2MMixin:
         empty_t0 = None                                      # since when there have been no buttons (patience - by time)
         bag_seen = 0
         rep_key = None                                       # the «Повтор» row was checked for a price on the first press
+        taps = 0                                             # taps to skip the animation on this screen
         # 09.12: «Повтор» ×9 used up the old 25 steps and the batch "failed". Each «Повтор» opens the next batch of the same
         # cards - as many as there are; stop on a price (above), when the game says there are none, or on a hang guard
         for _ in range(TUNING.get("summon_steps_max", 800)):
             self.log.check_stop()
-            lines = self.words(g, h, region=(0.0, 0.84, 1.0, 1.0))
+            # 09.12 (1715: 7 batches 334 s, ~100 presses): the buttons here are a still strip at the bottom while the cards
+            # animate above - waiting for a calm frame before each read cost ~18 s per window; read the strip at once
+            lines = self.words(g, h, region=(0.0, 0.84, 1.0, 1.0), fast=True)
             t = self.full_text(lines)
             if any(k in t for k in ("алмаз", "купить", "приобрести", "грн", "uah")) or self.SPEND_RX.search(t):
                 c = self.phrase(lines, CANCEL, exact=True)
@@ -259,7 +262,7 @@ class L2MMixin:
                 if not ok:
                     return False                             # refused (a price next to it): no blind repeats
                 rep_key = self.key(g, h, "открытие карт", "повтор", cx, rep[0][2])
-                empty = 0
+                empty, empty_t0, taps = 0, None, 0          # a new animation - its own clock
                 continue
             for ph, lab in ((("показать все", "показа"), "показать все"),
                             (("перейти к результату", "перейти", "результату"), "перейти к результату")):
@@ -283,7 +286,7 @@ class L2MMixin:
                 if ox and abs(ox - (x + w * 0.5)) < w * 0.12:
                     self.click(ox, y + hh * 0.905, f"L2M {nick}: оранжевая кнопка внизу (надпись не прочиталась)", g, h,
                                "открытие карт", "оранжевая кнопка призыва", "nav")
-                    empty = 0
+                    empty, empty_t0, taps = 0, None, 0
                     continue
                 # 06.12 [account]: after a batch the bag is on screen again (without "Exit") - "All NNN/128": the batch is open
                 full_t = self.full_text(self.words(g, h, region=(0.55, 0.0, 1.0, 0.2), fast=True))
@@ -297,7 +300,8 @@ class L2MMixin:
                     bag_seen = 0
                 empty += 1                                   # animation - no buttons yet
                 empty_t0 = empty_t0 or time.time()
-                if empty in (2, 4):                          # as in your recording: tap at the bottom centre - skip the animation
+                if taps < 2 and time.time() - empty_t0 >= 2 * (taps + 1):   # as in your recording: tap at the bottom
+                    taps += 1                                # centre ~2 s and ~4 s into the animation - skip it
                     self.click(x + w * 0.48, y + hh * 0.905, f"L2M {nick}: тап - промотать анимацию призыва", g, h,
                                "открытие карт", "тап анимация", "nav")
                     continue
@@ -309,10 +313,11 @@ class L2MMixin:
                         if isinstance(e_, Stopped):
                             raise
                     return False
-                self.log.sleep(1.0)
+                self.log.sleep(0.4)                          # the button is caught ~0.3 s sooner (was 1 s: 71 s per window)
                 continue
             empty = 0
             empty_t0 = None
+            taps = 0
         return False
     @staticmethod
     def _slot_pt(k):
