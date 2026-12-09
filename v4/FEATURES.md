@@ -1,4 +1,4 @@
-# Agent v3 feature map
+# Agent v4 feature map
 
 **Why.** The same thing (a nick, window sleep, waiting, a "done" mark) is needed by several runs. Before, each had
 its own copy, and a fix in one place broke another. Now such things live in `core/shared.py`, and this file says

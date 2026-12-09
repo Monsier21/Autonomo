@@ -1,15 +1,21 @@
-# Autonomo / game agent: rules for every session
+# Autonomo (game agent)
+Start: read `v4/STATE.md` only. Other docs on demand:
+- `v4/FEATURES.md` before touching `v4/core/` or `v4/autonomo/platform/` (check RF, Vampir, L2M)
+- `v4/LESSONS.md` before game-skill changes
+- `v4/AGENTS.md` for agents, deploy, traps
+- `v4/reports/OPEN_ISSUES.md` when choosing the next task
+End of task: rewrite `v4/STATE.md` (<=1500 chars, done items removed, history in git).
+STATE.md rules: re-read it right before writing and change only your own lines (other threads write it too); delete a pending check once a run confirmed it; commit STATE.md together with the fix.
 
-At the start of each task read `v4/AGENTS.md`, section "Current state (v4)": state, queue, traps.
-At the end of a task update that section (state and queue only; history stays in git).
+Owner's rules:
+- Answer briefly, in Russian.
+- Shell commands for the owner: one per code block, numbered, with expected result.
+- Never delete/overwrite owner's files; move to `to-delete` (he empties it).
+- Root cause by log numbers first, not piecemeal patches. Chronic issues before new features.
+- Run only tests relevant to the change.
+- No raw logs in chat: count and summarize; use `log-analyst` / `reviewer` agents.
+- Before a task recommend the model: Opus for planning/root cause, Sonnet for mechanical work.
+- Ask clarifying questions before coding an open task.
 
-## Owner's rules
-- Answer briefly and to the point, in Russian.
-- Shell commands for the owner: one per separate code block, numbered, with the expected result.
-- Never delete or overwrite the owner's files without asking. Files that are no longer needed are moved to a `to-delete` folder; the owner empties it himself.
-- On failures find the global root cause first (by numbers from the logs), not piecemeal patches of single steps. Shared code (`v4/core/`, `v4/autonomo/platform/`) is changed only after checking all scenarios (RF, Vampir, L2M; see `v4/FEATURES.md`).
-- Chronic issues first (`v4/reports/OPEN_ISSUES.md`), then new features.
-- Run only the tests relevant to the change, not the whole suite every time.
-- Do not print raw logs into the chat: count, group, report the conclusion. Use the subagents in `.claude/agents` (`log-analyst`, `reviewer`) for big logs and for a fresh-eyes review.
-- Before each new task recommend the model: Opus for planning and root-cause work, Sonnet for mechanical work by an agreed plan.
-- Ask clarifying questions before starting code when the task is open.
+Subagents (`.claude/agents`, local Claude Code only): `log-analyst` (run analysis), `test-runner` (run named tests, failures only), `reviewer` (pass it `git diff --stat` + file paths). Fix flow: root cause (Opus) -> plan -> fix + test (Sonnet) -> test-runner -> reviewer -> deploy on owner's go.
+No subagents (cloud thread)? Read logs only via grep with counts and line slices of one run; before deploy walk through the reviewer checklist yourself.

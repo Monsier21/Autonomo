@@ -1,0 +1,18 @@
+# State (v4) - updated 2026-12-09
+Prod: v4/agent.py; app v4/app (Docker game-tracker). v3 frozen (tag v3-stable-20261207). Morning task "GameLauncher v4 AGENT". Stop key: Pause/Break.
+Deploy: commit, then write v4/deploy_request.json ({"backend":false,"frontend":false,"agent":true,"reason":"..."}); last good: .deploy/agent_good.
+
+Pending checks (grep v4/agent_log.txt):
+- click guard: `клик не отправлен` (frequent = legit window blocked)
+- bag after summon: `сумки нет на экране`
+- patch day: `первое окно просит патч`, `отложено до`; Purple update button unverified
+- priorities: `ресурсы: окон игр`, no `не дала изменить`
+
+Queue:
+1. Chronic from reports/OPEN_ISSUES.md (L2M mail 18 letters, slower window 162 s vs 110 s).
+2. Stage C: switch off v3 statesync (autonomo/platform/statesync.py) after 2026-12-10.
+3. Stage D: remove transition code (statesync, 7-day text fallback in events), rename old memory files.
+4. Bugs: RF Brinisbar offline remainder OCR; Vampir anti-cheat E019101A; Russian strings via variables.
+5. Publication: secrets to env, demo plugin, README/CI, blurred nicks.
+Known failing test: tests/test_bag_full.py::test_no_claim_when_full.
+Details of old queue items: git history / to-delete/tokens_backup_20261209/AGENTS.md.old
