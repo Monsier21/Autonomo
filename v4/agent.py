@@ -249,7 +249,15 @@ class Agent:
 
     URGENT_MARKS = ("⚠️", "❌", "🛑")
 
+    BUNDLE_KEYS = ("Полный цикл", "Сбор наград", "Алмазы ·", "Офлайн-кач")
+
     def notify(self, text, photo=None):
+        # 10.12: the reports of one run (cycle, collection, diamonds) go as ONE message, sent when the run ends
+        if getattr(self, "_bundle", None) is not None and text.split("\n", 1)[0] and any(k in text.split("\n", 1)[0] for k in self.BUNDLE_KEYS):
+            self._bundle.append(text)
+            if photo:
+                self._bundle_photo = photo
+            return
         # quiet hours: non-critical (not ⚠️/❌) goes to the morning summary instead of waking you by phone
         if self.quiet_now() and not text.lstrip().startswith(self.URGENT_MARKS) and getattr(self, "secretary", None):
             q = self.secretary.st["queue"]
@@ -399,16 +407,16 @@ class Agent:
     def _notify_diamonds(self, ready, total):
         dl = getattr(self.runner, "diamond_lines", [])
         head = [f"{'💎' if ready == total else '⚠️'} Алмазы · {ready}/{total}", ""] + dl
-        tot = self.api.diamond_totals()
-        if tot:
-            fmt = lambda v: f"{v:,.2f}".rstrip("0").rstrip(".").replace(",", " ").replace(".", ",")
-            head += ["", "💰 итого → чистыми"]
-            for t in tot:
-                head.append(f"{t['game']}: {fmt(t['gross'])} → {fmt(t['net'])}")
-                sv = t.get("servers") or []
-                if len(sv) > 1:                       # a game with several servers - each server's result separately
-                    head += [f"   {x['server']}: {fmt(x['gross'])} → {fmt(x['net'])}" for x in sv]
         self.notify("\n".join(head))
+
+    def _flush_bundle(self):
+        """The run is over: everything collected into the bundle goes out as one message (urgent parts first)."""
+        parts, photo = getattr(self, "_bundle", None) or [], getattr(self, "_bundle_photo", None)
+        self._bundle, self._bundle_photo = None, None
+        if not parts:
+            return
+        parts.sort(key=lambda t: 0 if t.lstrip().startswith(self.URGENT_MARKS) else 1)
+        self.notify("\n\n━━━━━━━━\n\n".join(parts), photo)
 
     def diamonds_app(self, what, sent=0, total=0):
         """"Update diamonds" button in the app: "in progress" at the start and the result at the end (v1 used to do this)."""
@@ -481,6 +489,7 @@ class Agent:
             ok, summary = False, ""
             rid = self.api.run_start(kind, source)
             self.log.run_id = rid
+            self._bundle, self._bundle_photo = [], None
             try:                                       # step journal: its own folder for each run (and for the full cycle)
                 from core import steplog
                 if steplog.INSTANCE is not None:
@@ -572,6 +581,7 @@ class Agent:
                 self.log(T("agent.agent_error", tb=traceback.format_exc()), level="error")
                 self._finish(rid, t_run, False, summary)
             finally:
+                self._flush_bundle()
                 if getattr(self.runner, "launch_lost", False):     # closing the launcher took the windows down - bring them back up
                     self.runner.launch_lost = False
                     self.submit("check", "после закрытия лаунчера")

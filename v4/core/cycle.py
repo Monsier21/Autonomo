@@ -1146,8 +1146,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 parts.append(f"{nick} {fmt(n)} {sgn(d)}{warn}")
             rt = self._net_ratio_for(ratios, g)
             net = f" → чистыми {f'{tot * rt:.2f}'.rstrip('0').rstrip('.').replace('.', ',')}" if rt else ""
-            dl_lines.append(f"{g} · Σ {fmt(tot)} ({sgn(dsum)}){net}")
-            dl_lines.append("  " + " · ".join(parts))
+            dl_lines.append(f"{g}: {fmt(tot)} ({sgn(dsum)}){net}")          # the same shape as in the morning digest
+            if len(parts) > 1:
+                dl_lines.append("   " + " · ".join(parts))
         try:
             with open(prev_path, "w", encoding="utf-8") as f:
                 json.dump(prev, f, ensure_ascii=False)
