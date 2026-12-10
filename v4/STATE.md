@@ -19,3 +19,4 @@ Known failing test: tests/test_bag_full.py::test_no_claim_when_full.
 TG report 09.12: per-game line = emoji skills with accounts/windows (core/collector.py mark_skill/skills_line); alchemy "трай [N], слот [s]🟦 - предмет". Unverified live; needs agent deploy.
 Tester 09.12 (0c6248f, needs agent deploy): Telegram OCR alert only on regression (text_ok_names in tester.json); menu_case expects visit+paid only. Not tested locally (no pytest).
 Anchor Fixer 09.12 (needs agent deploy): no card for same picture far away (log `найден на`), precheck on replay, advice may be «Не менять».
+Telegram 10.12 (needs agent deploy, unverified live): one message per run (_bundle in agent.notify), diamonds per server+net (diamond_prev.json), purchases block removed, telegram_sent.log keeps sent texts. Tests not run locally.

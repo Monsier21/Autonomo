@@ -266,6 +266,11 @@ class Agent:
                 q.append(short)
                 self.secretary._save()
             return
+        try:                                            # 10.12: what really went to Telegram - to show real examples later
+            with open(os.path.join(BASE, "telegram_sent.log"), "a", encoding="utf-8") as _f:
+                _f.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')}\n{text}\n")
+        except OSError:
+            pass
         if not self.tg.send(text, photo):
             if self.tg.token:
                 self.log(T("agent.telegram_not_sent", last_error=self.tg.last_error), level="warn")
