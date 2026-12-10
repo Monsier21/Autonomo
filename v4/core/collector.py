@@ -1452,6 +1452,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 self.log.sleep(3.0)
                 line = self.r.read_diamond_for(g, h, nick) or line
             if line:
+                self.stats.setdefault("dia_lines", []).append(line)      # 10.12: into the report
                 self.log((T("collector.relay", line=line.replace(' | ', ' ').split(' {"')[0])),
                          level="info" if ("отправлено:" in line or "отложено:" in line) else "warn")
         except Exception as e:
@@ -1974,9 +1975,17 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
         except Exception as e:
             if isinstance(e, Stopped):
                 raise
+        dia_block = ""
+        try:                                                  # 10.12: diamonds read after each window - a block per server, like in the digest
+            dl = self.r.diamond_report(self.stats.get("dia_lines", [])) if self.stats.get("dia_lines") else []
+            dia_block = ("\n\n💎 Алмазы\n" + "\n".join(dl)) if dl else ""
+        except Exception as e:
+            if isinstance(e, Stopped):
+                raise
+            self.log(f"сборщик: блок алмазов не собран ({e!r})", level="warn")
         text = (f"🎁 Сбор наград · {secs // 60} мин {secs % 60:02d} с\n\n" + "\n".join(lines)
                 + ("\n\n" + "\n".join(alch_lines) if alch_lines else "")
-                + ("\n\n⚠️ " + "\n⚠️ ".join(notes) if notes else "") + sus_block)
+                + dia_block + ("\n\n⚠️ " + "\n⚠️ ".join(notes) if notes else "") + sus_block)
         if picks and getattr(self, "unattended", False) and not lines and not paid and not ansc:
             self.log(T("collector.collector_nothing_was_run_not"))      # without spam from the smart queue
         else:

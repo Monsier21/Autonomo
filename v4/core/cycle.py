@@ -1096,6 +1096,11 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         self.log(T("cycle.diamonds_sent_of_in_min", sent=sent, v=len(res), v2=secs // 60, v3=secs % 60))
         if from_app:
             self.diamonds_app("done", sent, len(res))
+        self.diamond_lines = self.diamond_report(res) + self.offline_lines()
+        return sent, len(res), f"алмазы: отправлено {sent} из {len(res)} за {secs // 60} мин {secs % 60} с"
+
+    def diamond_report(self, res):
+        """Reading lines ("алмазы <game> / <nick>: отправлено: N ...") -> Telegram lines: a server per line (total, growth, net)."""
         vals, errs = {}, []
         # account server (from the app): a game has several servers - lines like "L2M <nick> 5: …" and "L2M <nick> 2: …"
         srv, per_game = {}, {}
@@ -1154,8 +1159,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 json.dump(prev, f, ensure_ascii=False)
         except OSError:
             pass
-        self.diamond_lines = dl_lines + errs + self.offline_lines()
-        return sent, len(res), f"алмазы: отправлено {sent} из {len(res)} за {secs // 60} мин {secs % 60} с"
+        return dl_lines + errs
 
     def _net_ratios(self):
         """{server or game name (lower): net/gross} from the app digest (the fee is set per game in the app); {} if unreachable."""
