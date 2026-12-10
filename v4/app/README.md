@@ -1,4 +1,4 @@
-# Game Tracker
+# Autonomo
 
 A personal cabinet for tracking game accounts and in-game currency.
 Stack: Node.js + Express, React (Vite), PostgreSQL in Docker.

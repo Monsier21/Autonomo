@@ -983,7 +983,7 @@ app.get('/api/export', auth, wrap(async (req, res) => {
 app.post('/api/import', auth, wrap(async (req, res) => {
   const d = req.body;
   if (!d || d.app !== 'game-tracker' || !Array.isArray(d.accounts)) {
-    return res.status(400).json({ error: 'This is not a Game Tracker copy file' });
+    return res.status(400).json({ error: 'This is not an Autonomo copy file' });
   }
   const uid = req.userId;
   const str = (v, n) => (v == null || v === '' ? null : String(v).slice(0, n));

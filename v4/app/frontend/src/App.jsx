@@ -110,7 +110,7 @@ function AuthForm({ onAuth }) {
     <div className="auth-wrap">
       <form className="card auth" onSubmit={submit}>
         <button className="ghost lang-btn auth-lang" title="Language: RU / EN" aria-label="Language" onClick={() => setLang(getLang() === 'ru' ? 'en' : 'ru')}>{getLang() === 'ru' ? 'EN' : 'RU'}</button>
-        <h1>Game Tracker</h1>
+        <h1>Autonomo</h1>
         <p className="muted">{mode === 'login' ? tr("App.sign_in_to_your_cabinet") : tr("App.creating_a_cabinet")}</p>
         <input placeholder={tr("App.login")} value={username} onChange={(e) => setUsername(e.target.value)} required />
         <input
