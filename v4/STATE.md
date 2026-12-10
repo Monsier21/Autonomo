@@ -20,3 +20,4 @@ TG report 09.12: per-game line = emoji skills with accounts/windows (core/collec
 Tester 09.12 (0c6248f, needs agent deploy): Telegram OCR alert only on regression (text_ok_names in tester.json); menu_case expects visit+paid only. Not tested locally (no pytest).
 Anchor Fixer 09.12 (needs agent deploy): no card for same picture far away (log `найден на`), precheck on replay, advice may be «Не менять».
 Telegram 10.12 (needs agent deploy, unverified live): one message per run (_bundle in agent.notify), diamonds per server+net (diamond_prev.json), purchases block removed, telegram_sent.log keeps sent texts. Tests not run locally.
+L2M diamonds 10.12 (needs agent deploy, unverified live): 'не распознано' Hanniba/Brinisbar = fog on screenshot, not format change; MIN_GAP 8->6.5, button-mode read retries once after 6 s (plugins/l2m/plugin.py). Hanniba-type merge (icon/digit glued to a tree) only fixed by retry.

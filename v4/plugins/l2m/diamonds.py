@@ -15,7 +15,7 @@ BASE_W, BASE_H = 1920, 1080
 STRIP = (760, 0, 1000, 64)        # x0, y0, x1, y1 at 1920x1080: the icon, the number and "+"
 PLUS_X = (940, 975)               # where we search for the "+" button (a white cross 14x14)
 MAX_DIST = 26.0                   # further on - the glyph looks like no digit
-MIN_GAP = 8.0                     # the second most similar variant must be noticeably worse
+MIN_GAP = 6.5                     # the second most similar variant must be noticeably worse (10.12: fog gave 3 vs 8 gap 7.6, so 8.0 -> 6.5)
 
 _T = None
 

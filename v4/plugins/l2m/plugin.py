@@ -221,7 +221,17 @@ class L2MPlugin(GamePlugin, GameHooks):
 
     def read_diamonds(self, runner, idx, game, nick, h, inline=False):
         if not inline:
-            return runner.read_l2m_diamond(idx, game, nick, h)
+            # 10.12: fog / a bright background can spoil one frame (Hanniba: icon merged with a tree, Brinisbar: 3 vs 8 gap).
+            # First attempt is silent; on failure wait for the picture to change and read once more (that one reports)
+            runner._quiet_dia = True
+            try:
+                line = runner.read_l2m_diamond(idx, game, nick, h)
+            finally:
+                runner._quiet_dia = False
+            if "НЕ РАСПОЗНАНО" in line:
+                runner.log.sleep(6.0)
+                line = runner.read_l2m_diamond(idx, game, nick, h)
+            return line
         # L2M right after starting the schedule is often still teleporting (the panel is not visible) - the first failure is
         # silent: wait for the screen to settle and read again; still no - the end of the cycle will finish
         runner._quiet_dia = True
