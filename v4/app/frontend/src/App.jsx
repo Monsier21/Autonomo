@@ -109,7 +109,7 @@ function AuthForm({ onAuth }) {
   return (
     <div className="auth-wrap">
       <form className="card auth" onSubmit={submit}>
-        <button className="ghost lang-btn auth-lang" title="Language: RU / EN" aria-label="Language" onClick={() => setLang(getLang() === 'ru' ? 'en' : 'ru')}>{getLang() === 'ru' ? 'EN' : 'RU'}</button>
+        <button className="ghost lang-btn auth-lang" title="Language: RU / EN" aria-label="Language" onClick={() => setLang(getLang() === 'ru' ? 'en' : 'ru')}>{getLang() === 'ru' ? 'RU' : 'EN'}</button>
         <h1>Autonomo</h1>
         <p className="muted">{mode === 'login' ? tr("App.sign_in_to_your_cabinet") : tr("App.creating_a_cabinet")}</p>
         <input placeholder={tr("App.login")} value={username} onChange={(e) => setUsername(e.target.value)} required />
@@ -1209,9 +1209,9 @@ function Dashboard({ user, onLogout }) {
         <div className="header-right">
           <button className={`ghost pc-btn ${activePage === 'pc' ? 'active' : ''}`} onClick={() => go('#/pc')}>{tr("App.pc")}</button>
           <span className="muted">{user?.username || settings.username}</span>
-          <button className="ghost lang-btn" title="Language: RU / EN" aria-label="Language" onClick={() => setLang(getLang() === 'ru' ? 'en' : 'ru')}>{getLang() === 'ru' ? 'EN' : 'RU'}</button>
+          <button className="ghost lang-btn" title="Language: RU / EN" aria-label="Language" onClick={() => setLang(getLang() === 'ru' ? 'en' : 'ru')}>{getLang() === 'ru' ? 'RU' : 'EN'}</button>
           <button className="ghost refresh-btn" title={tr("App.refresh_the_interface_pull_the")} aria-label={tr("App.refresh_the_interface")}
-            onClick={() => window.location.reload()}>⟳</button>
+            onClick={() => window.location.reload()}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
           <button className="ghost" onClick={onLogout}>{tr("App.log_out")}</button>
         </div>
       </header>

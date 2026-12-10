@@ -108,12 +108,14 @@ img, svg { max-width: 100%; }
   /* Header: title and user in a row, the diamonds button full width */
   header { flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 14px; }
   header h1 { font-size: 22px; margin: 0; }
-  .header-right { display: grid; grid-template-columns: auto 1fr auto auto; grid-template-areas: 'pc user ref out'; gap: 10px; align-items: center; }
-  .header-right > button.refresh-btn { grid-area: ref; display: inline-flex; font-size: 18px; line-height: 1; padding: 6px 12px; }
+  .header-right { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-areas: 'pc user lang ref out'; gap: 8px; align-items: center; }
+  .header-right > button.refresh-btn { grid-area: ref; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; }
   .header-right > .diamonds-refresh { grid-area: dia; }
   .header-right > button.pc-btn { grid-area: pc; }
   .header-right > .muted { grid-area: user; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .header-right > button { grid-area: out; }
+  .header-right > button.lang-btn { grid-area: lang; min-width: 38px; height: 38px; padding: 0 8px; }
+  .header-right > button.refresh-btn { grid-area: ref; }
   .diamonds-refresh button { width: 100%; height: 44px; }
   .diamonds-info { position: static; margin-top: 6px; min-height: 18px; white-space: normal; flex-wrap: wrap; }
   .diamonds-status { font-size: 12.5px; }
