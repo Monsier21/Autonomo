@@ -1115,13 +1115,42 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             if st.startswith("отправлено:"):
                 n = st.split(':')[1].split()[0]
                 warn = " ⚠️" if "⚠️ проверьте" in st else ""
-                vals.setdefault(g, []).append((f"{m.group(2)} {int(n):,}".replace(",", " ") if n.isdigit() else f"{m.group(2)} {n}") + warn)
+                vals.setdefault(g, []).append((m.group(2), int(n) if n.isdigit() else None, warn))
                 if warn:
                     errs.append(f"⚠️ {g} {m.group(2)}: {st.split('проверьте:')[1].split(' | ')[0].strip()} - проверьте в игре")
             else:
                 errs.append(f"❌ {g} {m.group(2)}: {st.split(',')[0].lower()}")
         # "RF: <nick> 374 · <nick> 120" - one line per game, errors separately
-        self.diamond_lines = [f"{g}: " + " · ".join(v) for g, v in vals.items()] + errs + self.offline_lines()
+        # 10.12: per server - total and growth since the previous reading, accounts on the next line
+        prev_path = os.path.join(self.base, "diamond_prev.json")
+        try:
+            with open(prev_path, encoding="utf-8") as f:
+                prev = json.load(f)
+        except (OSError, ValueError):
+            prev = {}
+        fmt = lambda n: f"{n:,}".replace(",", " ")
+        sgn = lambda d: f"+{fmt(d)}" if d >= 0 else f"−{fmt(-d)}"
+        dl_lines = []
+        for g, v in vals.items():
+            tot, dsum, parts = 0, 0, []
+            for nick, n, warn in v:
+                if n is None:
+                    parts.append(f"{nick} ?{warn}")
+                    continue
+                key = f"{g}|{nick}"
+                d = n - prev[key] if isinstance(prev.get(key), int) else 0
+                prev[key] = n
+                tot += n
+                dsum += d
+                parts.append(f"{nick} {fmt(n)} {sgn(d)}{warn}")
+            dl_lines.append(f"{g} · Σ {fmt(tot)} ({sgn(dsum)})")
+            dl_lines.append("  " + " · ".join(parts))
+        try:
+            with open(prev_path, "w", encoding="utf-8") as f:
+                json.dump(prev, f, ensure_ascii=False)
+        except OSError:
+            pass
+        self.diamond_lines = dl_lines + errs + self.offline_lines()
         return sent, len(res), f"алмазы: отправлено {sent} из {len(res)} за {secs // 60} мин {secs % 60} с"
 
     def diamonds_after_cycle(self):

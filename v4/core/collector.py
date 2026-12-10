@@ -1976,7 +1976,7 @@ class Collector(RFMixin, VampirMixin, L2MMixin, L2MSectionsMixin, RFOfflineMixin
                 raise
         text = (f"🎁 Сбор наград · {secs // 60} мин {secs % 60:02d} с\n\n" + "\n".join(lines)
                 + ("\n\n" + "\n".join(alch_lines) if alch_lines else "")
-                + ("\n\n💰 Покупки за адены:\n💰 " + "\n💰 ".join(paid) if paid else "") + ("\n\n⚠️ " + "\n⚠️ ".join(notes) if notes else "") + sus_block)
+                + ("\n\n⚠️ " + "\n⚠️ ".join(notes) if notes else "") + sus_block)
         if picks and getattr(self, "unattended", False) and not lines and not paid and not ansc:
             self.log(T("collector.collector_nothing_was_run_not"))      # without spam from the smart queue
         else:

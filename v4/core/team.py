@@ -311,15 +311,16 @@ def digest_lines(d, last_check, health, sb=None):
     if games:
         lines += ["", "💎 Алмазы (за сутки):"]
         for g in games:
+            sv = g.get("servers") or []
+            if len(sv) > 1:                           # 10.12: several servers - each on its own line, no sum over the game
+                for x in sv:
+                    d2 = float(x.get("delta") or 0)
+                    lines.append(f"{g['game']} {x['server']}: {fmt_num(x['gross'])} ({'+' if d2 >= 0 else '−'}{fmt_num(abs(d2))})"
+                                 f" → чистыми {fmt_num(x['net'])}")
+                continue
             dl = float(g.get("delta") or 0)
             ds = f"{'+' if dl >= 0 else '−'}{fmt_num(abs(dl))}"
             lines.append(f"{g['game']}: {fmt_num(g['gross'])} ({ds}) → чистыми {fmt_num(g['net'])}")
-            sv = g.get("servers") or []
-            if len(sv) > 1:                           # several servers - each on its own line
-                for x in sv:
-                    d2 = float(x.get("delta") or 0)
-                    lines.append(f"   {x['server']}: {fmt_num(x['gross'])} ({'+' if d2 >= 0 else '−'}{fmt_num(abs(d2))})"
-                                 f" → {fmt_num(x['net'])}")
     runs = (d or {}).get("runs") or {}
     if runs.get("total"):
         allbad = runs.get("failed") or []
