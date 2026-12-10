@@ -21,3 +21,4 @@ Tester 09.12 (0c6248f, needs agent deploy): Telegram OCR alert only on regressio
 Anchor Fixer 09.12 (needs agent deploy): no card for same picture far away (log `найден на`), precheck on replay, advice may be «Не менять».
 Telegram 10.12 (needs agent deploy, unverified live): one message per run (_bundle in agent.notify), diamonds per server+net (diamond_prev.json), purchases block removed, telegram_sent.log keeps sent texts. Tests not run locally.
 L2M diamonds 10.12 (needs agent deploy, unverified live): 'не распознано' Hanniba/Brinisbar = fog on screenshot, not format change; MIN_GAP 8->6.5, button-mode read retries once after 6 s (plugins/l2m/plugin.py). Hanniba-type merge (icon/digit glued to a tree) only fixed by retry.
+L2M offline 10.12 (needs agent deploy, unverified live): Brinisbar 20:49 button not found = saving screen still black with logo; offline_prepare now re-reads up to 3x with 3 s pause (plugins/l2m/plugin.py).

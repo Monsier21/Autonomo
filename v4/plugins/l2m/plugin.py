@@ -108,7 +108,15 @@ class L2MPlugin(GamePlugin, GameHooks):
 
     def offline_prepare(self, col, h, nick, where):
         col.r.l2m_sleep_if_awake(h)          # the button - on the energy-saving screen (we do not touch the sleeping one)
-        return col.words("l2m", h)
+        lines = col.words("l2m", h)
+        # 10.12: right after the battery press the saving screen can still be black with only the logo (Brinisbar 20:49) -
+        # the captions are not drawn yet; wait and read again (up to 3 times) before giving up
+        for _ in range(3):
+            if col.phrase(lines, self.off_open, exact=True):
+                break
+            col.log.sleep(3.0)
+            lines = col.words("l2m", h)
+        return lines
 
     # ---------- window: whose and in what state ----------
     short = "L2M"
