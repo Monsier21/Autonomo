@@ -36,7 +36,7 @@ def test_inline_then_rest():
     assert r.settled == [11]
     sent, total, _ = r.read_diamonds(from_app=False, pre=r._dia["done"])
     assert (sent, total) == (2, 2) and r.settled == [11]   # конец цикла никого не будит повторно
-    assert any("Муха 7" in l for l in r.diamond_lines)
+    assert any(l.strip() == "7" for l in r.diamond_lines)   # 10.12: account line only for changed ones
 
 
 def test_inline_off_outside_cycle():

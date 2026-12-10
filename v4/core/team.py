@@ -299,6 +299,22 @@ def score_lines(sb):
     return (["", "📊 Табло"] + out) if out else []
 
 
+UP, DOWN, SAME = "🟢⬆️", "🔻", "⚪"
+
+
+def diamond_block(name, gross, delta, net=None, who=None):
+    """10.12 (owner's variant 5): a server = a block. Growth is marked loudly, no change - quietly.
+    who - [(account, delta, warn)] of the accounts with a change (the third line)."""
+    d = float(delta or 0)
+    mark = f"{UP} {fmt_num(d) and '+' + fmt_num(d)}" if d > 0 else f"{DOWN} −{fmt_num(-d)}" if d < 0 else f"{SAME} без изменений"
+    net_s = f" → чистыми {fmt_num(net)}" if net is not None else ""
+    out = [f"{name}   {mark}", f"{fmt_num(gross)}{net_s}"]
+    ch = [f"{n} ?{w}" if x is None else f"{n} {'+' if x > 0 else '−'}{fmt_num(abs(x))}{w}" for n, x, w in (who or []) if x is None or x]
+    if ch:
+        out.append(" · ".join(ch))
+    return out
+
+
 def digest_lines(d, last_check, health, sb=None):
     """The morning digest text. d - the server's /api/agent/digest answer, last_check - (ready, total, time) or None."""
     lines = [f"☀️ Сводка на {time.strftime('%H:%M')}"]
@@ -312,15 +328,10 @@ def digest_lines(d, last_check, health, sb=None):
         lines += ["", "💎 Алмазы (за сутки):"]
         for g in games:
             sv = g.get("servers") or []
-            if len(sv) > 1:                           # 10.12: several servers - each on its own line, no sum over the game
-                for x in sv:
-                    d2 = float(x.get("delta") or 0)
-                    lines.append(f"{g['game']} {x['server']}: {fmt_num(x['gross'])} ({'+' if d2 >= 0 else '−'}{fmt_num(abs(d2))})"
-                                 f" → чистыми {fmt_num(x['net'])}")
-                continue
-            dl = float(g.get("delta") or 0)
-            ds = f"{'+' if dl >= 0 else '−'}{fmt_num(abs(dl))}"
-            lines.append(f"{g['game']}: {fmt_num(g['gross'])} ({ds}) → чистыми {fmt_num(g['net'])}")
+            rows = [(f"{g['game']} {x['server']}", x) for x in sv] if len(sv) > 1 else [(g["game"], g)]
+            for name, x in rows:
+                lines.append("")
+                lines += diamond_block(name, x["gross"], x.get("delta"), x.get("net"))
     runs = (d or {}).get("runs") or {}
     if runs.get("total"):
         allbad = runs.get("failed") or []

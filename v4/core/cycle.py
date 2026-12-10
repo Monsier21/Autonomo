@@ -1100,6 +1100,7 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         return sent, len(res), f"алмазы: отправлено {sent} из {len(res)} за {secs // 60} мин {secs % 60} с"
 
     def diamond_report(self, res):
+        from .team import diamond_block
         """Reading lines ("алмазы <game> / <nick>: отправлено: N ...") -> Telegram lines: a server per line (total, growth, net)."""
         vals, errs = {}, []
         # account server (from the app): a game has several servers - lines like "L2M <nick> 5: …" and "L2M <nick> 2: …"
@@ -1138,22 +1139,21 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
         sgn = lambda d: f"+{fmt(d)}" if d >= 0 else f"−{fmt(-d)}"
         dl_lines = []
         for g, v in vals.items():
-            tot, dsum, parts = 0, 0, []
+            tot, dsum, who = 0, 0, []
             for nick, n, warn in v:
                 if n is None:
-                    parts.append(f"{nick} ?{warn}")
+                    who.append((nick, None, warn))
                     continue
                 key = f"{g}|{nick}"
                 d = n - prev[key] if isinstance(prev.get(key), int) else 0
                 prev[key] = n
                 tot += n
                 dsum += d
-                parts.append(f"{nick} {fmt(n)} {sgn(d)}{warn}")
+                who.append((nick, d, warn))
             rt = self._net_ratio_for(ratios, g)
             net = f" → чистыми {f'{tot * rt:.2f}'.rstrip('0').rstrip('.').replace('.', ',')}" if rt else ""
-            dl_lines.append(f"{g}: {fmt(tot)} ({sgn(dsum)}){net}")          # the same shape as in the morning digest
-            if len(parts) > 1:
-                dl_lines.append("   " + " · ".join(parts))
+            dl_lines.append("")
+            dl_lines += diamond_block(g, tot, dsum, tot * rt if rt else None, who)
         try:
             with open(prev_path, "w", encoding="utf-8") as f:
                 json.dump(prev, f, ensure_ascii=False)
