@@ -194,12 +194,25 @@ class LogReader:
             pass
         return chronic
 
+    CANDIDATES_KEEP_DAYS = 7
+
+    def _prune_candidates(self, dst):
+        """Copies made by the agent itself: remove alch_plan_* older than CANDIDATES_KEEP_DAYS (only inside dst)."""
+        limit = time.time() - self.CANDIDATES_KEEP_DAYS * 86400
+        for path in glob.glob(os.path.join(dst, "alch_plan_*")):
+            try:
+                if os.path.splitext(path)[1] in (".png", ".json") and os.path.getmtime(path) < limit:
+                    os.remove(path)
+            except OSError:
+                pass
+
     def _collect_candidates(self, recs, t0):
         """The run stopped for lack of items - the alchemy plan frame goes into "candidates" (you look and,
                 if it is a new case, add it to the verification set tests/data/golden)."""
+        dst = os.path.join(self.base, "training", "golden_candidates")
+        self._prune_candidates(dst)
         if not any("alch.no_items" in events.codes_of(r) for r in recs):
             return 0
-        dst = os.path.join(self.base, "training", "golden_candidates")
         n = 0
         for png in sorted(glob.glob(os.path.join(self.base, "shots", "alch_plan_*.png"))):
             if os.path.getmtime(png) < t0 - 60:

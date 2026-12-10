@@ -1,5 +1,5 @@
 #!/bin/sh
-# A copy of the database every 5 hours. Copies older than 30 days are deleted.
+# A copy of the database every 5 hours. Copies older than 7 days are deleted.
 # Once every 7 days the latest copy is checked: it is restored into a temporary database and tables/rows are counted
 # (the result is appended to /backups/restore_check.log). The working database is not touched.
 set -e
@@ -27,8 +27,8 @@ while true; do
   ts=$(date +%Y%m%d_%H%M%S)
   echo "[backup] dumping at $ts"
   pg_dump -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -F p -f "/backups/game-tracker_${ts}.sql"
-  # delete copies older than 30 days (the fresh one has just been created, so at least one copy always remains)
-  find /backups -maxdepth 1 -name 'game-tracker_*.sql' -mtime +30 -delete
+  # delete copies older than 7 days (the fresh one has just been created, so at least one copy always remains)
+  find /backups -maxdepth 1 -name 'game-tracker_*.sql' -mtime +7 -delete
   if [ ! -f "$STAMP" ] || [ -n "$(find "$STAMP" -mtime +7 2>/dev/null)" ]; then
     echo "[backup] restore check"
     restore_check
