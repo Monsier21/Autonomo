@@ -51,6 +51,6 @@ def test_digest_text():
     d = {"games": [{"game": "RF online", "gross": 1381, "net": 1242.9, "delta": 38}],
          "runs": {"total": 9, "failed": ["03:10 проверка: Vampir"]}}
     txt = "\n".join(digest_lines(d, (6, 6, 0), snap()))
-    assert "RF online: 1 381 (+38) → чистыми 1 242,9" in txt
+    assert "RF online: 1381 (+38) → чистыми 1242,9" in txt
     assert "Прогонов за сутки: 9, сбоев 1" in txt and "Окна: 6 из 6" in txt
     assert "видеокарта P8" in health_line(snap())

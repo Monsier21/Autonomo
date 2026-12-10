@@ -1128,7 +1128,8 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 prev = json.load(f)
         except (OSError, ValueError):
             prev = {}
-        fmt = lambda n: f"{n:,}".replace(",", " ")
+        fmt = lambda n: str(n)
+        ratios = self._net_ratios()
         sgn = lambda d: f"+{fmt(d)}" if d >= 0 else f"−{fmt(-d)}"
         dl_lines = []
         for g, v in vals.items():
@@ -1143,7 +1144,9 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
                 tot += n
                 dsum += d
                 parts.append(f"{nick} {fmt(n)} {sgn(d)}{warn}")
-            dl_lines.append(f"{g} · Σ {fmt(tot)} ({sgn(dsum)})")
+            rt = self._net_ratio_for(ratios, g)
+            net = f" → чистыми {f'{tot * rt:.2f}'.rstrip('0').rstrip('.').replace('.', ',')}" if rt else ""
+            dl_lines.append(f"{g} · Σ {fmt(tot)} ({sgn(dsum)}){net}")
             dl_lines.append("  " + " · ".join(parts))
         try:
             with open(prev_path, "w", encoding="utf-8") as f:
@@ -1152,6 +1155,38 @@ class Runner(L2MRunnerMixin, VampirRunnerMixin, RFDiamondsMixin, VampirDiamondsM
             pass
         self.diamond_lines = dl_lines + errs + self.offline_lines()
         return sent, len(res), f"алмазы: отправлено {sent} из {len(res)} за {secs // 60} мин {secs % 60} с"
+
+    def _net_ratios(self):
+        """{server or game name (lower): net/gross} from the app digest (the fee is set per game in the app); {} if unreachable."""
+        import requests
+        out = {}
+        try:
+            st = self._v1_settings()
+            tok = st.get("DiamondsToken", "")
+            if not tok:
+                return out
+            r = requests.get(st.get("DiamondsUrl", "http://localhost:4000").replace("//localhost", "//127.0.0.1").rstrip("/") + "/api/agent/digest",
+                             timeout=8, headers={"X-Diamonds-Token": tok})
+            for g in (r.json().get("games") or []):
+                if float(g.get("gross") or 0) > 0:
+                    out[("g", str(g["game"]).lower())] = float(g["net"]) / float(g["gross"])
+                for x in g.get("servers") or []:
+                    if float(x.get("gross") or 0) > 0:
+                        out[("s", str(x["server"]).lower())] = float(x["net"]) / float(x["gross"])
+        except Exception:
+            pass
+        return out
+
+    @staticmethod
+    def _net_ratio_for(ratios, label):
+        lab = label.lower()
+        for (k, name), v in ratios.items():
+            if k == "s" and lab.endswith(name):
+                return v
+        for (k, name), v in ratios.items():
+            if k == "g" and (name.startswith(lab) or lab.startswith(name)):
+                return v
+        return None
 
     def diamonds_after_cycle(self):
         """After the full cycle - the same reading one window at a time, the result to Telegram."""

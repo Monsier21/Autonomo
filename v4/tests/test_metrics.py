@@ -50,5 +50,5 @@ def test_digest_splits_servers():
                     "servers": [{"server": "Инанна 1", "gross": 1480, "net": 1332, "delta": 0}]}]}
     t = "\n".join(digest_lines(d, None, None))
     assert "L2m Барц 2: 862 (+10) → чистыми 775,8" in t and "L2m Эрика 5: 806 (−5)" in t
-    assert "L2m: 1 668" not in t                  # 10.12: сумму по игре при нескольких серверах не показываем
+    assert "L2m: 1668" not in t                  # 10.12: сумму по игре при нескольких серверах не показываем
     assert "Инанна 1" not in t                    # один сервер - отдельной строкой не дублируем

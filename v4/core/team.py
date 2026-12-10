@@ -251,7 +251,7 @@ def digest_notes(q):
 
 def fmt_num(v):
     v = float(v or 0)
-    s = f"{v:,.2f}".rstrip("0").rstrip(".").replace(",", " ").replace(".", ",")
+    s = f"{v:.2f}".rstrip("0").rstrip(".").replace(".", ",")      # 10.12: no thousands separator - easy to copy
     return s
 
 
